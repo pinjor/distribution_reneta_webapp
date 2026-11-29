@@ -28,7 +28,7 @@ jobs:
 
             echo "Pulling latest code..."
             git fetch origin
-            git reset --hard origin/main
+            git reset --hard origin/new-version
 
             echo "Building application..."
             docker compose --env-file .env build backend frontend
