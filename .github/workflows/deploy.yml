@@ -26,22 +26,14 @@ jobs:
 
             cd /var/www/renetapp
 
-            echo "Pulling latest code..."
-            git fetch origin
+            echo "Pulling latest code from new-version..."
+            git fetch origin new-version
             git reset --hard origin/new-version
 
+            echo "Deployed commit:"
+            git log -1 --oneline
+
             echo "Building application..."
-            docker compose --env-file .env build backend frontend
-
-            echo "Starting containers..."
-            docker compose --env-file .env up -d \
-              --force-recreate \
-              --remove-orphans
-
-            echo "Container status:"
-            docker compose ps
-
-            echo "Cleaning unused images..."
-            docker image prune -f
-
-            echo "Reneta staging deployment completed successfully."
+            if ! docker compose --env-file .env build backend frontend; then
+              echo "Initial build failed. Retrying once..."
+   
