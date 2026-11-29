@@ -18,6 +18,8 @@ jobs:
           host: ${{ secrets.STAGE_HOST }}
           username: ${{ secrets.STAGE_USER }}
           key: ${{ secrets.STAGE_KEY }}
+          port: ${{ secrets.STAGE_PORT }}
+          timeout: 60s
           command_timeout: 45m
           script_stop: true
 
@@ -33,7 +35,18 @@ jobs:
             echo "Deployed commit:"
             git log -1 --oneline
 
-            echo "Building application..."
-            if ! docker compose --env-file .env build backend frontend; then
-              echo "Initial build failed. Retrying once..."
-   
+            echo "Building backend and frontend..."
+            docker compose --env-file .env build backend frontend
+
+            echo "Starting containers..."
+            docker compose --env-file .env up -d \
+              --force-recreate \
+              --remove-orphans
+
+            echo "Container status:"
+            docker compose --env-file .env ps
+
+            echo "Cleaning unused images..."
+            docker image prune -f
+
+            echo "Reneta staging deployment completed successfully."
