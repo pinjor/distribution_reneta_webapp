@@ -43,3 +43,9 @@ playwright/.cache/
 e2e/.env.isolated
 e2e/.isolation.json
 e2e/logs/
+
+# Server environment and local backups
+.env
+.env.before-*
+.env.backup-*
+*.backup-*
