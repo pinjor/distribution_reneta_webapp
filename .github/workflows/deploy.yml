@@ -7,6 +7,10 @@ on:
 
   workflow_dispatch:
 
+concurrency:
+  group: reneta-staging
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -28,25 +32,20 @@ jobs:
 
             cd /var/www/renetapp
 
-            echo "Pulling latest code from new-version..."
+            echo "Pulling new-version..."
             git fetch origin new-version
             git reset --hard origin/new-version
-
-            echo "Deployed commit:"
             git log -1 --oneline
 
-            echo "Building backend and frontend..."
-            docker compose --env-file .env build backend frontend
+            echo "Validating Docker Compose..."
+            docker compose --env-file .env config --quiet
+
+            echo "Building backend..."
+            docker compose --env-file .env build backend
+
+            echo "Building compiled frontend..."
+            docker compose --env-file .env build frontend
 
             echo "Starting containers..."
             docker compose --env-file .env up -d \
-              --force-recreate \
-              --remove-orphans
-
-            echo "Container status:"
-            docker compose --env-file .env ps
-
-            echo "Cleaning unused images..."
-            docker image prune -f
-
-            echo "Reneta staging deployment completed successfully."
+              --force
