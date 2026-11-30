@@ -5,7 +5,7 @@ WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1
-ENV PIP_DEFAULT_TIMEOUT=120
+ENV PIP_DEFAULT_TIMEOUT=60
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -16,13 +16,27 @@ RUN apt-get update \
 
 COPY requirements.txt .
 
+# Use Tsinghua PyPI mirror first.
+# Fall back to official PyPI if the mirror is unavailable.
 RUN python -m pip install \
-    --no-cache-dir \
-    --prefer-binary \
-    --progress-bar off \
-    --timeout 120 \
-    --retries 10 \
-    -r requirements.txt
+        --index-url https://pypi.tuna.tsinghua.edu.cn/simple \
+        --trusted-host pypi.tuna.tsinghua.edu.cn \
+        --prefer-binary \
+        --no-cache-dir \
+        --progress-bar off \
+        --timeout 60 \
+        --retries 2 \
+        -r requirements.txt \
+    || python -m pip install \
+        --index-url https://pypi.org/simple \
+        --trusted-host pypi.org \
+        --trusted-host files.pythonhosted.org \
+        --prefer-binary \
+        --no-cache-dir \
+        --progress-bar off \
+        --timeout 60 \
+        --retries 2 \
+        -r requirements.txt
 
 COPY . .
 
