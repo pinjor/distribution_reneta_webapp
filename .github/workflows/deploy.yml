@@ -48,4 +48,13 @@ jobs:
 
             echo "Starting containers..."
             docker compose --env-file .env up -d \
-              --force
+              --force-recreate \
+              --remove-orphans
+
+            echo "Container status:"
+            docker compose --env-file .env ps
+
+            echo "Cleaning unused images..."
+            docker image prune -f
+
+            echo "Reneta staging deployment completed successfully."
