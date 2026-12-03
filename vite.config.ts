@@ -15,6 +15,12 @@ const hmrClientPort = process.env.VITE_HMR_CLIENT_PORT
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
   server: {
+    allowedHosts: [
+      "reneta.apptriangle.com",
+      "api.reneta.apptriangle.com",
+      "localhost",
+      "127.0.0.1",
+    ],
     host: "0.0.0.0", // Listen on all network interfaces for Docker
     port: devPort, // 5173 locally; Docker sets VITE_DEV_PORT=8080
     strictPort: false,

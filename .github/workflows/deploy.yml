@@ -1,0 +1,60 @@
+name: Deploy Reneta to Staging
+
+on:
+  push:
+    branches:
+      - new-version
+
+  workflow_dispatch:
+
+concurrency:
+  group: reneta-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy Reneta
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.STAGE_HOST }}
+          username: ${{ secrets.STAGE_USER }}
+          key: ${{ secrets.STAGE_KEY }}
+          port: ${{ secrets.STAGE_PORT }}
+          timeout: 60s
+          command_timeout: 45m
+          script_stop: true
+
+          script: |
+            set -e
+
+            cd /var/www/renetapp
+
+            echo "Pulling new-version..."
+            git fetch origin new-version
+            git reset --hard origin/new-version
+            git log -1 --oneline
+
+            echo "Validating Docker Compose..."
+            docker compose --env-file .env config --quiet
+
+            echo "Building backend..."
+            docker compose --env-file .env build backend
+
+            echo "Building compiled frontend..."
+            docker compose --env-file .env build frontend
+
+            echo "Starting containers..."
+            docker compose --env-file .env up -d \
+              --force-recreate \
+              --remove-orphans
+
+            echo "Container status:"
+            docker compose --env-file .env ps
+
+            echo "Cleaning unused images..."
+            docker image prune -f
+
+            echo "Reneta staging deployment completed successfully."

@@ -1,125 +1,137 @@
+name: renetapp
+
 services:
+  # ========================================
+  # POSTGRESQL
+  # ========================================
   postgres:
     image: postgres:16-alpine
-    container_name: swift_distro_postgres
-    environment:
-      POSTGRES_DB: swift_distro_hub
-      POSTGRES_USER: swift_user
-      POSTGRES_PASSWORD: swift_password
-    ports:
-      - "${POSTGRES_HOST_PORT:-55432}:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-      #- ./backend/db/init.sql:/docker-entrypoint-initdb.d/init.sql
-    networks:
-      - swift_network
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U swift_user -d swift_distro_hub"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+    container_name: reneta-postgres
+    restart: unless-stopped
 
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      TZ: ${TZ:-Asia/Dhaka}
+
+    volumes:
+      - reneta_postgres_data:/var/lib/postgresql/data
+
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-3319}:5432"
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+    networks:
+      - reneta-network
+
+  # ========================================
+  # REDIS
+  # ========================================
   redis:
     image: redis:7-alpine
-    container_name: swift_distro_redis
-    ports:
-      - "${REDIS_HOST_PORT:-6379}:6379"
-    volumes:
-      - redis_data:/data
-    networks:
-      - swift_network
-    command: redis-server --appendonly yes
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+    container_name: reneta-redis
+    restart: unless-stopped
 
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+
+    volumes:
+      - reneta_redis_data:/data
+
+    healthcheck:
+      test:
+        - CMD
+        - redis-cli
+        - ping
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+    networks:
+      - reneta-network
+
+  # ========================================
+  # BACKEND API
+  # ========================================
   backend:
+    image: renetapp-backend:latest
+    container_name: reneta-backend
+    restart: unless-stopped
+
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: swift_distro_api
+
+    env_file:
+      - .env
+
     environment:
-      - DATABASE_URL=postgresql://swift_user:swift_password@postgres:5432/swift_distro_hub
-      - REDIS_URL=redis://redis:6379/0
-      - SECRET_KEY=your-secret-key-change-in-production
-      - ENVIRONMENT=development
-      - SAMPLE_GIFT_DRAFT_WRITES=no
-      - EXPORT_DRAFT_WRITES=no
-      - REQUIRE_AUTH=true
-      - ACCESS_TOKEN_EXPIRE_MINUTES=60
-      - CORS_ORIGINS=http://localhost,http://localhost:80,http://localhost:3000,http://localhost:5173,http://localhost:8080,http://localhost:8088,http://localhost:9080,http://127.0.0.1,http://127.0.0.1:80,http://127.0.0.1:3000,http://127.0.0.1:5173,http://127.0.0.1:8080,http://127.0.0.1:8088,http://127.0.0.1:9080
-  #  ports:
-  #    - "18000:8000"
-    volumes:
-      - ./backend:/app
-    networks:
-      - swift_network
+      APP_ENV: ${APP_ENV:-staging}
+      TZ: ${TZ:-Asia/Dhaka}
+      DATABASE_URL: ${DATABASE_URL}
+      REDIS_URL: ${REDIS_URL}
+      SECRET_KEY: ${SECRET_KEY}
+      CORS_ORIGINS: ${CORS_ORIGINS}
+
+    ports:
+      - "127.0.0.1:${BACKEND_HOST_PORT:-8012}:8000"
+
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
-    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 
+    command:
+      - uvicorn
+      - main:app
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8000"
+
+    networks:
+      - reneta-network
+
+  # ========================================
+  # COMPILED FRONTEND
+  # ========================================
   frontend:
+    image: renetapp-frontend:latest
+    container_name: reneta-frontend
+    restart: unless-stopped
+
     build:
       context: .
       dockerfile: Dockerfile.frontend
-    container_name: swift_distro_frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL}
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL}
+
     ports:
-      # Default 9080 on host: Windows reserves 8071-8170 (8080 blocked). Override: FRONTEND_HOST_PORT=...
-      - "${FRONTEND_HOST_PORT:-9080}:8080"
-    volumes:
-      - ./src:/app/src
-      - ./public:/app/public
-      - ./vite.config.ts:/app/vite.config.ts
-      - ./index.html:/app/index.html
-      - ./package.json:/app/package.json
-      - ./package-lock.json:/app/package-lock.json
-      - ./tsconfig.json:/app/tsconfig.json
-      - ./tsconfig.app.json:/app/tsconfig.app.json
-      - ./tsconfig.node.json:/app/tsconfig.node.json
-      - ./tailwind.config.ts:/app/tailwind.config.ts
-      - ./postcss.config.js:/app/postcss.config.js
-      - ./eslint.config.js:/app/eslint.config.js
-      - ./components.json:/app/components.json
-      - ./docker-entrypoint.frontend.sh:/app/docker-entrypoint.frontend.sh
-      # Named volume so stale deps can be reset: docker volume rm …_frontend_node_modules then --build
-      - frontend_node_modules:/app/node_modules
-    networks:
-      - swift_network
+      - "127.0.0.1:${FRONTEND_HOST_PORT:-8011}:8080"
+
     depends_on:
       - backend
-    environment:
-      # Same-origin via nginx. Do not pin HMR to :80 — host nginx is often 8088.
-      - VITE_API_URL=/api
-      - VITE_DEV_PORT=8080
-      - NODE_ENV=development
-    stdin_open: true
-    tty: true
 
-  nginx:
-    image: nginx:alpine
-    container_name: swift_distro_nginx
-    ports:
-      - "${NGINX_HTTP_PORT:-80}:80"
-    volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
-      - ./nginx/conf.d:/etc/nginx/conf.d
     networks:
-      - swift_network
-    depends_on:
-      - frontend
-      - backend
-
-volumes:
-  postgres_data:
-  redis_data:
-  frontend_node_modules:
+      - reneta-network
 
 networks:
-  swift_network:
+  reneta-network:
     driver: bridge
 
+volumes:
+  reneta_postgres_data:
+  reneta_redis_data:
