@@ -1657,7 +1657,7 @@ def assign_route_wise_orders(
 ):
     """Assign orders to employee and vehicle"""
     from datetime import datetime, date
-    from sqlalchemy import func, count
+    from sqlalchemy import func
     
     # Verify employee and vehicle exist
     employee = db.query(models.Employee).filter(models.Employee.id == payload.employee_id).first()

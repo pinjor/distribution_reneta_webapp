@@ -905,26 +905,32 @@ class ProductReceiptItemBase(BaseModel):
     pack_size: Optional[str] = None
     uom: Optional[str] = None
     expiry_date: Optional[date] = None
-    batch_number: Optional[str] = None  # Must be numeric if provided
-    
-    @validator('batch_number', pre=True, always=True)
-    def validate_batch_number(cls, v):
-        if v is None or v == "":
-            return None
-        cleaned = str(v).strip()
-        if cleaned and not cleaned.isdigit():
-            raise ValueError('Batch number must be numeric only (digits only)')
-        return cleaned if cleaned else None
-    
+    batch_number: Optional[str] = None
     number_of_ifc: Decimal = Decimal("0")
     depot_quantity: Decimal = Decimal("0")
     ifc_per_full_mc: Decimal = Decimal("0")
     number_of_full_mc: Decimal = Decimal("0")
     ifc_in_loose_mc: Decimal = Decimal("0")
 
+    @validator("batch_number", pre=True, always=True)
+    def normalize_batch_number(cls, v):
+        if v is None or v == "":
+            return None
+        cleaned = str(v).strip()
+        return cleaned if cleaned else None
+
 
 class ProductReceiptItemCreate(ProductReceiptItemBase):
     id: Optional[int] = None
+
+    @validator("batch_number", pre=True, always=True)
+    def validate_batch_number(cls, v):
+        if v is None or v == "":
+            return None
+        cleaned = str(v).strip()
+        if cleaned and not cleaned.isdigit():
+            raise ValueError("Batch number must be numeric only (digits only)")
+        return cleaned if cleaned else None
 
 
 class ProductReceiptItem(ProductReceiptItemBase):
