@@ -1,0 +1,62 @@
+# Renata DMS — web app + backend
+
+Distribution Management System for **Renata** (pharmaceuticals, Bangladesh). Depot staff use this web app. Delivery staff use the separate Flutter app in `../logicollect-pro-reneta-mobileapp`, which talks to the same backend.
+
+Business overview, scope and rules: `docs/PRD.md`, `docs/SRS.md`. Release phases and progress: `docs/RELEASE_PLAN.md`. Known issues: `docs/AUDIT_REPORT.md`.
+
+## Standing rules (owner-approved; do not break)
+1. **Never change the UI colour theme** (`src/styles/navy-teal-theme.css`, `src/lib/brandTheme.ts`, `src/lib/navyTealTheme.ts`, tailwind colours).
+2. **Strictly follow the existing design and code patterns.** New screens copy the closest existing screen. The work is making things functional, not redesigning them.
+3. **Final end-to-end testing runs only after the user approves it.** The user does the manual testing personally.
+4. Money and quantities use `Decimal` in the backend. Never use float maths on money.
+5. Every stock change goes through `app/services/stock_movement_service.py`. Never write `available_quantity`/`reserved_quantity` directly.
+6. The acting user (approver, receiver, collector) always comes from the JWT (`Depends(require_auth)`), never from the request body or query.
+7. Order status changes go through `app/services/status_service.py` (see `docs/STATUS_MODEL.md`).
+
+## Architecture
+| Layer | Tech | Where |
+|---|---|---|
+| Frontend | React 18 + TS + Vite + shadcn/ui + Tailwind + react-query v5 | `src/` |
+| Backend | FastAPI + SQLAlchemy 2 + Pydantic 2 | `backend/` (`main.py`, `app/`) |
+| DB / cache | PostgreSQL 16 / Redis 7 | docker-compose |
+| Proxy | nginx: `/` → frontend, `/api` → backend | `nginx/conf.d/default.conf` |
+
+Backend layering is `app/routers/*` (HTTP) → `app/services/*` (business logic) → `app/models.py` + `app/models_platform.py` (ORM). Pydantic schemas live in `app/schemas.py`. Auth and RBAC live in `app/core/deps.py` (`require_auth`, `require_permission`) and `app/core/permissions.py` (role → permission codes). Depot filtering lives in `app/core/depot_scope.py`.
+
+The frontend API client is `src/lib/api.ts` (`apiEndpoints.*`, same-origin `/api`). Auth state is in `src/contexts/AuthContext.tsx`. The menu is defined in `src/lib/menuNavigation.ts`, and routes in `src/App.tsx`.
+
+## Frontend patterns to copy
+- **Page shell:** `<ThemeScope className="-mx-6 -my-6 min-h-full px-6 py-6">`. Order pages use `OrderPageShell`, `OrderPageHeading`, `OrderPanel` and `FilterSelect` from `components/orders/orderMgmtUi.tsx`.
+- **Tables:** `components/data-table/DataTable.tsx` together with `DataTableRowActions`. Do not use `MasterDataTable`, which is unused.
+- **Buttons:** `variant="ntPrimary" | "ntSecondary"` with `className="!h-8"`.
+- **Form helpers:** `fieldClass`, `labelClass`, `requiredMark`, `dialogContentClass`, `asList`, `StatusPill` in `components/transport/transportUi.tsx`, plus `NtDateField`, `DateRangeField` and `SearchableCombobox`.
+- **Toasts:** `useToast` from `@/hooks/use-toast`, with `variant: "destructive"` for errors. Do not use sonner.
+- **Data:** `useQuery({ queryKey, queryFn: async () => asList(await apiEndpoints.x.getAll()) })`. Mutations use `useMutation` with `onSuccess` (toast, then `invalidateQueries`) and `onError`, and drive busy state from `isPending` (not `isLoading`, which does not exist in v5).
+- **Reference pages:** list = `pages/settings/Customers.tsx`; form = `pages/NewAdjustment.tsx`; detail with approve = `pages/delivery/DepotDeliveryDetail.tsx` plus the confirm dialog in `pages/Reconciliation.tsx`.
+- **Dates:** business dates are local Asia/Dhaka. Never use `toISOString().split("T")[0]` for a date-only value; use the local-date helper.
+
+## Run locally
+Docker Desktop is required. Run from this folder:
+```bash
+docker compose up -d --build                          # web: http://localhost:9081
+docker start swift_distro_nginx                       # only if nginx exited because the frontend wasn't up yet
+docker exec swift_distro_api python -m db.seed_all_data   # demo data + users (first time)
+```
+Demo logins (seeded, local only) use password `admin123`: `admin@swiftdistro.com`, `john.smith@swiftdistro.com` (manager), `sarah.johnson@swiftdistro.com` (user). Ports are set in `.env`. Postgres is on host port 55432.
+
+Python is not installed on the Windows host. Run backend tooling in containers:
+```bash
+# Backend tests (in-memory SQLite)
+MSYS_NO_PATHCONV=1 docker run --rm -v "C:/project/distribution_reneta/distribution_reneta_webapp/backend:/src:ro" python:3.11-slim \
+  sh -c "cp -r /src /app && cd /app && pip install -q -r requirements.txt && python -m pytest -q"
+```
+Frontend checks:
+```bash
+npx tsc -p tsconfig.app.json --noEmit   # must be 0 errors
+npx vitest run
+npm run build
+```
+The lifecycle smoke check is the `.claude/skills/lifecycle-check` skill, which drives one order through the full flow against the local stack.
+
+## Git
+Work on branch `release/v1`, never directly on `main`. Commit at the end of each phase. **Never push** unless the user asks. Line endings: `.gitattributes` forces LF for `*.sh`, Dockerfiles and nginx conf (CRLF breaks the containers).
