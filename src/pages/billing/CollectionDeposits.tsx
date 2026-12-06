@@ -591,7 +591,6 @@ function ReceiveRemainingCashDialog({
   const [receivedAmount, setReceivedAmount] = useState("");
   const [receiptNotes, setReceiptNotes] = useState("");
   const [processing, setProcessing] = useState(false);
-  const currentUserId = 1;
 
   const { data: deposits, refetch: refetchDeposits } = useQuery({
     queryKey: ["billing-deposits-person", selectedPersonId],
@@ -672,7 +671,6 @@ function ReceiveRemainingCashDialog({
       const result = await apiEndpoints.billing.deposits.receiveRemaining(
         parseInt(depositId),
         amount,
-        currentUserId,
         receiptNotes,
       );
 
@@ -1054,8 +1052,7 @@ export default function CollectionDeposits() {
     try {
       setDecisionBusy(true);
       setApprovingId(deposit.id);
-      const userId = 1;
-      await apiEndpoints.billing.deposits.approve(deposit.id, userId);
+      await apiEndpoints.billing.deposits.approve(deposit.id);
       toast({
         title: "Deposit approved",
         description: `${deposit.deposit_number} has been approved successfully`,

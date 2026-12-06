@@ -2,14 +2,22 @@ from fastapi import APIRouter, Depends, FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from contextlib import asynccontextmanager
+import logging
+import uuid
 import redis.asyncio as redis
-import traceback
 
 from app.database import engine, Base
-from app.core.deps import require_auth
+from app.core.deps import enforce_route_policy, require_auth
 from app.core.config import get_settings
 from app.core.audit_middleware import AuditWriteMiddleware
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
+logger = logging.getLogger("dms")
 
 # Import platform models so create_all registers them
 import app.models_platform  # noqa: F401
@@ -26,7 +34,8 @@ from app.routers import (
     integrations, devices, sync, refunds, reports,
 )
 
-PROTECTED = [Depends(require_auth)]
+# Every business route: authenticated user + central RBAC policy (app/core/route_policies.py)
+PROTECTED = [Depends(require_auth), Depends(enforce_route_policy)]
 
 redis_client = None
 
@@ -36,8 +45,9 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     settings.validate_production()
     try:
-        redis_client = redis.from_url("redis://redis:6379/0", encoding="utf-8", decode_responses=True)
+        redis_client = redis.from_url(settings.redis_url, encoding="utf-8", decode_responses=True)
     except Exception:
+        logger.warning("Redis client could not be created; continuing without cache")
         redis_client = None
     Base.metadata.create_all(bind=engine)
     # Apply legacy column alters on existing PostgreSQL volumes (safe IF NOT EXISTS)
@@ -53,7 +63,7 @@ async def lifespan(app: FastAPI):
         finally:
             db.close()
     except Exception as exc:
-        print(f"Startup schema patch skipped: {exc}")
+        logger.warning("Startup schema patch skipped: %s", exc)
     # Seed permissions and validation rules
     from app.database import SessionLocal
     from app.core.permissions import PERMISSIONS
@@ -70,7 +80,7 @@ async def lifespan(app: FastAPI):
         db.close()
     yield
     if redis_client:
-        await redis_client.close()
+        await redis_client.aclose()
 
 app = FastAPI(
     title="Swift Distribution Hub API",
@@ -79,42 +89,67 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+_settings = get_settings()
+_ALLOWED_ORIGINS = set(_settings.cors_origins)
+
 app.add_middleware(AuditWriteMiddleware)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost", "http://localhost:80", "http://localhost:5173",
-        "http://localhost:8080", "http://localhost:3000",
-        "http://localhost:9080", "http://localhost:9081",
-        "http://127.0.0.1:5173", "http://127.0.0.1:8080", "http://127.0.0.1:3000",
-        "http://127.0.0.1:9080", "http://127.0.0.1:9081",
-    ],
+    allow_origins=_settings.cors_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
     allow_headers=["*"],
-    expose_headers=["*"],
+    expose_headers=["Content-Disposition"],
     max_age=3600,
 )
 
+
+def _cors_headers(request: Request) -> dict:
+    """CORS headers for error responses: only for configured origins, never reflected blindly."""
+    origin = request.headers.get("origin")
+    if origin and origin in _ALLOWED_ORIGINS:
+        return {"Access-Control-Allow-Origin": origin, "Access-Control-Allow-Credentials": "true", "Vary": "Origin"}
+    return {}
+
+
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
-    print(f"Unhandled exception: {exc}")
-    print(traceback.format_exc())
+    error_id = uuid.uuid4().hex[:12]
+    logger.exception("Unhandled error %s on %s %s", error_id, request.method, request.url.path)
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        content={"detail": str(exc), "type": type(exc).__name__},
-        headers={
-            "Access-Control-Allow-Origin": request.headers.get("origin", "*"),
-            "Access-Control-Allow-Credentials": "true",
-        }
+        content={"detail": f"An unexpected error occurred. Reference: {error_id}", "error_id": error_id},
+        headers=_cors_headers(request),
     )
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_exception_handler(request: Request, exc: StarletteHTTPException):
+    headers = dict(getattr(exc, "headers", None) or {})
+    headers.update(_cors_headers(request))
+    if exc.status_code >= 500:
+        # Many legacy handlers raise HTTPException(500, detail=str(e)); never send internals to the client.
+        error_id = uuid.uuid4().hex[:12]
+        logger.error("HTTP %s error %s on %s %s: %s", exc.status_code, error_id, request.method, request.url.path, exc.detail)
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"detail": f"An unexpected error occurred. Reference: {error_id}", "error_id": error_id},
+            headers=headers,
+        )
+    return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail}, headers=headers)
+
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    # Do not echo the request body back (it can contain passwords).
+    errors = [
+        {k: v for k, v in err.items() if k in ("loc", "msg", "type")}
+        for err in exc.errors()
+    ]
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-        content={"detail": exc.errors(), "body": exc.body},
-        headers={"Access-Control-Allow-Origin": request.headers.get("origin", "*")},
+        content={"detail": errors},
+        headers=_cors_headers(request),
     )
 
 # Public routes
@@ -170,6 +205,32 @@ app.include_router(reports.router, prefix="/api/reports", tags=["Reports"], depe
 async def root():
     return {"message": "Swift Distribution Hub API", "status": "running", "version": "2.0.0"}
 
+def _health_payload() -> tuple[int, dict]:
+    """Check the database (required) and Redis (optional cache)."""
+    from sqlalchemy import text
+    from app.database import SessionLocal
+
+    checks = {"database": "ok", "redis": "ok"}
+    try:
+        db = SessionLocal()
+        try:
+            db.execute(text("SELECT 1"))
+        finally:
+            db.close()
+    except Exception:
+        logger.exception("Health check: database unavailable")
+        checks["database"] = "unavailable"
+    try:
+        import redis as redis_sync
+        redis_sync.from_url(get_settings().redis_url, socket_connect_timeout=1, socket_timeout=1).ping()
+    except Exception:
+        checks["redis"] = "unavailable"
+    healthy = checks["database"] == "ok"
+    return (200 if healthy else 503), {"status": "healthy" if healthy else "unhealthy", "checks": checks}
+
+
 @app.get("/health")
-async def health_check():
-    return {"status": "healthy"}
+@app.get("/api/health")
+def health_check():
+    code, body = _health_payload()
+    return JSONResponse(status_code=code, content=body)

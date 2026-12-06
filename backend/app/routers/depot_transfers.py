@@ -224,9 +224,11 @@ def get_depot_transfers(
 
 
 @router.get("/{transfer_id}", response_model=DepotTransferDetailResponse)
-def get_depot_transfer(transfer_id: int, db: Session = Depends(get_db)):
+def get_depot_transfer(transfer_id: int, db: Session = Depends(get_db), user: Employee = Depends(require_auth)):
     """Get depot transfer details"""
-    transfer = db.query(DepotTransfer).filter(DepotTransfer.id == transfer_id).first()
+    transfer = apply_depot_transfer_filter(
+        db.query(DepotTransfer), user, DepotTransfer
+    ).filter(DepotTransfer.id == transfer_id).first()
     if not transfer:
         raise HTTPException(status_code=404, detail="Depot transfer not found")
     
@@ -234,14 +236,16 @@ def get_depot_transfer(transfer_id: int, db: Session = Depends(get_db)):
 
 
 class ApproveRequest(BaseModel):
-    approved_by: int
+    # Ignored: the approver is always the logged-in user. Kept so older clients still validate.
+    approved_by: Optional[int] = None
 
 
 @router.post("/{transfer_id}/approve", response_model=DepotTransferDetailResponse)
 def approve_depot_transfer(
     transfer_id: int,
-    request: ApproveRequest,
-    db: Session = Depends(get_db)
+    request: Optional[ApproveRequest] = None,
+    db: Session = Depends(get_db),
+    current_user: Employee = Depends(require_auth),
 ):
     """Approve depot transfer - reduces stock from source depot"""
     transfer = db.query(DepotTransfer).filter(DepotTransfer.id == transfer_id).first()
@@ -252,10 +256,7 @@ def approve_depot_transfer(
     if status_value != "Pending":
         raise HTTPException(status_code=400, detail=f"Cannot approve transfer with status: {status_value}. Only Pending transfers can be approved.")
     
-    # Verify approver exists
-    approver = db.query(Employee).filter(Employee.id == request.approved_by).first()
-    if not approver:
-        raise HTTPException(status_code=404, detail="Approver not found")
+    approver = current_user
     
     # Check stock availability and reduce stock
     for item in transfer.items:
@@ -299,7 +300,7 @@ def approve_depot_transfer(
     
     # Update transfer status - set to IN_TRANSIT after approval (ready for receive)
     transfer.status = DepotTransferStatusEnum.IN_TRANSIT
-    transfer.approved_by = request.approved_by
+    transfer.approved_by = current_user.id
     transfer.approved_at = datetime.utcnow()
     
     db.commit()
@@ -309,14 +310,16 @@ def approve_depot_transfer(
 
 
 class ReceiveRequest(BaseModel):
-    received_by: int
+    # Ignored: the receiver is always the logged-in user. Kept so older clients still validate.
+    received_by: Optional[int] = None
 
 
 @router.post("/{transfer_id}/receive", response_model=DepotTransferDetailResponse)
 def receive_depot_transfer(
     transfer_id: int,
-    request: ReceiveRequest,
-    db: Session = Depends(get_db)
+    request: Optional[ReceiveRequest] = None,
+    db: Session = Depends(get_db),
+    current_user: Employee = Depends(require_auth),
 ):
     """Receive depot transfer - increases stock in destination depot"""
     transfer = db.query(DepotTransfer).filter(DepotTransfer.id == transfer_id).first()
@@ -327,10 +330,7 @@ def receive_depot_transfer(
     if status_value != "In Transit":
         raise HTTPException(status_code=400, detail=f"Cannot receive transfer with status: {status_value}. Only In Transit transfers can be received.")
     
-    # Verify receiver exists
-    receiver = db.query(Employee).filter(Employee.id == request.received_by).first()
-    if not receiver:
-        raise HTTPException(status_code=404, detail="Receiver not found")
+    receiver = current_user
     
     # Increase stock in destination depot
     for item in transfer.items:
@@ -386,7 +386,7 @@ def receive_depot_transfer(
     
     # Update transfer status
     transfer.status = DepotTransferStatusEnum.RECEIVED
-    transfer.received_by = request.received_by
+    transfer.received_by = current_user.id
     transfer.received_at = datetime.utcnow()
     
     db.commit()

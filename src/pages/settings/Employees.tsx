@@ -52,7 +52,14 @@ interface EmployeeRecord {
   designation?: string | null;
   depot_id?: number | null;
   role_master_id?: number | null;
+  role?: string | null;
   is_active?: boolean;
+  is_blocked?: boolean | null;
+}
+
+interface LoginRoleOption {
+  code: string;
+  name: string;
 }
 
 interface DepotOption {
@@ -79,6 +86,8 @@ const emptyForm = {
   department: "",
   depot_id: "",
   role_master_id: "none",
+  role: "user",
+  password: "",
 };
 
 function employeeName(employee: EmployeeRecord) {
@@ -150,6 +159,14 @@ export default function Employees() {
     queryFn: async () => asList<RoleMasterOption>(await apiEndpoints.roleMasters.getAll()),
   });
 
+  const { data: loginRolesData } = useQuery({
+    queryKey: ["employee-login-roles"],
+    queryFn: async () => asList<LoginRoleOption>(await apiEndpoints.employees.roles()),
+  });
+  const loginRoles = loginRolesData || [];
+  const loginRoleName = (code?: string | null) =>
+    loginRoles.find((role) => role.code === (code || "user"))?.name || code || "—";
+
   const employees = data || [];
   const depots = depotsData || [];
   const roles = rolesData || [];
@@ -167,8 +184,11 @@ export default function Employees() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, payload }: { id: number; payload: Record<string, unknown> }) =>
-      apiEndpoints.employees.update(id, payload),
+    mutationFn: async ({ id, payload, password }: { id: number; payload: Record<string, unknown>; password?: string }) => {
+      const updated = await apiEndpoints.employees.update(id, payload);
+      if (password) await apiEndpoints.employees.setPassword(id, password);
+      return updated;
+    },
     onSuccess: () => {
       toast({ title: "Employee updated", description: "Employee information has been updated successfully." });
       closeForm();
@@ -180,7 +200,7 @@ export default function Employees() {
   const deleteMutation = useMutation({
     mutationFn: (id: number) => apiEndpoints.employees.delete(id),
     onSuccess: () => {
-      toast({ title: "Employee deleted", description: "The employee has been removed." });
+      toast({ title: "Employee deactivated", description: "The employee can no longer sign in." });
       setDeleteTarget(null);
       queryClient.invalidateQueries({ queryKey: ["employees"] });
     },
@@ -233,6 +253,7 @@ export default function Employees() {
       depot_id: formData.depot_id ? Number(formData.depot_id) : undefined,
       role_master_id:
         formData.role_master_id && formData.role_master_id !== "none" ? Number(formData.role_master_id) : undefined,
+      role: formData.role || "user",
       is_active: active,
     };
   };
@@ -260,6 +281,8 @@ export default function Employees() {
       department: employee.department || "",
       depot_id: employee.depot_id ? String(employee.depot_id) : "",
       role_master_id: employee.role_master_id ? String(employee.role_master_id) : "none",
+      role: employee.role || "user",
+      password: "",
     });
     setShowForm(true);
   };
@@ -290,7 +313,12 @@ export default function Employees() {
     return DEPARTMENTS;
   }, [formData.department]);
 
-  const canSubmit = Boolean(formData.name.trim()) && Boolean(formData.email.trim());
+  // Delivery staff sign in to the mobile app with their phone number, so email or phone is enough.
+  const passwordTooShort = formData.password.length > 0 && formData.password.length < 8;
+  const canSubmit =
+    Boolean(formData.name.trim()) &&
+    (Boolean(formData.email.trim()) || Boolean(formData.phone.trim())) &&
+    !passwordTooShort;
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -300,11 +328,12 @@ export default function Employees() {
       updateMutation.mutate({
         id: editTarget.id,
         payload: buildPayload(isActive),
+        password: formData.password || undefined,
       });
       return;
     }
 
-    createMutation.mutate(buildPayload(true));
+    createMutation.mutate({ ...buildPayload(true), password: formData.password || undefined });
   };
 
   const columns: DataTableColumn<EmployeeRecord>[] = [
@@ -338,8 +367,13 @@ export default function Employees() {
     },
     {
       key: "designation",
-      label: "Role",
+      label: "Designation",
       render: (val) => String(val || "—"),
+    },
+    {
+      key: "role",
+      label: "Login role",
+      render: (_val, row) => loginRoleName(row.role),
     },
     {
       key: "department",
@@ -531,7 +565,7 @@ export default function Employees() {
                   </div>
                   <div className={fieldWrapClass}>
                     <Label className={labelClass} htmlFor="emp-email">
-                      Email {requiredMark}
+                      Email
                     </Label>
                     <Input
                       id="emp-email"
@@ -539,9 +573,9 @@ export default function Employees() {
                       value={formData.email}
                       onChange={(event) => handleChange("email", event.target.value)}
                       placeholder="john@company.com"
-                      required
                       className={fieldClass}
                     />
+                    <p className="text-[11px] text-[#64748B]">Email or phone is required; both work for sign-in</p>
                   </div>
                   <div className={fieldWrapClass}>
                     <Label className={labelClass} htmlFor="emp-phone">
@@ -629,6 +663,50 @@ export default function Employees() {
                   </div>
                 </div>
               </section>
+              <section className="mt-3">
+                <h3 className="mb-2 text-sm font-semibold text-[#172B4D] dark:text-[#F1F5F9]">Sign-in access</h3>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div className={fieldWrapClass}>
+                    <Label className={labelClass} htmlFor="emp-login-role">
+                      Login role {requiredMark}
+                    </Label>
+                    <Select value={formData.role} onValueChange={(value) => handleChange("role", value)}>
+                      <SelectTrigger id="emp-login-role" className={fieldClass}>
+                        <SelectValue placeholder="Select login role" />
+                      </SelectTrigger>
+                      <SelectContent className={selectPanelClass}>
+                        {loginRoles.map((role) => (
+                          <SelectItem key={role.code} value={role.code} className={selectItemClass}>
+                            {role.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-[11px] text-[#64748B]">Decides which screens this person can use</p>
+                  </div>
+                  <div className={fieldWrapClass}>
+                    <Label className={labelClass} htmlFor="emp-password">
+                      {editTarget ? "New password" : "Password"}
+                    </Label>
+                    <Input
+                      id="emp-password"
+                      type="password"
+                      autoComplete="new-password"
+                      value={formData.password}
+                      onChange={(event) => handleChange("password", event.target.value)}
+                      placeholder={editTarget ? "Leave blank to keep current" : "At least 8 characters"}
+                      className={fieldClass}
+                    />
+                    <p className={cn("text-[11px]", passwordTooShort ? "text-[#B91C1C]" : "text-[#64748B]")}>
+                      {passwordTooShort
+                        ? "Password must be at least 8 characters"
+                        : editTarget
+                          ? "Sets a new sign-in password for this person"
+                          : "Without a password this person cannot sign in"}
+                    </p>
+                  </div>
+                </div>
+              </section>
             </div>
             <DialogFooter className="shrink-0 gap-2 border-t border-[#E3EAF3] px-5 py-3 dark:border-[#2C3B50] sm:justify-between">
               {editTarget ? (
@@ -680,10 +758,10 @@ export default function Employees() {
                 </span>
                 <div>
                   <DialogTitle className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
-                    Delete this employee?
+                    Deactivate this employee?
                   </DialogTitle>
                   <DialogDescription className="mt-1 text-sm text-[#64748B] dark:text-[#A9B8CC]">
-                    {deleteTarget ? `${employeeName(deleteTarget)} (${deleteTarget.employee_id}) will be removed.` : ""}
+                    {deleteTarget ? `${employeeName(deleteTarget)} (${deleteTarget.employee_id}) will be deactivated and can no longer sign in.` : ""}
                   </DialogDescription>
                 </div>
               </div>
@@ -691,7 +769,7 @@ export default function Employees() {
           </div>
           <div className="flex items-start gap-2 px-5 py-3 text-xs text-[#B91C1C] dark:text-[#FCA5A5]">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            This cannot be undone from this screen.
+            Their history is kept. You can reactivate them from Edit.
           </div>
           <DialogFooter className="gap-2 border-t border-[#E3EAF3] bg-[#F8FAFC] px-5 py-3 dark:border-[#2C3B50] dark:bg-[#1B283B] sm:space-x-0">
             <Button type="button" variant="ntSecondary" disabled={deleteMutation.isPending} onClick={() => setDeleteTarget(null)}>
@@ -704,7 +782,7 @@ export default function Employees() {
               className="!h-9 rounded-lg border-0 bg-[#DC2626] text-white shadow-none hover:bg-[#B91C1C]"
             >
               {deleteMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-              Delete employee
+              Deactivate employee
             </Button>
           </DialogFooter>
         </DialogContent>

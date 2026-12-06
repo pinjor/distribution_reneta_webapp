@@ -8,6 +8,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { apiEndpoints } from "@/lib/api";
+import { lineAmount, netUnitPrice } from "@/lib/pricing";
 import { masterData } from "@/lib/masterData";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -797,8 +798,9 @@ export default function OrderListPage() {
                               unitPrice = typeof unitPrice === 'number' ? unitPrice : 0;
                               
                               const discountPercent = parsePrice(item.discount_percent);
-                              const priceAfterDiscount = Number(unitPrice) * (1 - Number(discountPercent) / 100);
-                              const totalPrice = Number(priceAfterDiscount) * Number(totalQty);
+                              const priceAfterDiscount = netUnitPrice(unitPrice, discountPercent);
+                              // Free goods are not charged (SRS BR-PRICE).
+                              const totalPrice = lineAmount(quantity, unitPrice, discountPercent);
                               
                               // Helper function to safely format numbers
                               const formatPrice = (value: any): string => {

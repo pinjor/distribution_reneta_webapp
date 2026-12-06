@@ -42,18 +42,23 @@ Approved 2026-12-06. Finding IDs refer to `AUDIT_REPORT.md`. Tick each item when
 - [x] Test baseline: WEB-19 fixed (vitest 15/15, Node 25+ localStorage shim); stray `test_loading_report.py` moved to `backend/db/manual_check_loading_report.py`
 - [ ] (moved to Phase 2) Postgres pytest option for locking/constraint tests
 
-## Phase 1: Security and access control
-- [ ] SEC-01 signup admin-only; web `/signup` removed
-- [ ] SEC-06 admin user management (role, depot, phone, password, block)
-- [ ] `delivery` role (mobile.access, delivery and collection events); permission matrix in `SRS.md`
-- [ ] SEC-02 permission guards on all routers
-- [ ] SEC-03 acting user from JWT everywhere (backend + `api.ts` + pages)
-- [ ] SEC-09 depot scoping on all list/detail endpoints
-- [ ] SEC-08 safe error handler + logging; SEC-10 auth bypass blocked in prod; env-driven Redis/CORS
-- [ ] Login rate limiting
-- [ ] SEC-07 demo logins removed; SEC-11 sidebar filtered by permissions
-- [ ] SEC-12 session handling (cache clear, refresh, no logout on network error)
-- [ ] Tests: permission matrix per role
+## Phase 1: Security and access control (done 2026-12-06)
+- [x] SEC-01 signup admin-only (`admin.users`); web `/signup` redirects to `/login`
+- [x] SEC-06 admin user management in Master Data > Employees: login role, depot, phone, password (set/reset), deactivate. Delete is now a soft deactivate. Admins cannot lock themselves out
+- [x] `delivery` role (`mobile.access` only); `warehouse` role; permission matrix in `SRS.md` and `app/core/permissions.py`
+- [x] SEC-02 central RBAC table `app/core/route_policies.py`, enforced on every protected router by `enforce_route_policy`; fails closed. Test: every route has a policy
+- [x] SEC-03 acting user from JWT: deposit approve, receive-remaining, depot transfer approve/receive, mobile accept/my-memos; `api.ts` and pages no longer send IDs (two pages sent a hard-coded `1`)
+- [x] SEC-09 depot scoping: order detail, MIS list/detail, loading report, money receipt, deposit detail, delivery detail, transfer detail, invoice detail, reconciliation detail, reports + CSV export (non-admins forced to own depot), mobile memos
+- [x] SEC-08 safe 500 handler (also sanitises the ~20 legacy `HTTPException(500, str(e))`) + logging; SEC-10 auth bypass blocked in prod; env-driven `REDIS_URL`/`CORS_ORIGINS`; `/api/health` checks DB + Redis
+- [x] Login rate limiting (5 failures / 15 min per identifier, looser per IP) via `LoginAudit`; HTTP 429
+- [x] Phone + password login (Bangladesh numbers normalised: `+8801…` = `01…`); `POST /api/auth/change-password`
+- [x] SEC-07 demo logins removed from the login screen; SEC-11 sidebar and cockpit filtered by `/api/auth/permissions`
+- [x] SEC-12 session: react-query cache cleared on login/logout; short tokens renewed before expiry; only 401/403 end the session
+- [x] Tests: `tests/test_route_policies.py` (policy coverage, role samples, signup, phone login, throttling, change password, user management, no error leaks)
+
+Notes for later phases:
+- Depot scoping treats records with no depot as visible. Phase 2 backfills order depots, after which this can tighten.
+- A non-admin user with no depot sees all depots. Every real account must be given a depot (Phase 8 checklist).
 
 ## Phase 2: Data integrity core
 - [ ] DATA-01 `pricing_service.py` (Decimal); all totals and the invoice use it; totals stored at validation

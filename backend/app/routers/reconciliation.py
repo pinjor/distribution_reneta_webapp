@@ -61,6 +61,8 @@ def get_reconciliation(
     run = db.query(ReconciliationRun).filter(ReconciliationRun.id == reconciliation_id).first()
     if not run:
         raise HTTPException(status_code=404, detail="Not found")
+    from app.core.depot_scope import ensure_depot_id_visible
+    ensure_depot_id_visible(user, run.depot_id)
     return {
         "run": run,
         "lines": run.lines,

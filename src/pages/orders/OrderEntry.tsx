@@ -11,6 +11,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { cn } from "@/lib/utils";
 import { masterData, type CustomerOption, type EmployeeOption, type ProductOption } from "@/lib/masterData";
 import { apiEndpoints } from "@/lib/api";
+import { lineAmount, netUnitPrice } from "@/lib/pricing";
 import {
   CalendarIcon,
   Check,
@@ -1361,8 +1362,8 @@ export default function OrderEntry() {
                   </TableRow>
                 ) : (
                   items.map((item, index) => {
-                    const priceAfterDiscount = item.unitPrice * (1 - item.discountPercent / 100);
-                    const totalPrice = priceAfterDiscount * item.totalQuantity;
+                    const priceAfterDiscount = netUnitPrice(item.unitPrice, item.discountPercent);
+                    const totalPrice = lineAmount(item.quantity, item.unitPrice, item.discountPercent);
                     return (
                       <TableRow key={item.key} className="text-sm">
                         <TableCell>{index + 1}</TableCell>
@@ -1398,10 +1399,10 @@ export default function OrderEntry() {
               Total quantity: <span className="font-semibold text-[#172B4D] dark:text-[#F1F5F9]">{items.reduce((sum, item) => sum + item.totalQuantity, 0)}</span>
             </span>
             <span>
-              Total value: <span className="font-semibold text-[#172B4D] dark:text-[#F1F5F9]">৳{items.reduce((sum, item) => {
-                const priceAfterDiscount = item.unitPrice * (1 - item.discountPercent / 100);
-                return sum + priceAfterDiscount * item.totalQuantity;
-              }, 0).toFixed(2)}</span>
+              Total value: <span className="font-semibold text-[#172B4D] dark:text-[#F1F5F9]">৳{items
+                .filter((item) => item.selected !== false)
+                .reduce((sum, item) => sum + lineAmount(item.quantity, item.unitPrice, item.discountPercent), 0)
+                .toFixed(2)}</span>
             </span>
           </div>
         </div>
@@ -1533,9 +1534,9 @@ export default function OrderEntry() {
                 <div className="space-y-2">
                   <Label className="text-sm font-medium">Price After Discount</Label>
                   <Input
-                    value={(
-                      (editForm.unitPrice ?? editingItem.unitPrice) *
-                      (1 - (editForm.discountPercent ?? editingItem.discountPercent) / 100)
+                    value={netUnitPrice(
+                      editForm.unitPrice ?? editingItem.unitPrice,
+                      editForm.discountPercent ?? editingItem.discountPercent,
                     ).toFixed(2)}
                     readOnly
                     className="bg-muted"
@@ -1545,10 +1546,10 @@ export default function OrderEntry() {
               <div className="space-y-2">
                 <Label className="text-sm font-medium">Total Price</Label>
                 <Input
-                  value={(
-                    (editForm.unitPrice ?? editingItem.unitPrice) *
-                    (1 - (editForm.discountPercent ?? editingItem.discountPercent) / 100) *
-                    (editForm.totalQuantity ?? editingItem.totalQuantity)
+                  value={lineAmount(
+                    editForm.quantity ?? editingItem.quantity,
+                    editForm.unitPrice ?? editingItem.unitPrice,
+                    editForm.discountPercent ?? editingItem.discountPercent,
                   ).toFixed(2)}
                   readOnly
                   className="bg-muted font-medium"

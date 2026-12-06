@@ -37,14 +37,9 @@ class ReconciliationService:
 
     @staticmethod
     def _order_delivered_value(order: Order) -> Decimal:
-        total = Decimal("0")
-        for item in order.items:
-            unit_price = item.unit_price or item.trade_price or Decimal("0")
-            discount = item.discount_percent or Decimal("0")
-            price = unit_price * (1 - discount / 100)
-            qty = item.total_quantity or (item.quantity + (item.free_goods or 0))
-            total += price * qty
-        return total
+        from app.services import pricing_service
+
+        return pricing_service.order_amount(order)
 
     @staticmethod
     def create_from_assignment(

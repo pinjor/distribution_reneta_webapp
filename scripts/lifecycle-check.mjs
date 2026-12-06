@@ -124,7 +124,7 @@ async function main() {
     transaction_number: `LC-${Date.now()}`, remaining_amount: 0, total_collection_amount: expected, notes: 'lifecycle-check',
   });
   if (record('7 create deposit', deposit.status === 201, deposit.status === 201 ? `deposit id ${deposit.data.id}` : errText(deposit))) {
-    const dApprove = await call('POST', `/billing/deposits/${deposit.data.id}/approve?approver_id=${me.id}`, {});
+    const dApprove = await call('POST', `/billing/deposits/${deposit.data.id}/approve`, {});
     record('8 approve deposit', dApprove.status === 200, dApprove.status === 200 ? '' : errText(dApprove));
   }
 

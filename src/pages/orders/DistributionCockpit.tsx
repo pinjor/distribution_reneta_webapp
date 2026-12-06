@@ -4,13 +4,15 @@ import { useNavigate } from "react-router-dom";
 import { ThemeScope } from "@/components/theme/ThemeScope";
 import { QuickActionsGrid } from "@/components/navigation/QuickActionsGrid";
 import { getCockpitSections } from "@/lib/menuNavigation";
+import { useAuth } from "@/contexts/AuthContext";
 import { brandLabelClasses, brandMutedClasses } from "@/lib/brandTheme";
 import { cn } from "@/lib/utils";
 
 export default function DistributionCockpit() {
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
-  const sections = getCockpitSections();
+  const { permissions } = useAuth();
+  const sections = getCockpitSections(permissions);
 
   useEffect(() => {
     document.title = "Distribution Cockpit | Renata";

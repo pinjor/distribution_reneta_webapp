@@ -16,12 +16,11 @@ import {
 } from "@/components/ui/sidebar";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useState, useEffect, useRef, type ReactNode } from "react";
+import { useState, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { AppBrand } from "@/components/layout/AppBrand";
-import { SIDEBAR_MENU } from "@/lib/menuNavigation";
+import { SIDEBAR_MENU, filterMenuByPermissions } from "@/lib/menuNavigation";
+import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
-
-const menuItems = SIDEBAR_MENU;
 
 /** Two-line label with full-text tooltip when visually clamped. */
 function NavLabel({
@@ -110,6 +109,9 @@ function ChildLinkClasses(active: boolean, nested = false) {
 
 export function AppSidebar() {
   const location = useLocation();
+  const { permissions } = useAuth();
+  // Only show the pages this user's role can use (the backend enforces the same rules).
+  const menuItems = useMemo(() => filterMenuByPermissions(SIDEBAR_MENU, permissions), [permissions]);
   const { open, setOpen } = useSidebar();
   const [openMenus, setOpenMenus] = useState<Record<string, boolean>>({});
 
@@ -133,14 +135,14 @@ export function AppSidebar() {
       }
     });
     setOpenMenus(newOpenMenus);
-  }, [location.pathname]);
+  }, [location.pathname, menuItems]);
 
   const toggleMenu = (title: string) => {
     setOpenMenus((prev) => ({ ...prev, [title]: !prev[title] }));
   };
 
   const isActive = (path: string) => location.pathname === path;
-  const isParentActive = (subItems?: any[]) =>
+  const isParentActive = (subItems?: readonly any[]) =>
     subItems?.some((item) => {
       if (item.path) return location.pathname === item.path;
       if (item.subItems) return item.subItems.some((nested: any) => location.pathname === nested.path);

@@ -146,7 +146,7 @@ export default function DepotDeliveryList() {
 
     try {
       setApprovingId(transferId);
-      await apiEndpoints.depotTransfers.approve(transferId, user.id);
+      await apiEndpoints.depotTransfers.approve(transferId);
       toast({ title: "Transfer approved successfully", description: "Stock has been reduced from source depot" });
       queryClient.invalidateQueries({ queryKey: ["depot-transfers"] });
       refetch();
@@ -164,9 +164,7 @@ export default function DepotDeliveryList() {
   };
 
   const handleReceive = async (transferId: number) => {
-    const userId = user?.id || 1;
-
-    if (!userId) {
+    if (!user?.id) {
       toast({
         title: "Authentication required",
         description: "Please log in to receive transfers",
@@ -177,7 +175,7 @@ export default function DepotDeliveryList() {
 
     try {
       setReceivingId(transferId);
-      await apiEndpoints.depotTransfers.receive(transferId, userId);
+      await apiEndpoints.depotTransfers.receive(transferId);
       toast({ title: "Transfer received successfully", description: "Stock has been increased in destination depot" });
       queryClient.invalidateQueries({ queryKey: ["depot-transfers"] });
       refetch();

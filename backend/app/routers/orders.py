@@ -11,13 +11,14 @@ from sqlalchemy import or_
 from app.database import get_db
 from app import models, schemas
 from app.core.deps import require_auth, require_permission
-from app.core.depot_scope import apply_depot_code_filter, apply_depot_id_filter
+from app.core.depot_scope import apply_depot_code_filter, apply_depot_id_filter, ensure_order_visible
 from app.models import Employee
 from app.services.audit_service import AuditService
 from app.services.order_validation_service import OrderValidationService
 from app.models_platform import OrderBatchAllocation
 from app.services.stock_movement_service import StockMovementService
 from app.services.stock_reservation_service import StockReservationService
+from app.services import pricing_service as pricing
 
 router = APIRouter()
 
@@ -128,14 +129,7 @@ def get_remaining_cash_list(
             employee = order.assigned_employee
             vehicle = order.assigned_vehicle_rel
             
-            total_amount = Decimal('0')
-            for item in order.items:
-                unit_price = item.unit_price or item.trade_price or Decimal('0')
-                discount = item.discount_percent or Decimal('0')
-                price_after_discount = unit_price * (1 - discount / 100)
-                item_qty = item.total_quantity or (item.quantity + (item.free_goods or Decimal('0')))
-                total_price = price_after_discount * item_qty
-                total_amount += total_price
+            total_amount = pricing.order_amount(order)
             
             collected = order.collected_amount or Decimal('0')
             pending = total_amount - collected
@@ -223,10 +217,7 @@ def get_collection_approval_list(
             employee = order.assigned_employee
             vehicle = order.assigned_vehicle_rel
             
-            total_amount = Decimal('0')
-            for item in order.items:
-                item_total = (item.trade_price or Decimal('0')) * (item.total_quantity or Decimal('0'))
-                total_amount += item_total
+            total_amount = pricing.order_amount(order)
             
             collected = order.collected_amount or Decimal('0')
             pending = total_amount - collected
@@ -325,13 +316,7 @@ def get_assigned_orders(
             vehicle = order.assigned_vehicle_rel
             
             # Calculate total value
-            total_value = Decimal("0")
-            for item in order.items:
-                unit_price = item.unit_price or item.trade_price
-                discount = item.discount_percent or Decimal("0")
-                price_after_discount = unit_price * (1 - discount / 100)
-                total_price = price_after_discount * (item.total_quantity or (item.quantity + (item.free_goods or 0)))
-                total_value += total_price
+            total_value = pricing.order_amount(order)
             
             # Determine status
             order_status = "Pending"
@@ -410,7 +395,8 @@ def get_mis_report_memos(
     end_date: Optional[str] = Query(None, description="Filter by end date (YYYY-MM-DD)"),
     status: Optional[str] = Query(None, description="Filter by status (validated, printed, assigned, loaded, collected, postponed)"),
     route_code: Optional[str] = Query(None, description="Filter by route code"),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    user: Employee = Depends(require_auth),
 ):
     """
     Get all memos for MIS report with date and status filters.
@@ -424,6 +410,7 @@ def get_mis_report_memos(
         joinedload(models.Order.assigned_employee),
         joinedload(models.Order.assigned_vehicle_rel)
     )
+    query = apply_depot_code_filter(query, user, models.Order.depot_code, db)
     
     # Filter by date range - parse string dates
     if start_date:
@@ -474,10 +461,7 @@ def get_mis_report_memos(
     result = []
     for order in orders:
         # Calculate total amount
-        total_amount = Decimal('0')
-        for item in order.items:
-            item_total = (item.trade_price or Decimal('0')) * (item.total_quantity or Decimal('0'))
-            total_amount += item_total
+        total_amount = pricing.order_amount(order)
         
         # Get validation timestamp (use updated_at when validated is True)
         validated_at = None
@@ -523,7 +507,8 @@ def get_mis_report_memos(
 @router.get("/mis-report/{memo_id}", response_model=schemas.MISReportMemoDetail)
 def get_mis_report_memo_detail(
     memo_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    user: Employee = Depends(require_auth),
 ):
     """
     Get detailed history and full cycle information for a specific memo.
@@ -536,6 +521,8 @@ def get_mis_report_memo_detail(
         joinedload(models.Order.assigned_employee),
         joinedload(models.Order.assigned_vehicle_rel)
     ).filter(models.Order.id == memo_id).first()
+    if order:
+        ensure_order_visible(db, user, order)
     
     if not order:
         raise HTTPException(status_code=404, detail="Memo not found")
@@ -544,7 +531,7 @@ def get_mis_report_memo_detail(
     total_amount = Decimal('0')
     memo_items = []
     for item in order.items:
-        item_total = (item.trade_price or Decimal('0')) * (item.total_quantity or Decimal('0'))
+        item_total = pricing.line_amount(item)
         total_amount += item_total
         
         memo_items.append(schemas.MISReportMemoItem(
@@ -554,7 +541,7 @@ def get_mis_report_memo_detail(
             total_quantity=item.total_quantity or Decimal('0'),
             delivered_quantity=item.delivered_quantity if hasattr(item, 'delivered_quantity') else None,
             returned_quantity=item.returned_quantity if hasattr(item, 'returned_quantity') else None,
-            unit_price=item.trade_price or Decimal('0'),
+            unit_price=pricing.unit_price_of(item),
             discount_percent=item.discount_percent or Decimal('0'),
             total_price=item_total
         ))
@@ -630,11 +617,12 @@ def get_mis_report_memo_detail(
     )
 
 
-@router.get("/{order_id}", response_model=schemas.Order)
-def get_order(order_id: int, db: Session = Depends(get_db)) -> schemas.Order:
+@router.get("/{order_id:int}", response_model=schemas.Order)
+def get_order(order_id: int, db: Session = Depends(get_db), user: Employee = Depends(require_auth)) -> schemas.Order:
     order = db.query(models.Order).filter(models.Order.id == order_id).first()
     if not order:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
+    ensure_order_visible(db, user, order)
     return order
 
 
@@ -824,7 +812,7 @@ def create_order(
         )
 
 
-@router.put("/{order_id}", response_model=schemas.Order)
+@router.put("/{order_id:int}", response_model=schemas.Order)
 def update_order(
     order_id: int,
     order_update: schemas.OrderUpdate,
@@ -1110,7 +1098,7 @@ def update_order(
     return order
 
 
-@router.delete("/{order_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{order_id:int}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_order(
     order_id: int,
     db: Session = Depends(get_db),
@@ -1243,10 +1231,8 @@ def get_all_route_wise_orders(
                 if not item.selected:
                     continue
                     
-                unit_price = item.unit_price or item.trade_price
-                discount = item.discount_percent or Decimal("0")
-                price_after_discount = unit_price * (1 - discount / 100)
-                total_price = price_after_discount * (item.total_quantity or (item.quantity + (item.free_goods or 0)))
+                unit_price = pricing.unit_price_of(item)
+                total_price = pricing.line_amount(item)
                 
                 items.append(schemas.RouteWiseOrderItemResponse(
                     id=item.id,
@@ -1338,10 +1324,8 @@ def get_route_wise_orders(
             if not item.selected:
                 continue
                 
-            unit_price = item.unit_price or item.trade_price
-            discount = item.discount_percent or Decimal("0")
-            price_after_discount = unit_price * (1 - discount / 100)
-            total_price = price_after_discount * (item.total_quantity or (item.quantity + (item.free_goods or 0)))
+            unit_price = pricing.unit_price_of(item)
+            total_price = pricing.line_amount(item)
             
             items.append(schemas.RouteWiseOrderItemResponse(
                 id=item.id,
@@ -2071,7 +2055,7 @@ def create_assigned_order_list_from_barcodes(
 
 
 @router.get("/loading-report/{loading_number}")
-def get_loading_report(loading_number: str, db: Session = Depends(get_db)):
+def get_loading_report(loading_number: str, db: Session = Depends(get_db), user: Employee = Depends(require_auth)):
     """Generate loading report PDF for a specific loading number"""
     from datetime import datetime
     from decimal import Decimal
@@ -2086,7 +2070,7 @@ def get_loading_report(loading_number: str, db: Session = Depends(get_db)):
     
     # Get all orders with this loading number
     orders = (
-        db.query(models.Order)
+        apply_depot_code_filter(db.query(models.Order), user, models.Order.depot_code, db)
         .filter(models.Order.loading_number == loading_number)
         .order_by(models.Order.order_number)
         .all()
@@ -2200,13 +2184,7 @@ def get_loading_report(loading_number: str, db: Session = Depends(get_db)):
     # Add order rows
     for order in orders:
         # Calculate order value
-        order_value = Decimal("0")
-        for item in order.items:
-            unit_price = item.unit_price or item.trade_price or Decimal("0")
-            discount = item.discount_percent or Decimal("0")
-            price_after_discount = unit_price * (1 - discount / 100)
-            total_price = price_after_discount * (item.total_quantity or (item.quantity + (item.free_goods or 0)))
-            order_value += total_price
+        order_value = pricing.order_amount(order)
         
         memo_no = (order.memo_number or order.order_number or str(order.id))[:15]  # Use memo_number, fallback to order_number
         value = float(order_value)
@@ -2356,7 +2334,7 @@ def get_loading_report(loading_number: str, db: Session = Depends(get_db)):
 
 
 @router.get("/money-receipt/{loading_number}")
-def get_money_receipt_report(loading_number: str, db: Session = Depends(get_db)):
+def get_money_receipt_report(loading_number: str, db: Session = Depends(get_db), user: Employee = Depends(require_auth)):
     """Generate money receipt PDF for a specific loading number after collection approval"""
     from datetime import datetime
     from decimal import Decimal
@@ -2371,7 +2349,7 @@ def get_money_receipt_report(loading_number: str, db: Session = Depends(get_db))
     
     # Get all orders with this loading number that are collection approved
     orders = (
-        db.query(models.Order)
+        apply_depot_code_filter(db.query(models.Order), user, models.Order.depot_code, db)
         .filter(
             models.Order.loading_number == loading_number,
             models.Order.collection_approved == True
@@ -2478,13 +2456,7 @@ def get_money_receipt_report(loading_number: str, db: Session = Depends(get_db))
     # Add order rows
     for order in orders:
         # Calculate order total amount
-        order_total = Decimal("0")
-        for item in order.items:
-            unit_price = item.unit_price or item.trade_price or Decimal("0")
-            discount = item.discount_percent or Decimal("0")
-            price_after_discount = unit_price * (1 - discount / 100)
-            total_price = price_after_discount * (item.total_quantity or (item.quantity + (item.free_goods or 0)))
-            order_total += total_price
+        order_total = pricing.order_amount(order)
         
         memo_no = (order.memo_number or order.order_number or str(order.id))[:15]
         collected = order.collected_amount or Decimal("0")
@@ -2618,13 +2590,8 @@ def _order_line_total(order: models.Order) -> Decimal:
 
 
 def _order_amount(order: models.Order) -> Decimal:
-    total_amount = Decimal("0")
-    for item in order.items:
-        unit_price = item.unit_price or item.trade_price or Decimal("0")
-        discount = item.discount_percent or Decimal("0")
-        line_qty = item.total_quantity if item.total_quantity is not None else (item.quantity or 0) + (item.free_goods or 0)
-        total_amount += unit_price * (1 - discount / 100) * Decimal(str(line_qty))
-    return total_amount
+    """Payable amount for an order (free goods not charged). See app/services/pricing_service.py."""
+    return pricing.order_amount(order)
 
 
 def _full_delivery_allocations(db: Session, order: models.Order) -> list[OrderBatchAllocation]:
@@ -3035,10 +3002,7 @@ def mark_partial_collection(
         raise HTTPException(status_code=404, detail="Order not found")
     
     # Calculate total amount
-    total_amount = Decimal('0')
-    for item in order.items:
-        item_total = (item.trade_price or Decimal('0')) * (item.total_quantity or Decimal('0'))
-        total_amount += item_total
+    total_amount = pricing.order_amount(order)
     
     # Set collected amount if provided, otherwise use existing
     if collected_amount is not None:
@@ -3056,10 +3020,7 @@ def mark_partial_collection(
     db.refresh(order)
     
     # Calculate total amount
-    total_amount = Decimal('0')
-    for item in order.items:
-        item_total = (item.trade_price or Decimal('0')) * (item.total_quantity or Decimal('0'))
-        total_amount += item_total
+    total_amount = pricing.order_amount(order)
     
     return {
         "id": order.id,
@@ -3097,10 +3058,7 @@ def mark_postponed_collection(
         raise HTTPException(status_code=404, detail="Order not found")
     
     # Calculate total amount
-    total_amount = Decimal('0')
-    for item in order.items:
-        item_total = (item.trade_price or Decimal('0')) * (item.total_quantity or Decimal('0'))
-        total_amount += item_total
+    total_amount = pricing.order_amount(order)
     
     order.collected_amount = Decimal('0')
     order.pending_amount = total_amount
@@ -3113,10 +3071,7 @@ def mark_postponed_collection(
     db.refresh(order)
     
     # Calculate total amount
-    total_amount = Decimal('0')
-    for item in order.items:
-        item_total = (item.trade_price or Decimal('0')) * (item.total_quantity or Decimal('0'))
-        total_amount += item_total
+    total_amount = pricing.order_amount(order)
     
     return {
         "id": order.id,

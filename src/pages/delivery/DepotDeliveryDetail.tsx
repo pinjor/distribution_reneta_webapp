@@ -97,7 +97,7 @@ export default function DepotDeliveryDetail() {
 
     try {
       setApproving(true);
-      await apiEndpoints.depotTransfers.approve(transfer.id, user.id);
+      await apiEndpoints.depotTransfers.approve(transfer.id);
       toast({ title: "Transfer approved successfully", description: "Stock has been reduced from source depot" });
       refetch();
     } catch (error: any) {
@@ -135,7 +135,7 @@ export default function DepotDeliveryDetail() {
 
     try {
       setReceiving(true);
-      await apiEndpoints.depotTransfers.receive(transfer.id, user.id);
+      await apiEndpoints.depotTransfers.receive(transfer.id);
       toast({ title: "Transfer received successfully", description: "Stock has been increased in destination depot" });
       refetch();
     } catch (error: any) {

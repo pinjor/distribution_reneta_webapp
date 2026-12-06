@@ -209,10 +209,11 @@ def list_order_deliveries(
 
 
 @router.get("/{delivery_id}", response_model=schemas.OrderDelivery)
-def retrieve_order_delivery(delivery_id: int, db: Session = Depends(get_db)) -> schemas.OrderDelivery:
+def retrieve_order_delivery(delivery_id: int, db: Session = Depends(get_db), user: models.Employee = Depends(require_auth)) -> schemas.OrderDelivery:
     from sqlalchemy.orm import joinedload
+    from app.core.depot_scope import order_visible_to
     delivery = db.query(models.OrderDelivery).options(joinedload(models.OrderDelivery.order)).filter(models.OrderDelivery.id == delivery_id).first()
-    if not delivery:
+    if not delivery or (delivery.order is not None and not order_visible_to(db, user, delivery.order)):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Delivery order not found")
     # Include order_number in response
     delivery_dict = schemas.OrderDelivery.model_validate(delivery).model_dump()

@@ -4,8 +4,10 @@ import { useMutation } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiEndpoints } from "@/lib/api";
-import { DEMO_USERS, type DemoUser } from "@/lib/demoUsers";
 import { SignInCard } from "@/components/ui/sign-in-card-2";
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_PATTERN = /^\+?[\d\s-]{10,16}$/;
 
 export default function Login() {
   const navigate = useNavigate();
@@ -13,7 +15,6 @@ export default function Login() {
   const { login, isAuthenticated, isLoading } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
-  const [activeDemoId, setActiveDemoId] = useState<string | null>(null);
   const [formData, setFormData] = useState({ email: "", password: "" });
   const [emailError, setEmailError] = useState<string | undefined>();
   const [passwordError, setPasswordError] = useState<string | undefined>();
@@ -39,31 +40,31 @@ export default function Login() {
       navigate("/");
     },
     onError: (error: Error) => {
-      const message = error.message || "Invalid email or password";
+      const message = error.message || "Invalid email/phone or password";
       setFormError(message);
       toast({
         title: "Login failed",
         description: message,
         variant: "destructive",
       });
-      setActiveDemoId(null);
     },
   });
 
-  const submitLogin = (email: string, password: string) => {
+  const submitLogin = (identifier: string, password: string) => {
     setFormError(null);
-    loginMutation.mutate({ email, password, remember_me: rememberMe });
+    // The backend accepts an email address or a phone number in the `email` field.
+    loginMutation.mutate({ email: identifier, password, remember_me: rememberMe });
   };
 
-  const validate = (email: string, password: string) => {
+  const validate = (identifier: string, password: string) => {
     let ok = true;
-    const emailTrim = email.trim();
+    const value = identifier.trim();
 
-    if (!emailTrim) {
-      setEmailError("Email is required");
+    if (!value) {
+      setEmailError("Email or phone number is required");
       ok = false;
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrim)) {
-      setEmailError("Enter a valid email address");
+    } else if (!EMAIL_PATTERN.test(value) && !PHONE_PATTERN.test(value)) {
+      setEmailError("Enter a valid email address or phone number");
       ok = false;
     } else {
       setEmailError(undefined);
@@ -85,17 +86,7 @@ export default function Login() {
     if (!validate(formData.email, formData.password)) {
       return;
     }
-    setActiveDemoId(null);
     submitLogin(formData.email.trim(), formData.password);
-  };
-
-  const handleDemoLogin = (demo: DemoUser) => {
-    setEmailError(undefined);
-    setPasswordError(undefined);
-    setFormError(null);
-    setFormData({ email: demo.email, password: demo.password });
-    setActiveDemoId(demo.id);
-    submitLogin(demo.email, demo.password);
   };
 
   return (
@@ -121,9 +112,6 @@ export default function Login() {
       emailError={emailError}
       passwordError={passwordError}
       formError={formError}
-      demoUsers={DEMO_USERS}
-      onDemoLogin={handleDemoLogin}
-      activeDemoId={activeDemoId}
     />
   );
 }

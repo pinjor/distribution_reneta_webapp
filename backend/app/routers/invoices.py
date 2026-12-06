@@ -22,10 +22,12 @@ def get_invoices(
     return invoices
 
 @router.get("/{invoice_id}")
-def get_invoice(invoice_id: int, db: Session = Depends(get_db)):
+def get_invoice(invoice_id: int, db: Session = Depends(get_db), user: Employee = Depends(require_auth)):
+    from app.core.depot_scope import ensure_depot_id_visible
     invoice = db.query(Invoice).filter(Invoice.id == invoice_id).first()
     if not invoice:
         raise HTTPException(status_code=404, detail="Invoice not found")
+    ensure_depot_id_visible(user, invoice.depot_id, "Invoice not found")
     return invoice
 
 @router.post("/")

@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { apiEndpoints } from "@/lib/api";
+import { netUnitPrice } from "@/lib/pricing";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CheckCircle2,
@@ -1017,7 +1018,7 @@ export default function RouteWiseOrderList() {
                                     const unitPrice = parsePrice(item.unit_price);
                                     const discountPercent = parsePrice(item.discount_percent);
                                     const totalPrice = parsePrice(item.total_price);
-                                    const priceAfterDiscount = Number(unitPrice) * (1 - Number(discountPercent) / 100);
+                                    const priceAfterDiscount = netUnitPrice(unitPrice, discountPercent);
 
                                     return (
                                       <TableRow key={item.id} className="text-sm">

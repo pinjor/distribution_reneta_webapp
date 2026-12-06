@@ -11,6 +11,15 @@ from decimal import Decimal
 
 from app.database import get_db
 from app import models, schemas
+from app.core.deps import require_auth
+from app.core.depot_scope import apply_depot_id_filter
+from app.core.permissions import permissions_for_role
+from app.services import pricing_service as pricing
+
+
+def _sees_all_memos(user: models.Employee) -> bool:
+    """Depot staff with order access see every assigned memo; delivery staff only their own."""
+    return "orders.read" in permissions_for_role(user.role or "user")
 
 router = APIRouter(tags=["Mobile"])
 
@@ -19,7 +28,8 @@ router = APIRouter(tags=["Mobile"])
 def get_assigned_memos(
     skip: int = 0,
     limit: int = 100,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: models.Employee = Depends(require_auth),
 ):
     """
     Get all assigned memos available for mobile app users to accept.
@@ -32,8 +42,13 @@ def get_assigned_memos(
     try:
         # Get all assigned orders with loading numbers
         # These are orders that appear in "Assigned Order List"
+        base = db.query(models.Order)
+        if _sees_all_memos(current_user):
+            base = apply_depot_id_filter(base, current_user, models.Order.depot_id)
+        else:
+            base = base.filter(models.Order.assigned_to == current_user.id)
         orders = (
-            db.query(models.Order)
+            base
             .filter(
                 models.Order.loading_number.isnot(None),
                 models.Order.assigned_to.isnot(None),
@@ -58,13 +73,7 @@ def get_assigned_memos(
             vehicle = order.assigned_vehicle_rel
             
             # Calculate total value
-            total_value = Decimal("0")
-            for item in order.items:
-                unit_price = item.unit_price or item.trade_price or Decimal("0")
-                discount = item.discount_percent or Decimal("0")
-                price_after_discount = unit_price * (1 - discount / 100)
-                total_price = price_after_discount * (item.total_quantity or (item.quantity + (item.free_goods or 0)))
-                total_value += total_price
+            total_value = pricing.order_amount(order)
             
             memo_data = {
                 "id": order.id,
@@ -108,7 +117,8 @@ def get_assigned_memos(
 @router.post("/accept-memo", response_model=schemas.MobileAcceptMemoResponse)
 def accept_memo(
     payload: schemas.MobileAcceptMemoRequest,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: models.Employee = Depends(require_auth),
 ):
     """
     Accept a memo from mobile app.
@@ -131,7 +141,7 @@ def accept_memo(
                 models.Order.id == payload.order_id
             ).first()
         
-        if not order:
+        if not order or (not _sees_all_memos(current_user) and order.assigned_to != current_user.id):
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Memo not found"
@@ -150,7 +160,7 @@ def accept_memo(
         
         # Update order with acceptance
         order.mobile_accepted = True
-        order.mobile_accepted_by = payload.user_id
+        order.mobile_accepted_by = str(current_user.id)
         order.mobile_accepted_at = datetime.utcnow()
         order.updated_at = datetime.utcnow()
         
@@ -250,11 +260,12 @@ def get_loading_number_status(
 
 @router.get("/my-accepted-memos", response_model=List[schemas.MobileAssignedMemo])
 def get_my_accepted_memos(
-    user_id: str,
     skip: int = 0,
     limit: int = 100,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: models.Employee = Depends(require_auth),
 ):
+    user_id = str(current_user.id)
     """
     Get all memos accepted by a specific mobile user.
     """
@@ -279,13 +290,7 @@ def get_my_accepted_memos(
             vehicle = order.assigned_vehicle_rel
             
             # Calculate total value
-            total_value = Decimal("0")
-            for item in order.items:
-                unit_price = item.unit_price or item.trade_price or Decimal("0")
-                discount = item.discount_percent or Decimal("0")
-                price_after_discount = unit_price * (1 - discount / 100)
-                total_price = price_after_discount * (item.total_quantity or (item.quantity + (item.free_goods or 0)))
-                total_value += total_price
+            total_value = pricing.order_amount(order)
             
             memo_data = {
                 "id": order.id,

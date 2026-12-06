@@ -46,9 +46,10 @@ Demo logins (seeded, local only) use password `admin123`: `admin@swiftdistro.com
 
 Python is not installed on the Windows host. Run backend tooling in containers:
 ```bash
-# Backend tests (in-memory SQLite)
-MSYS_NO_PATHCONV=1 docker run --rm -v "C:/project/distribution_reneta/distribution_reneta_webapp/backend:/src:ro" python:3.11-slim \
-  sh -c "cp -r /src /app && cd /app && pip install -q -r requirements.txt && python -m pytest -q"
+# Backend tests (in-memory SQLite). Reuses the built backend image, which already has the dependencies.
+MSYS_NO_PATHCONV=1 docker run --rm -v "C:/project/distribution_reneta/distribution_reneta_webapp/backend:/src:ro" \
+  distribution_reneta_webapp-backend sh -c "cp -r /src /t && cd /t && python -m pytest -q -p no:cacheprovider"
+# After a requirements.txt change, rebuild the image first: docker compose build backend
 ```
 Frontend checks:
 ```bash

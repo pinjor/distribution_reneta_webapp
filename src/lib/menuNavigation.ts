@@ -156,6 +156,72 @@ export const SIDEBAR_MENU = [
   },
 ] as const;
 
+/**
+ * Permission needed (any of the listed codes) to see a menu entry, by path prefix; the longest prefix wins.
+ * Mirrors the backend RBAC table (backend/app/core/route_policies.py). Paths not listed are open to every
+ * signed-in user. The backend still enforces every call; this only hides what a role cannot use.
+ */
+const MENU_PERMISSIONS: Record<string, string[]> = {
+  "/warehouse": ["inventory.read"],
+  "/receive": ["inventory.write"],
+  "/orders": ["orders.read"],
+  "/orders/new": ["orders.write"],
+  "/orders/assigned": ["orders.assign", "delivery.approve"],
+  "/orders/remaining-cash-list": ["billing.read"],
+  "/orders/collection-approval": ["billing.approve"],
+  "/delivery": ["inventory.read"],
+  "/transport": ["transport.read"],
+  "/billing": ["billing.read"],
+  "/distribution/reconciliation": ["reconciliation.read"],
+  "/distribution/vehicles": ["transport.read"],
+  "/distribution/drivers": ["transport.read"],
+  "/platform/audit-logs": ["audit.read"],
+  "/platform/reports": ["reports.read"],
+  "/settings": ["masters.write"],
+  "/settings/employees": ["admin.users"],
+  "/settings/role-master": ["admin.roles"],
+};
+
+/** Whether a user with these permission codes may open the page at `path`. Unknown permissions (null) allow all. */
+export function canAccessPath(path: string, permissions: readonly string[] | null | undefined): boolean {
+  if (!permissions) return true;
+  let required: string[] | undefined;
+  let bestLength = -1;
+  for (const [prefix, codes] of Object.entries(MENU_PERMISSIONS)) {
+    if ((path === prefix || path.startsWith(`${prefix}/`)) && prefix.length > bestLength) {
+      required = codes;
+      bestLength = prefix.length;
+    }
+  }
+  return !required || required.some((code) => permissions.includes(code));
+}
+
+/** A sidebar entry: a page link (`path`) or a group (`subItems`). */
+export interface MenuEntry {
+  title: string;
+  icon: LucideIcon;
+  path?: string;
+  description?: string;
+  subItems?: readonly MenuEntry[];
+}
+
+/** SIDEBAR_MENU without the entries the user cannot open; sections left empty are dropped. */
+export function filterMenuByPermissions(
+  items: readonly MenuEntry[],
+  permissions: readonly string[] | null | undefined,
+): MenuEntry[] {
+  const result: MenuEntry[] = [];
+  for (const item of items) {
+    if (item.subItems) {
+      const children = filterMenuByPermissions(item.subItems, permissions);
+      if (children.length > 0) result.push({ ...item, subItems: children });
+    } else if (!item.path || canAccessPath(item.path, permissions)) {
+      result.push(item);
+    }
+  }
+  return result;
+}
+
 function flattenSubItems(subItems: readonly any[]): MenuNavItem[] {
   const result: MenuNavItem[] = [];
   for (const item of subItems) {
@@ -174,11 +240,11 @@ function flattenSubItems(subItems: readonly any[]): MenuNavItem[] {
 }
 
 /** All navigable sections for Distribution Cockpit card grid */
-export function getCockpitSections(): MenuNavSection[] {
-  return SIDEBAR_MENU.filter((item): item is Extract<typeof SIDEBAR_MENU[number], { subItems: unknown }> => "subItems" in item).map(
+export function getCockpitSections(permissions?: readonly string[] | null): MenuNavSection[] {
+  return filterMenuByPermissions(SIDEBAR_MENU, permissions).filter((item) => Boolean(item.subItems)).map(
     (section) => ({
       title: section.title,
-      items: flattenSubItems(section.subItems),
+      items: flattenSubItems(section.subItems ?? []),
     }),
   );
 }
@@ -210,7 +276,7 @@ export function getNavigableMenuItems(): MenuNavItem[] {
  * Routes that exist in the app but are not leaf entries in SIDEBAR_MENU.
  * Titles mirror existing PageHeader / document.title wording where available.
  */
-const EXTRA_ROUTE_TITLES: PageTitleMeta & { path: string }[] = [
+const EXTRA_ROUTE_TITLES: (PageTitleMeta & { path: string })[] = [
   { path: "/profile", title: "My Profile" },
   { path: "/masters", title: "Master Data" },
   { path: "/warehouse/issuance", title: "Stock Issuance" },

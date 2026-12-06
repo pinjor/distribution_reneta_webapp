@@ -13,6 +13,7 @@ from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
 from reportlab.graphics.barcode import code128
 from datetime import datetime
 from decimal import Decimal
+from app.services import pricing_service
 from typing import Any, Optional
 import io
 
@@ -315,26 +316,8 @@ def generate_invoice_report(
         quantity = Decimal(str(getattr(item, 'quantity', 0) or 0))
         free_goods = Decimal(str(getattr(item, 'free_goods', 0) or 0))
         
-        # Get trade price from PriceSetup or use item's trade_price
-        trade_price = Decimal('0')
-        if db:
-            # Try to get product and price setup
-            product = db.query(models.Product).filter(models.Product.code == product_code).first()
-            if product:
-                price_setup = db.query(models.PriceSetup).filter(
-                    models.PriceSetup.product_id == product.id,
-                    models.PriceSetup.is_active == True
-                ).first()
-                if price_setup and price_setup.trade_price:
-                    trade_price = Decimal(str(price_setup.trade_price))
-        
-        # Fallback to item's trade_price
-        if trade_price == 0:
-            trade_price = Decimal(str(getattr(item, 'trade_price', 0) or getattr(item, 'unit_price', 0) or 0))
-        
-        # If still 0, use demo data
-        if trade_price == 0:
-            trade_price = Decimal('100.00')  # Demo price
+        # The price agreed on the order line (never a live price list, never a placeholder).
+        trade_price = pricing_service.unit_price_of(item)
         
         # Calculate unit: packsize * MC count
         # Get MC count from product or use demo
@@ -363,12 +346,9 @@ def generate_invoice_report(
         total_unit_count = pack_multiplier * mc_count
         unit_display = f"{int(pack_multiplier)}*{int(mc_count)} = {int(total_unit_count)}S"
         
-        # Calculate amounts
-        # Trade amount = trade_price * quantity
-        trade_amount = trade_price * quantity
-        # VAT is calculated on trade amount (static 15% for demo)
-        vat_amount = trade_amount * Decimal('0.15')
-        # Total = trade amount + VAT
+        # Amounts come from the pricing service (paid quantity only; no VAT is charged).
+        trade_amount = pricing_service.line_gross_amount(item)
+        vat_amount = Decimal('0.00')
         item_total = trade_amount + vat_amount
         
         total_trade_amount += trade_amount
@@ -396,9 +376,10 @@ def generate_invoice_report(
                 'batch': batch_no,
                 'ratio': f"{int(quantity)}:1",
                 'qty': free_goods,
-                'trade_amount': trade_price * free_goods,
-                'vat_amount': (trade_price * free_goods) * Decimal('0.15'),
-                'total': (trade_price * free_goods) * Decimal('1.15')
+                # Free goods are shown at trade value for reference but are not charged.
+                'trade_amount': pricing_service.money(trade_price * free_goods),
+                'vat_amount': Decimal('0.00'),
+                'total': Decimal('0.00')
             })
     
     # Add trade items to table with increased column widths
@@ -453,12 +434,18 @@ def generate_invoice_report(
     story.append(summary_table)
     story.append(Spacer(1, 2*mm))
     
-    # Less: Trade Discount (always 2%)
-    trade_discount_percent = Decimal('2.00')
-    trade_discount_amount = total_amount * (trade_discount_percent / 100)
+    # Less: Trade Discount = the line discounts on the order (net = pricing_service.order_amount)
+    payable_amount = pricing_service.order_amount(order)
+    trade_discount_amount = total_amount - payable_amount
+    line_discounts = {
+        pricing_service.discount_of(i) for i in pricing_service.billable_items(order.items)
+    }
+    discount_label = f'Less : Trade Discount On {float(total_amount):,.2f}'
+    if len(line_discounts) == 1:
+        discount_label += f' @ {float(next(iter(line_discounts))):.2f}%'
     
     discount_data = [
-        [f'Less : Trade Discount On {float(total_amount):,.2f} @ {float(trade_discount_percent):.2f}%', f"{float(trade_discount_amount):,.2f}"]
+        [discount_label, f"{float(trade_discount_amount):,.2f}"]
     ]
     
     discount_table = Table(discount_data, colWidths=[140*mm, 50*mm])

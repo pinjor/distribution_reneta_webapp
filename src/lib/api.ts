@@ -12,6 +12,22 @@ const buildQuery = (params?: Record<string, any>): string => {
   return queryString ? `?${queryString}` : "";
 };
 
+/** FastAPI returns `detail` as a string, or as a list of {loc, msg} for validation (422) errors. */
+const formatErrorDetail = (detail: unknown): string | undefined => {
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    const parts = detail
+      .map((item: any) => {
+        if (!item || typeof item !== "object") return String(item ?? "");
+        const field = Array.isArray(item.loc) ? item.loc.filter((p: unknown) => p !== "body" && p !== "query").join(".") : "";
+        return field ? `${field}: ${item.msg}` : item.msg;
+      })
+      .filter(Boolean);
+    return parts.length ? parts.join("; ") : undefined;
+  }
+  return undefined;
+};
+
 class ApiClient {
   private baseUrl: string;
 
@@ -73,10 +89,14 @@ class ApiClient {
             window.location.href = "/login";
           }
 
-          throw new Error(authMessage);
+          const authError = new Error(authMessage);
+          (authError as any).status = 401;
+          throw authError;
         }
         if (response.status === 403) {
-          throw new Error("You do not have permission to perform this action");
+          const forbidden = new Error("You do not have permission to perform this action");
+          (forbidden as any).status = 403;
+          throw forbidden;
         }
 
         let message = `Request failed with status ${response.status}`;
@@ -86,7 +106,7 @@ class ApiClient {
           if (contentType.includes("application/json")) {
             const body = await response.json();
             errorDetails = body;
-            message = body?.detail || body?.message || body?.error || JSON.stringify(body) || message;
+            message = formatErrorDetail(body?.detail) || body?.message || body?.error || JSON.stringify(body) || message;
           } else {
             const text = await response.text();
             if (text) message = text;
@@ -146,7 +166,9 @@ export const apiEndpoints = {
     signup: (data: any) => api.post('/auth/signup', data),
     me: () => api.get('/auth/me'),
     logout: () => api.post('/auth/logout', {}),
-    refresh: () => api.post('/auth/refresh'),
+    refresh: () => api.post('/auth/refresh', {}),
+    permissions: () => api.get('/auth/permissions'),
+    changePassword: (data: { current_password: string; new_password: string }) => api.post('/auth/change-password', data),
   },
   
   // Dashboard
@@ -177,6 +199,8 @@ export const apiEndpoints = {
     create: (data: any) => api.post('/employees', data),
     update: (id: number, data: any) => api.put(`/employees/${id}`, data),
     delete: (id: number) => api.delete(`/employees/${id}`),
+    setPassword: (id: number, newPassword: string) => api.post(`/employees/${id}/set-password`, { new_password: newPassword }),
+    roles: () => api.get('/employees/roles'),
   },
   
   customers: {
@@ -419,8 +443,9 @@ export const apiEndpoints = {
     getAll: (params?: Record<string, any>) => api.get(`/depot-transfers${buildQuery(params)}`),
     getById: (id: number) => api.get(`/depot-transfers/${id}`),
     create: (data: any) => api.post('/depot-transfers', data),
-    approve: (id: number, approvedBy: number) => api.post(`/depot-transfers/${id}/approve`, { approved_by: approvedBy }),
-    receive: (id: number, receivedBy: number) => api.post(`/depot-transfers/${id}/receive`, { received_by: receivedBy }),
+    // The approver / receiver is the logged-in user (taken from the token by the backend).
+    approve: (id: number) => api.post(`/depot-transfers/${id}/approve`, {}),
+    receive: (id: number) => api.post(`/depot-transfers/${id}/receive`, {}),
   },
   
   billing: {
@@ -429,10 +454,11 @@ export const apiEndpoints = {
       getById: (id: number) => api.get(`/billing/deposits/${id}`),
       create: (data: any) => api.post('/billing/deposits', data),
       update: (id: number, data: any) => api.put(`/billing/deposits/${id}`, data),
-      approve: (id: number, approverId: number) => api.post(`/billing/deposits/${id}/approve?approver_id=${approverId}`, {}),
+      // The approver is the logged-in user (taken from the token by the backend).
+      approve: (id: number) => api.post(`/billing/deposits/${id}/approve`, {}),
       reject: (id: number) => api.post(`/billing/deposits/${id}/reject`, {}),
-      receiveRemaining: (id: number, amount: number, receivedBy: number, notes?: string) => 
-        api.post(`/billing/deposits/${id}/receive-remaining?received_amount=${amount}&received_by=${receivedBy}${notes ? `&receipt_notes=${encodeURIComponent(notes)}` : ''}`, {}),
+      receiveRemaining: (id: number, amount: number, notes?: string) =>
+        api.post(`/billing/deposits/${id}/receive-remaining${buildQuery({ received_amount: amount, receipt_notes: notes })}`, {}),
     },
     transactions: {
       getAll: (params?: Record<string, any>) => api.get(`/billing/transactions${buildQuery(params)}`),
@@ -471,7 +497,7 @@ export const apiEndpoints = {
       assign: (data: any) => api.post('/transport/trips/assign', data),
       update: (id: number, data: any) => api.put(`/transport/trips/${id}`, data),
       delete: (id: number) => api.delete(`/transport/trips/${id}`),
-      backfillFromOrders: () => api.post('/transport/trips/backfill-from-orders'),
+      backfillFromOrders: () => api.post('/transport/trips/backfill-from-orders', {}),
     },
     expenses: {
       getAll: (params?: { route_id?: number; trip_number?: string }) => {

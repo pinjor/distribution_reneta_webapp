@@ -6,26 +6,37 @@ from app.models import RoleTypeEnum, OrderStatusEnum, ReceiptSourceEnum, Product
 
 # Authentication schemas
 class LoginRequest(BaseModel):
-    email: EmailStr
+    """Login by email (web) or phone number (mobile app). `email` may also carry a phone number."""
+    email: Optional[str] = None
+    phone: Optional[str] = None
     password: str
     remember_me: bool = False
+
+    @property
+    def identifier(self) -> str:
+        return (self.phone or self.email or "").strip()
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str
+
+
+class SetPasswordRequest(BaseModel):
+    new_password: str
+
 
 class SignupRequest(BaseModel):
     employee_id: str
     first_name: str
     last_name: Optional[str] = None
-    email: EmailStr
-    password: str = Field(..., min_length=6)
+    email: Optional[EmailStr] = None
+    password: str = Field(..., min_length=8)
     phone: Optional[str] = None
     department: Optional[str] = None
     designation: Optional[str] = None
     depot_id: Optional[int] = None
-    
-    @validator('password')
-    def password_strength(cls, v):
-        if len(v) < 6:
-            raise ValueError('Password must be at least 6 characters long')
-        return v
+    role: str = "user"
 
 class Token(BaseModel):
     access_token: str
@@ -141,10 +152,13 @@ class EmployeeBase(BaseModel):
     designation: Optional[str] = None
     depot_id: Optional[int] = None
     role_master_id: Optional[int] = None
+    role: Optional[str] = None
     is_active: bool = True
+    is_blocked: Optional[bool] = False
 
 class EmployeeCreate(EmployeeBase):
-    pass
+    # Optional login password (admin sets it); stored hashed, never returned.
+    password: Optional[str] = None
 
 class EmployeeUpdate(EmployeeBase):
     pass
@@ -1483,7 +1497,7 @@ class MobileAssignedMemo(BaseModel):
 class MobileAcceptMemoRequest(BaseModel):
     memo_number: Optional[str] = None
     order_id: Optional[int] = None
-    user_id: str  # Mobile app user ID
+    user_id: Optional[str] = None  # Ignored: the acting user comes from the JWT
 
 
 class MobileAcceptMemoResponse(BaseModel):

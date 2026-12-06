@@ -150,12 +150,17 @@ def list_collection_deposits(
 @router.get("/deposits/{deposit_id}", response_model=schemas.CollectionDeposit)
 def get_collection_deposit(
     deposit_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    user: models.Employee = Depends(require_auth),
 ):
     """Get a specific collection deposit"""
     deposit = db.query(models.CollectionDeposit).filter(
         models.CollectionDeposit.id == deposit_id
     ).first()
+    if deposit:
+        from app.core.depot_scope import ensure_depot_id_visible
+        person = db.query(models.Employee).filter(models.Employee.id == deposit.collection_person_id).first()
+        ensure_depot_id_visible(user, person.depot_id if person else None, "Deposit not found")
     
     if not deposit:
         raise HTTPException(
@@ -242,10 +247,11 @@ def update_collection_deposit(
 @router.post("/deposits/{deposit_id}/approve", response_model=schemas.CollectionDeposit)
 def approve_collection_deposit(
     deposit_id: int,
-    approver_id: int = Query(...),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: models.Employee = Depends(require_auth),
 ):
-    """Approve a collection deposit"""
+    """Approve a collection deposit. The approver is the logged-in user (from the JWT)."""
+    approver_id = current_user.id
     deposit = db.query(models.CollectionDeposit).filter(
         models.CollectionDeposit.id == deposit_id
     ).first()
@@ -580,11 +586,17 @@ def get_all_collection_reports(
 def receive_remaining_cash(
     deposit_id: int,
     received_amount: Decimal = Query(...),
-    received_by: int = Query(...),
     receipt_notes: Optional[str] = Query(None),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: models.Employee = Depends(require_auth),
 ):
-    """Receive remaining cash from collection person at depot"""
+    """Receive remaining cash from collection person at depot. The receiver is the logged-in user."""
+    received_by = current_user.id
+    if received_amount <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Received amount must be greater than zero"
+        )
     deposit = db.query(models.CollectionDeposit).filter(
         models.CollectionDeposit.id == deposit_id
     ).first()

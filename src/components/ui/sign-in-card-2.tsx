@@ -269,11 +269,11 @@ export function SignInCard({
             <motion.div {...formItem(0.12)}>
               <LoginField
                 id="login-email"
-                label="Email address"
-                type="email"
+                label="Email or phone number"
+                type="text"
                 value={email}
                 onChange={onEmailChange}
-                placeholder="you@company.com"
+                placeholder="you@company.com or 01XXXXXXXXX"
                 autoComplete="username"
                 disabled={isLoading}
                 error={emailError}
@@ -431,13 +431,7 @@ export function SignInCard({
               {...formItem(0.4)}
               className="pt-2 text-center text-sm text-slate-500"
             >
-              Don&apos;t have an account?{" "}
-              <Link
-                to="/signup"
-                className="font-semibold text-[#0D9488] hover:text-[#0f766e] underline-offset-4 hover:underline"
-              >
-                Sign up
-              </Link>
+              Need an account? Ask your administrator.
             </motion.p>
           </form>
         </div>
