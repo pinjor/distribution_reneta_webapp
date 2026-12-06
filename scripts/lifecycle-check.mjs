@@ -119,9 +119,14 @@ async function main() {
   });
   record('6 collect cash', collect.status === 200, collect.status === 200 ? `${expected}` : errText(collect));
 
+  // A deposit accounts for all of the person's undeposited collections (this run's cash included).
+  const undeposited = await call('GET', `/billing/undeposited-summary?collection_person_id=${pso.id}`);
+  const toDeposit = Number(undeposited.data?.undeposited_amount || 0);
+  record('6b collection recorded for deposit', undeposited.status === 200 && toDeposit >= expected,
+    undeposited.status === 200 ? `undeposited ${toDeposit}` : errText(undeposited));
   const deposit = await call('POST', '/billing/deposits', {
-    deposit_date: today, collection_person_id: pso.id, deposit_method: 'bKash', deposit_amount: expected,
-    transaction_number: `LC-${Date.now()}`, remaining_amount: 0, total_collection_amount: expected, notes: 'lifecycle-check',
+    deposit_date: today, collection_person_id: pso.id, deposit_method: 'bKash', deposit_amount: toDeposit,
+    transaction_number: `LC-${Date.now()}`, remaining_amount: 0, total_collection_amount: toDeposit, notes: 'lifecycle-check',
   });
   if (record('7 create deposit', deposit.status === 201, deposit.status === 201 ? `deposit id ${deposit.data.id}` : errText(deposit))) {
     const dApprove = await call('POST', `/billing/deposits/${deposit.data.id}/approve`, {});

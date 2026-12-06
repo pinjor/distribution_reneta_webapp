@@ -8,6 +8,7 @@ from app.models import (
 from app.core.deps import require_auth
 from app.core.depot_scope import apply_depot_code_filter
 from app.redis_cache import cache_get, cache_set
+from app.services.status_service import Collection, Delivery, collection_filter_values
 
 router = APIRouter()
 
@@ -60,11 +61,12 @@ async def get_dashboard_kpis(
         Order.loading_number.isnot(None)
     ).count()
     
-    fully_delivered = base.filter(Order.collection_status == "Fully Collected").count()
-    partially_delivered = base.filter(Order.collection_status == "Partially Collected").count()
-    postponed_orders = base.filter(Order.collection_status == "Postponed").count()
+    # Delivery outcomes come from the delivery axis, money from the collection axis (docs/STATUS_MODEL.md)
+    fully_delivered = base.filter(Order.delivery_status == Delivery.DELIVERED).count()
+    partially_delivered = base.filter(Order.delivery_status == Delivery.PARTIALLY_DELIVERED).count()
+    postponed_orders = base.filter(Order.delivery_status == Delivery.POSTPONED).count()
     pending_collection = base.filter(
-        Order.collection_status == "Pending",
+        Order.collection_status.in_(collection_filter_values(Collection.DUE)),
         Order.collection_approved == False
     ).count()
     

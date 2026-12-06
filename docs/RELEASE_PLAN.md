@@ -60,21 +60,27 @@ Notes for later phases:
 - Depot scoping treats records with no depot as visible. Phase 2 backfills order depots, after which this can tighten.
 - A non-admin user with no depot sees all depots. Every real account must be given a depot (Phase 8 checklist).
 
-## Phase 2: Data integrity core
-- [ ] DATA-01 `pricing_service.py` (Decimal); all totals and the invoice use it; totals stored at validation
-- [ ] DATA-11 canonical status model (`STATUS_MODEL.md`) + data migration of existing rows; API returns code + label
-- [ ] DATA-10 state guards on every transition; DATA-07 route-wise validate fixed
-- [ ] DATA-02 order depot from user (admin picks) + backfill
-- [ ] DATA-03/04 FEFO: skip expired/near-expiry, honour chosen batch, no double reservation, Decimal
-- [ ] DATA-06/08/09 numbering via locked sequences + unique constraints; memo numbers persisted
-- [ ] DATA-14/15 all stock writes through `StockMovementService`; ledger-vs-balance consistency check
-- [ ] DATA-12/13 collections additive + validated; deposits linked to transactions; `collection_approved_by`
-- [ ] DATA-05/21 + FLOW-05 reconciliation against real collections and deposits; one run per loading; verify/resolve
-- [ ] DATA-16 credit check on real receivables
-- [ ] DATA-17 soft delete; product→stock cascade removed
-- [ ] DATA-18 + SEC-13 single Alembic chain; entrypoint runs migrations; indexes and unique keys
-- [ ] FLOW-03/08/09, DATA-19/20/22, OPS-02/03/05 runtime and performance fixes
-- [ ] Tests: pricing, guards, FEFO expiry, numbering concurrency (Postgres), collections/deposits, reconciliation
+## Phase 2: Data integrity core (done 2026-12-07)
+- [x] DATA-01 `pricing_service.py` (Decimal); every total, the invoice, mobile and reconciliation use it. Totals are computed from the items (frozen once printed), not stored separately
+- [x] DATA-11 canonical status model (`STATUS_MODEL.md`), migration `0002` normalises existing rows; DB stores codes, API keeps labels and adds `*_code`
+- [x] DATA-10 state guards: validate / print / assign / reject / cancel / approve-delivery all checked against the transition table; edit only before printing (editing a validated order sends it back for validation); delete only before a memo exists. DATA-07 route-wise validate runs the real validation. Generic transition endpoint limited to safe events
+- [x] DATA-02 order depot = the user's depot (admins choose); stock checks per depot; migration `0004` backfilled existing orders from their route
+- [x] DATA-03/04 FEFO in Decimal within the order's depot; expired batches skipped (`MIN_SHELF_LIFE_DAYS`); chosen batch used strictly; re-validation never double-reserves; memo number issued only on successful validation
+- [x] DATA-06/08/09 `numbering_service.py` (locked `number_sequences` rows, seeded from existing numbers) for memo, loading, trip, deposit, adjustment, transfer, reconciliation. 200 concurrent numbers on Postgres: unique, gap-free. Memo numbers now saved
+- [x] DATA-14/15 depot transfers and the product-stock endpoints go through `StockMovementService`; legacy delivery-order screens no longer touch the ledger; `GET /api/stock/maintenance/consistency-check` (dev data: 0 issues)
+- [x] DATA-12/13 `collection_service.py`: collections add up, never exceed the amount due, each writes a transaction; deposits cover all undeposited collections and link them (rejection unlinks); `collection_approved_by` set
+- [x] DATA-05/21 + FLOW-05 reconciliation: delivered value vs collected cash + approved receivables; one run per loading; create → resolve variances → verify → approve
+- [x] DATA-16 credit check uses real receivables (unpaid amounts on approved deliveries)
+- [x] DATA-17 products and customers with history are deactivated instead of deleted; orders are cancelled
+- [x] DATA-18 + SEC-13 single Alembic chain `0001`–`0004`; container runs `alembic upgrade head`; indexes and stock unique keys (`0003`)
+- [x] Runtime: trip creation failure rolls back cleanly and uses the sequence; Redis outages no longer break the dashboard; list endpoints log instead of returning tracebacks
+- [x] Tests: `tests/test_phase2_integrity.py` (FEFO, chosen/expired batch, no depot, double reservation, memo, guards, cancel, edit, numbering, collections, deposits, reconciliation); lifecycle-check 14/14
+
+Moved to later phases:
+- Pagination and eager loading on the big lists (Phase 4, with the server-side pickers)
+- A Postgres pytest target (the concurrency check ran as a script on a scratch Postgres DB)
+- Web: a **Cancel order** action on the order list (the API refuses to delete or edit orders after printing and says "cancel instead"); a Verify action and variance resolution on the Reconciliation page; the deposit form should fill "Total collection" from `/api/billing/undeposited-summary` (Phase 4)
+- Totals for partial deliveries use the ordered quantities until Phase 3 adds per-item delivered quantities
 
 ## Phase 3: Partial/postponed delivery and returns (Step 1.4B)
 - [ ] FLOW-02 per-item/batch delivery outcomes wired into approval; stock issued only for delivered qty

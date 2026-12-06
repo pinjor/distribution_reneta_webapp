@@ -6,53 +6,100 @@ from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile
 from sqlalchemy.orm import Session
 from sqlalchemy import func, and_
 
+from app.services import numbering_service as numbering
 from app.database import get_db
 from app import models, schemas
 from app.core.deps import require_auth
-from app.core.depot_scope import apply_depot_id_filter, apply_depot_code_filter
+from app.core.depot_scope import apply_depot_id_filter, apply_depot_code_filter, ensure_depot_id_visible, ensure_order_visible
+from app.services import collection_service
+from app.services import pricing_service as pricing
 
 router = APIRouter()
 
 
 def generate_deposit_number(db: Session) -> str:
-    """Generate a unique deposit number"""
-    today = datetime.utcnow().strftime('%Y%m%d')
-    prefix = f"DEP-{today}-"
-    
-    # Find the last deposit number for today
-    last_deposit = db.query(models.CollectionDeposit).filter(
-        models.CollectionDeposit.deposit_number.like(f"{prefix}%")
-    ).order_by(models.CollectionDeposit.deposit_number.desc()).first()
-    
-    if last_deposit:
-        try:
-            # Extract the sequence number
-            seq = int(last_deposit.deposit_number.split('-')[-1]) + 1
-        except:
-            seq = 1
-    else:
-        seq = 1
-    
-    return f"{prefix}{seq:04d}"
+    """Next deposit number DEP-YYYYMMDD-NNNN (collision-free)."""
+    return numbering.next_deposit_number(db)
+
+
+def _undeposited_transactions(db: Session, collection_person_id: int, lock: bool = False):
+    query = db.query(models.CollectionTransaction).filter(
+        models.CollectionTransaction.collection_person_id == collection_person_id,
+        models.CollectionTransaction.deposit_id.is_(None),
+    ).order_by(models.CollectionTransaction.id)
+    if lock:
+        query = query.with_for_update()
+    return query.all()
+
+
+@router.get("/undeposited-summary")
+def get_undeposited_summary(
+    collection_person_id: int = Query(...),
+    db: Session = Depends(get_db),
+    user: models.Employee = Depends(require_auth),
+):
+    """Cash a collection person has collected but not yet accounted for in a deposit."""
+    person = db.query(models.Employee).filter(models.Employee.id == collection_person_id).first()
+    if not person:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Collection person not found")
+    ensure_depot_id_visible(user, person.depot_id, "Collection person not found")
+    rows = _undeposited_transactions(db, collection_person_id)
+    total = sum((pricing.to_decimal(t.collected_amount) for t in rows), Decimal("0"))
+    return {
+        "collection_person_id": collection_person_id,
+        "undeposited_amount": float(pricing.money(total)),
+        "transaction_count": len(rows),
+    }
+
+
+def _check_deposit_amounts(deposit_amount, total_amount) -> Decimal:
+    """Deposit + remaining cash = total collection. Returns the remaining cash."""
+    deposit_amount = pricing.money(pricing.to_decimal(deposit_amount))
+    total_amount = pricing.money(pricing.to_decimal(total_amount))
+    if deposit_amount < 0:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Deposit amount cannot be negative")
+    if deposit_amount > total_amount:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Deposit amount ({deposit_amount}) cannot exceed the total collection ({total_amount})",
+        )
+    return total_amount - deposit_amount
 
 
 @router.post("/deposits", response_model=schemas.CollectionDeposit, status_code=status.HTTP_201_CREATED)
 def create_collection_deposit(
     deposit_data: schemas.CollectionDepositCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    user: models.Employee = Depends(require_auth),
 ):
-    """Create a new collection deposit"""
+    """Create a deposit for all of a collection person's undeposited cash (deposited + remaining in hand)."""
     # Verify collection person exists
     collection_person = db.query(models.Employee).filter(
         models.Employee.id == deposit_data.collection_person_id
     ).first()
-    
+
     if not collection_person:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Collection person not found"
         )
-    
+    ensure_depot_id_visible(user, collection_person.depot_id, "Collection person not found")
+
+    transactions = _undeposited_transactions(db, collection_person.id, lock=True)
+    undeposited = pricing.money(sum((pricing.to_decimal(t.collected_amount) for t in transactions), Decimal("0")))
+    if undeposited <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This person has no collected cash waiting to be deposited",
+        )
+    total_amount = pricing.money(pricing.to_decimal(deposit_data.total_collection_amount))
+    if total_amount != undeposited:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Total collection must be {undeposited} (all undeposited collections of this person); got {total_amount}",
+        )
+    remaining_amount = _check_deposit_amounts(deposit_data.deposit_amount, total_amount)
+
     # Generate deposit number
     deposit_number = generate_deposit_number(db)
     
@@ -62,17 +109,20 @@ def create_collection_deposit(
         deposit_date=deposit_data.deposit_date,
         collection_person_id=deposit_data.collection_person_id,
         deposit_method=deposit_data.deposit_method,
-        deposit_amount=deposit_data.deposit_amount,
+        deposit_amount=pricing.money(pricing.to_decimal(deposit_data.deposit_amount)),
         transaction_number=deposit_data.transaction_number,
         attachment_url=deposit_data.attachment_url,
-        remaining_amount=deposit_data.remaining_amount,
-        total_collection_amount=deposit_data.total_collection_amount,
+        remaining_amount=remaining_amount,
+        total_collection_amount=total_amount,
         notes=deposit_data.notes,
         approved=False,
         rejected=False,
     )
-    
+
     db.add(deposit)
+    db.flush()
+    for transaction in transactions:
+        transaction.deposit_id = deposit.id
     db.commit()
     db.refresh(deposit)
     
@@ -191,7 +241,8 @@ def get_collection_deposit(
 def update_collection_deposit(
     deposit_id: int,
     deposit_data: schemas.CollectionDepositUpdate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    user: models.Employee = Depends(require_auth),
 ):
     """Update a collection deposit"""
     deposit = db.query(models.CollectionDeposit).filter(
@@ -216,11 +267,13 @@ def update_collection_deposit(
             detail="Cannot update rejected deposit"
         )
     
-    # Update fields
+    # Update fields (remaining cash is always total - deposit)
     update_data = deposit_data.dict(exclude_unset=True)
+    update_data.pop("remaining_amount", None)
     for field, value in update_data.items():
         setattr(deposit, field, value)
-    
+    deposit.remaining_amount = _check_deposit_amounts(deposit.deposit_amount, deposit.total_collection_amount)
+
     deposit.updated_at = datetime.utcnow()
     db.commit()
     db.refresh(deposit)
@@ -302,7 +355,8 @@ def approve_collection_deposit(
 @router.post("/deposits/{deposit_id}/reject", response_model=schemas.CollectionDeposit)
 def reject_collection_deposit(
     deposit_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    user: models.Employee = Depends(require_auth),
 ):
     """Reject a pending collection deposit without removing it."""
     deposit = db.query(models.CollectionDeposit).filter(
@@ -330,6 +384,10 @@ def reject_collection_deposit(
     deposit.rejected = True
     deposit.rejected_at = datetime.utcnow()
     deposit.updated_at = datetime.utcnow()
+    # The collections it covered are undeposited again and go into the next deposit.
+    db.query(models.CollectionTransaction).filter(
+        models.CollectionTransaction.deposit_id == deposit.id
+    ).update({"deposit_id": None}, synchronize_session=False)
     db.commit()
     db.refresh(deposit)
 
@@ -349,13 +407,14 @@ def reject_collection_deposit(
 @router.post("/transactions", response_model=schemas.CollectionTransaction, status_code=status.HTTP_201_CREATED)
 def create_collection_transaction(
     transaction_data: schemas.CollectionTransactionCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    user: models.Employee = Depends(require_auth),
 ):
-    """Create a new collection transaction"""
+    """Record a payment received for a delivered memo (adds to what was collected before)."""
     # Verify order exists
     order = db.query(models.Order).filter(
         models.Order.id == transaction_data.order_id
-    ).first()
+    ).with_for_update().first()
     
     if not order:
         raise HTTPException(
@@ -363,37 +422,37 @@ def create_collection_transaction(
             detail="Order not found"
         )
     
-    # Verify collection person exists
-    collection_person = db.query(models.Employee).filter(
-        models.Employee.id == transaction_data.collection_person_id
-    ).first()
-    
+    ensure_order_visible(db, user, order)
+
+    # A delivery person always records their own collections.
+    person_id = user.id if (user.role or "").lower() == "delivery" else transaction_data.collection_person_id
+    collection_person = db.query(models.Employee).filter(models.Employee.id == person_id).first()
+
     if not collection_person:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Collection person not found"
         )
-    
-    # Create transaction
-    transaction = models.CollectionTransaction(
-        order_id=transaction_data.order_id,
-        collection_person_id=transaction_data.collection_person_id,
+
+    if transaction_data.deposit_id is not None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Collections are linked to a deposit when the deposit is created",
+        )
+    postponed = transaction_data.collection_type == models.CollectionTypeEnum.POSTPONED
+    # Amounts due/pending are computed on the server; the client's total/pending are ignored.
+    transaction = collection_service.add_collection(
+        db, order, transaction_data.collected_amount, user,
+        postponed=postponed,
+        collection_person_id=collection_person.id,
         collection_date=transaction_data.collection_date,
-        collection_type=transaction_data.collection_type,
-        collected_amount=transaction_data.collected_amount,
-        pending_amount=transaction_data.pending_amount,
-        total_amount=transaction_data.total_amount,
-        deposit_id=transaction_data.deposit_id,
-        remarks=transaction_data.remarks
+        remarks=transaction_data.remarks,
+        reason="Collection recorded",
     )
-    
-    db.add(transaction)
-    
-    # Update order collection status
-    order.collection_status = transaction_data.collection_type.value
-    order.collected_amount = transaction_data.collected_amount
-    order.pending_amount = transaction_data.pending_amount
-    
+    if transaction is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Nothing to record")
+    order.collection_source = order.collection_source or "Web"
+
     db.commit()
     db.refresh(transaction)
     

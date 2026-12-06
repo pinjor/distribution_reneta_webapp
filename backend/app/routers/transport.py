@@ -9,6 +9,7 @@ import io
 from haversine import haversine, Unit
 
 from app.database import get_db
+from app.services import numbering_service as numbering
 from app.models import (
     Vehicle, Driver, Route, RouteStop, Trip, TransportExpense, Order, Employee
 )
@@ -254,18 +255,8 @@ def get_route_distance(route_id: int, db: Session = Depends(get_db)):
 # ============ Trip Management ============
 
 def generate_trip_number(db: Session) -> str:
-    """Generate unique trip number"""
-    today = date.today()
-    year = today.strftime("%Y")
-    month = today.strftime("%m")
-    
-    # Get count of trips today
-    count = db.query(func.count(Trip.id)).filter(
-        func.date(Trip.created_at) == today
-    ).scalar() or 0
-    
-    trip_number = f"TRP-{year}{month}-{str(count + 1).zfill(4)}"
-    return trip_number
+    """Next trip number TRP-YYYYMM-NNNN (collision-free)."""
+    return numbering.next_trip_number(db)
 
 @router.post("/trips/backfill-from-orders")
 def backfill_trips_from_orders(db: Session = Depends(get_db)):

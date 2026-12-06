@@ -249,3 +249,15 @@ def get_product_current_stock(
         "unit": unit
     }
 
+
+
+@router.get("/consistency-check")
+def stock_consistency_check(
+    depot_id: Optional[int] = Query(None),
+    db: Session = Depends(get_db),
+    user: Employee = Depends(require_auth),
+):
+    """Compare batch balances, depot totals, the stock ledger and open reservations. Read-only."""
+    from app.services import stock_consistency_service
+
+    return stock_consistency_service.check(db, coerce_depot_id_param(user, depot_id))

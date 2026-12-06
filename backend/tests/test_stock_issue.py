@@ -1,7 +1,8 @@
 """Stock issue on load/dispatch."""
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
+from tests.helpers import TEST_DEPOT_CODE, make_test_depot
 from app.models import Customer, Order, OrderItem, OrderStatusEnum, Product, ProductItemStock, ProductItemStockDetail
 from app.models_platform import OrderBatchAllocation
 from app.services.order_validation_service import OrderValidationService
@@ -13,13 +14,13 @@ def _validated_order(db_session, admin_user):
     product = Product(name="Med I", code="PRD020", sku="SKU020", is_active=True, base_price=100)
     db_session.add_all([customer, product])
     db_session.flush()
-    stock = ProductItemStock(product_id=product.id, product_code=product.code, sku_code=product.sku)
+    stock = ProductItemStock(product_id=product.id, product_code=product.code, sku_code=product.sku, depot_id=make_test_depot(db_session).id)
     db_session.add(stock)
     db_session.flush()
     detail = ProductItemStockDetail(
         item_code=stock.id,
         batch_no="B020",
-        expiry_date=date(2026, 12, 31),
+        expiry_date=date.today() + timedelta(days=365),
         available_quantity=100,
         reserved_quantity=0,
         status="Unrestricted",
@@ -36,6 +37,7 @@ def _validated_order(db_session, admin_user):
         delivery_date=date.today(),
         status=OrderStatusEnum.DRAFT,
         order_type="COD",
+        depot_code=TEST_DEPOT_CODE,
         route_code="R1",
     )
     db_session.add(order)

@@ -5,13 +5,16 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from fastapi.responses import JSONResponse
 import json
-from sqlalchemy.orm import Session
+import logging
+from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import or_
 
+from app.core.business_date import business_today
+from app.services import numbering_service as numbering
 from app.database import get_db
 from app import models, schemas
 from app.core.deps import require_auth, require_permission
-from app.core.depot_scope import apply_depot_code_filter, apply_depot_id_filter, ensure_order_visible
+from app.core.depot_scope import apply_depot_code_filter, apply_depot_id_filter, ensure_order_visible, is_admin
 from app.models import Employee
 from app.services.audit_service import AuditService
 from app.services.order_validation_service import OrderValidationService
@@ -19,7 +22,11 @@ from app.models_platform import OrderBatchAllocation
 from app.services.stock_movement_service import StockMovementService
 from app.services.stock_reservation_service import StockReservationService
 from app.services import pricing_service as pricing
+from app.services import collection_service
+from app.services import status_service as st
+from app.services.status_service import Collection, Delivery, StatusTransitionService
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
@@ -29,22 +36,67 @@ def generate_order_number(prefix: str = "ORD") -> str:
 
 
 def generate_memo_number(db: Session) -> str:
-    """Generate a unique 8-digit numeric memo/invoice number"""
-    import random
-    max_attempts = 100
-    
-    for _ in range(max_attempts):
-        # Generate 8-digit number (10000000 to 99999999)
-        memo_num = str(random.randint(10000000, 99999999))
-        
-        # Check if it already exists
-        existing = db.query(models.Order).filter(models.Order.memo_number == memo_num).first()
-        if not existing:
-            return memo_num
-    
-    # Fallback: use timestamp-based number if random fails
-    timestamp = int(datetime.utcnow().timestamp())
-    return str(timestamp % 100000000).zfill(8)
+    """Next 8-digit memo/invoice number (YY + 6-digit yearly sequence; collision-free)."""
+    return numbering.next_memo_number(db)
+
+
+def _ensure_event_allowed_for_all(orders, event_code: str, action: str) -> None:
+    """Reject the whole batch (before any change) if any order is not in a state that allows the event."""
+    blocked = []
+    for order in orders:
+        if StatusTransitionService.next_status(order, event_code) is None:
+            ref = order.memo_number or order.order_number or str(order.id)
+            blocked.append(f"{ref} ({st.delivery_label(st.delivery_code(order))})")
+    if blocked:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Cannot {action}: " + ", ".join(blocked[:20]) + (" ..." if len(blocked) > 20 else ""),
+        )
+
+
+def _resolve_order_depot(db: Session, user: Employee, requested_code: Optional[str]) -> models.Depot:
+    """The depot an order belongs to: the user's own depot; admins (and users without a depot) choose one."""
+    requested_code = (requested_code or "").strip() or None
+    own = db.query(models.Depot).filter(models.Depot.id == user.depot_id).first() if user.depot_id else None
+    if own and not is_admin(user):
+        if requested_code and requested_code != own.code:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"You can only create orders for your depot ({own.name})",
+            )
+        return own
+    if requested_code:
+        depot = db.query(models.Depot).filter(models.Depot.code == requested_code).first()
+        if not depot:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Depot {requested_code} not found")
+        return depot
+    if own:
+        return own
+    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Select the depot for this order")
+
+
+# Orders can be edited or deleted only before validation succeeds; later they must be cancelled.
+_EDITABLE_DELIVERY_CODES = (Delivery.ORDER_CREATED, Delivery.REJECTED, Delivery.PENDING_APPROVAL)
+
+
+def _ensure_order_editable(order: models.Order, action: str, allowed=_EDITABLE_DELIVERY_CODES) -> None:
+    code = st.delivery_code(order)
+    if code not in allowed:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Order is {st.delivery_label(code)}; it can no longer be {action}. Cancel it instead.",
+        )
+
+
+def _order_stock_snapshot(order: models.Order) -> list:
+    """What validation depends on; if this changes, reservations must be redone."""
+    return sorted(
+        (
+            str(i.product_code), str((i.batch_number or "").strip()), str(i.quantity), str(i.free_goods or 0),
+            str(i.total_quantity), str(i.unit_price), str(i.trade_price), str(i.discount_percent or 0), bool(i.selected),
+        )
+        for i in order.items
+    ) + [("customer", str(order.customer_code), str(order.customer_id), str(order.depot_code))]
 
 
 def map_item_to_model(item_data: schemas.OrderItemCreate, order: models.Order) -> models.OrderItem:
@@ -105,18 +157,15 @@ def get_remaining_cash_list(
     try:
         query = db.query(models.Order).filter(
             models.Order.loading_number.isnot(None),
-            or_(
-                models.Order.collection_status == "Pending",
-                models.Order.collection_status == "Partially Collected",
-                models.Order.collection_status == "Postponed",
-                models.Order.collection_status == "Fully Collected"  # Include fully collected
-            ),
+            models.Order.collection_status.in_([
+                Collection.DUE, Collection.PARTIALLY_COLLECTED, Collection.POSTPONED, Collection.COLLECTED,
+            ]),
             models.Order.collection_source == "Web"  # Only orders approved from web (Assigned Order List)
         )
         query = apply_depot_code_filter(query, user, models.Order.depot_code, db)
-        
+
         if status_filter and status_filter != "all":
-            query = query.filter(models.Order.collection_status == status_filter)
+            query = query.filter(models.Order.collection_status == (st.collection_code_of(status_filter) or status_filter))
         
         orders = query.order_by(
             models.Order.loading_number.desc().nullslast(),
@@ -130,10 +179,14 @@ def get_remaining_cash_list(
             vehicle = order.assigned_vehicle_rel
             
             total_amount = pricing.order_amount(order)
-            
+
             collected = order.collected_amount or Decimal('0')
+            code = st.collection_code(order)
+            if not order.collection_approved and code == Collection.DUE and collected == 0:
+                # Nothing recorded yet: propose full cash collection (the depot confirms or edits it).
+                collected = total_amount
             pending = total_amount - collected
-            
+
             order_dict = {
                 "id": order.id,
                 "order_number": order.order_number,
@@ -146,7 +199,8 @@ def get_remaining_cash_list(
                 "pso_code": order.pso_code,
                 "delivery_date": order.delivery_date.isoformat() if order.delivery_date else None,
                 "status": order.status.value if hasattr(order.status, 'value') else str(order.status),
-                "collection_status": order.collection_status or "Pending",
+                "collection_status": st.collection_label(code),
+                "collection_status_code": code,
                 "collection_type": order.collection_type,
                 "collected_amount": float(collected),
                 "pending_amount": float(pending),
@@ -168,15 +222,11 @@ def get_remaining_cash_list(
             result.append(order_dict)
         
         return JSONResponse(content=result)
-    except Exception as e:
-        import traceback
-        error_msg = f"Error in get_remaining_cash_list: {str(e)}\n{traceback.format_exc()}"
-        print(error_msg)
-        return Response(
-            content=json.dumps({"error": str(e), "detail": error_msg}),
-            media_type="application/json",
-            status_code=500
-        )
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("Error in get_remaining_cash_list")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to load the list")
 
 
 @router.get("/collection-approval")
@@ -190,21 +240,16 @@ def get_collection_approval_list(
     Returns orders with collection_status = Partially Collected or Postponed
     that were marked from mobile app and need approval.
     """
-    print("=== get_collection_approval_list CALLED ===")
-    print(f"status_filter: {status_filter}")
     try:
         query = db.query(models.Order).filter(
-            or_(
-                models.Order.collection_status == "Partially Collected",
-                models.Order.collection_status == "Postponed"
-            ),
+            models.Order.collection_status.in_([Collection.PARTIALLY_COLLECTED, Collection.POSTPONED]),
             models.Order.collection_source == "Mobile App",  # Only mobile app collections need approval
             models.Order.collection_approved == False  # Only show orders that need approval
         )
         query = apply_depot_code_filter(query, user, models.Order.depot_code, db)
-        
+
         if status_filter and status_filter != "all":
-            query = query.filter(models.Order.collection_status == status_filter)
+            query = query.filter(models.Order.collection_status == (st.collection_code_of(status_filter) or status_filter))
         
         orders = query.order_by(
             models.Order.loading_number.desc().nullslast(),
@@ -221,7 +266,8 @@ def get_collection_approval_list(
             
             collected = order.collected_amount or Decimal('0')
             pending = total_amount - collected
-            
+            code = st.collection_code(order)
+
             order_dict = {
                 "id": order.id,
                 "order_number": order.order_number,
@@ -234,7 +280,8 @@ def get_collection_approval_list(
                 "pso_code": order.pso_code,
                 "delivery_date": order.delivery_date.isoformat() if order.delivery_date else None,
                 "status": order.status.value if hasattr(order.status, 'value') else str(order.status),
-                "collection_status": order.collection_status or "Pending",
+                "collection_status": st.collection_label(code),
+                "collection_status_code": code,
                 "collection_type": order.collection_type,
                 "collected_amount": float(collected),
                 "pending_amount": float(pending),
@@ -257,16 +304,11 @@ def get_collection_approval_list(
             result.append(order_dict)
         
         return JSONResponse(content=result)
-    except Exception as e:
-        import traceback
-        error_msg = f"Error in get_collection_approval_list: {str(e)}\n{traceback.format_exc()}"
-        print(error_msg)
-        from fastapi.responses import Response
-        return Response(
-            content=json.dumps({"error": str(e), "detail": error_msg}),
-            media_type="application/json",
-            status_code=500
-        )
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("Error in get_collection_approval_list")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to load the list")
 
 
 @router.get("/assigned")
@@ -297,8 +339,7 @@ def get_assigned_orders(
             elif status_filter == "Out for Delivery":
                 query = query.filter(models.Order.loaded == True)
             elif status_filter == "Delivered":
-                # This would need a delivery status field or separate table
-                pass
+                query = query.filter(models.Order.delivery_approved_at.isnot(None))
         
         if route_code and route_code != "all":
             query = query.filter(models.Order.route_code == route_code)
@@ -334,13 +375,8 @@ def get_assigned_orders(
             delivery_status = None
             if getattr(order, "delivery_rejected", False):
                 delivery_status = "Rejected"
-            elif order.loaded:
-                if order.collection_status == "Fully Collected":
-                    delivery_status = "Fully Delivered"
-                elif order.collection_status == "Partially Collected":
-                    delivery_status = "Partial Delivered"
-                elif order.postponed or order.collection_status == "Postponed":
-                    delivery_status = "Postponed"
+            elif st.delivery_code(order) in st.FINAL_DELIVERY_OUTCOMES:
+                delivery_status = st.delivery_label(st.delivery_code(order))
             
             order_response = {
                 "id": order.id,
@@ -380,12 +416,11 @@ def get_assigned_orders(
             result.append(order_response)
         
         return result
-    except Exception as e:
-        import traceback
-        error_msg = f"Error in get_assigned_orders: {str(e)}"
-        print(error_msg)
-        print(traceback.format_exc())
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=error_msg)
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("Error in get_assigned_orders")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to load assigned orders")
 
 
 # MIS Report endpoints - MUST be before /{order_id} route to avoid route conflicts
@@ -441,7 +476,7 @@ def get_mis_report_memos(
         elif status == "loaded":
             query = query.filter(models.Order.loaded == True)
         elif status == "collected":
-            query = query.filter(models.Order.collection_status.in_(["Fully Collected", "Partially Collected"]))
+            query = query.filter(models.Order.collection_status.in_([Collection.COLLECTED, Collection.PARTIALLY_COLLECTED]))
         elif status == "postponed":
             query = query.filter(models.Order.postponed == True)
         elif status == "pending_validation":
@@ -449,12 +484,7 @@ def get_mis_report_memos(
         elif status == "pending_print":
             query = query.filter(models.Order.printed == False, models.Order.validated == True)
         elif status == "pending_collection":
-            query = query.filter(
-                or_(
-                    models.Order.collection_status == "Pending",
-                    models.Order.collection_status.is_(None)
-                )
-            )
+            query = query.filter(models.Order.collection_status == Collection.DUE)
     
     orders = query.order_by(models.Order.delivery_date.desc(), models.Order.created_at.desc()).all()
     
@@ -490,7 +520,7 @@ def get_mis_report_memos(
             loaded=order.loaded or False,
             loaded_at=order.loaded_at,
             loading_number=order.loading_number,
-            collection_status=order.collection_status,
+            collection_status=st.collection_label(order.collection_status),
             collection_type=order.collection_type,
             collected_amount=order.collected_amount,
             pending_amount=order.pending_amount,
@@ -558,15 +588,10 @@ def get_mis_report_memo_detail(
         if approved_by_emp:
             collection_approved_by_name = f"{approved_by_emp.first_name} {approved_by_emp.last_name or ''}".strip()
     
-    # Determine delivery status (would come from app integration, using collection_status for now)
+    # Delivery outcome from the delivery axis (docs/STATUS_MODEL.md)
     delivery_status = None
-    if order.loaded:
-        if order.collection_status == "Fully Collected":
-            delivery_status = "Fully Delivered"
-        elif order.collection_status == "Partially Collected":
-            delivery_status = "Partial Delivered"
-        elif order.postponed:
-            delivery_status = "Postponed"
+    if st.delivery_code(order) in st.FINAL_DELIVERY_OUTCOMES:
+        delivery_status = st.delivery_label(st.delivery_code(order))
     
     return schemas.MISReportMemoDetail(
         id=order.id,
@@ -600,7 +625,7 @@ def get_mis_report_memo_detail(
         loading_number=order.loading_number,
         loading_date=order.loading_date,
         delivery_status=delivery_status,
-        collection_status=order.collection_status,
+        collection_status=st.collection_label(order.collection_status),
         collection_type=order.collection_type,
         collected_amount=order.collected_amount,
         pending_amount=order.pending_amount,
@@ -642,8 +667,11 @@ def create_order(
         
         if not order_data.items:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Order requires at least one item")
-        
-        # Validate batch stock for each item
+
+        depot = _resolve_order_depot(db, user, order_data.depot_code)
+        today = business_today()
+
+        # Validate batch stock for each item (in the order's depot)
         from app.models import ProductItemStock, ProductItemStockDetail, Product
         from sqlalchemy import func
         from sqlalchemy.sql import func as sql_func
@@ -668,12 +696,12 @@ def create_order(
                     detail=f"Product {item.product_code} not found"
                 )
             
-            # Check if product has any numeric batches with stock (before validating specific batch)
-            # No depot filtering - use central stock
+            # Check if product has any numeric batches with stock in this depot (before validating specific batch)
             batch_check_query = db.query(ProductItemStockDetail, ProductItemStock).join(
                 ProductItemStock, ProductItemStockDetail.item_code == ProductItemStock.id
             ).filter(
                 ProductItemStock.product_id == product.id,
+                ProductItemStock.depot_id == depot.id,
                 ProductItemStockDetail.available_quantity > 0
             )
             
@@ -688,7 +716,7 @@ def create_order(
             if not has_numeric_batch_with_stock:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Product {item.product_code} has no numeric batches with available stock. Products must have numeric batches with stock to be ordered."
+                    detail=f"Product {item.product_code} has no numeric batches with available stock in {depot.name}. Products must have numeric batches with stock to be ordered."
                 )
             
             # Normalize batch number (trim whitespace, handle case)
@@ -702,11 +730,11 @@ def create_order(
             # Check batch stock availability - first get all batches (including 0 stock) for better error messages
             # Use case-insensitive comparison for batch numbers
             from sqlalchemy import func
-            # No depot filtering - use central stock
             query_all = db.query(ProductItemStockDetail, ProductItemStock).join(
                 ProductItemStock, ProductItemStockDetail.item_code == ProductItemStock.id
             ).filter(
                 ProductItemStock.product_id == product.id,
+                ProductItemStock.depot_id == depot.id,
                 func.upper(func.trim(ProductItemStockDetail.batch_no)) == func.upper(batch_number_clean)
             )
             
@@ -720,12 +748,10 @@ def create_order(
             
             if not all_batches:
                 # Try to find any batches for this product to help debug
-                # No depot filtering - use central stock
                 debug_query = db.query(ProductItemStockDetail.batch_no).join(
                     ProductItemStock, ProductItemStockDetail.item_code == ProductItemStock.id
-                ).filter(ProductItemStock.product_id == product.id)
-                # No depot filtering - use central stock
-                available_batches = [b[0] for b in debug_query.distinct().all() if b[0]]
+                ).filter(ProductItemStock.product_id == product.id, ProductItemStock.depot_id == depot.id)
+                available_batches= [b[0] for b in debug_query.distinct().all() if b[0]]
                 batches_msg = f" Available batches: {', '.join(available_batches[:5])}" if available_batches else ""
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
@@ -752,17 +778,24 @@ def create_order(
                 )
             
             detail, stock = batch_stock
-            available_qty = float(detail.available_quantity or 0)
-            
-            if item.quantity > available_qty:
+            available_qty = Decimal(str(detail.available_quantity or 0))
+            if detail.expiry_date and detail.expiry_date <= today:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Quantity {item.quantity} exceeds available stock {available_qty} for batch '{batch_number_clean}' of product {item.product_code}"
+                    detail=f"Batch '{batch_number_clean}' of product {item.product_code} expired on {detail.expiry_date}"
+                )
+
+            # Free goods leave the depot too
+            needed_qty = Decimal(str(item.total_quantity if item.total_quantity is not None else (item.quantity or 0) + (item.free_goods or 0)))
+            if needed_qty > available_qty:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Quantity {needed_qty} exceeds available stock {available_qty} for batch '{batch_number_clean}' of product {item.product_code}"
                 )
 
         order = models.Order(
-            depot_code=order_data.depot_code or None,
-            depot_name=order_data.depot_name or None,
+            depot_code=depot.code,
+            depot_name=depot.name,
             customer_id=order_data.customer_id,
             customer_name=order_data.customer_name,
             customer_code=order_data.customer_code,
@@ -772,7 +805,9 @@ def create_order(
             route_code=order_data.route_code,
             route_name=order_data.route_name,
             delivery_date=order_data.delivery_date,
-            status=order_data.status or models.OrderStatusEnum.DRAFT,
+            # A new order always starts as a draft; validation moves it on (client status is ignored).
+            status=models.OrderStatusEnum.DRAFT,
+            delivery_status=Delivery.ORDER_CREATED,
             notes=order_data.notes,
         )
 
@@ -799,16 +834,14 @@ def create_order(
         db.commit()
         return order
     except HTTPException:
+        db.rollback()
         raise
-    except Exception as e:
-        import traceback
-        error_trace = traceback.format_exc()
-        print(f"Error creating order: {e}")
-        print(error_trace)
+    except Exception:
+        logger.exception("Error creating order")
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to create order: {str(e)}"
+            detail="Failed to create order"
         )
 
 
@@ -822,7 +855,16 @@ def update_order(
     order = db.query(models.Order).filter(models.Order.id == order_id).first()
     if not order:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
-    
+    ensure_order_visible(db, user, order)
+    # Printed/assigned/delivered orders are frozen; a validated order may still be corrected (it is then re-validated).
+    _ensure_order_editable(order, "edited", _EDITABLE_DELIVERY_CODES + (Delivery.VALIDATED,))
+    before_snapshot = _order_stock_snapshot(order)
+    order_depot = (
+        db.query(models.Depot).filter(models.Depot.code == order.depot_code).first() if order.depot_code else None
+    )
+    if order_update.depot_code is not None and order_update.depot_code != order.depot_code:
+        order_depot = _resolve_order_depot(db, user, order_update.depot_code)
+
     # MANDATORY: Route validation - If route_code is being updated, it must not be empty
     if order_update.route_code is not None:
         if order_update.route_code.strip() == '':
@@ -951,9 +993,9 @@ def update_order(
                 ).filter(
                     ProductItemStock.product_id == product.id
                 )
-                
-                # No depot filtering - use central stock
-                
+                if order_depot:
+                    query_all = query_all.filter(ProductItemStock.depot_id == order_depot.id)
+
                 # Get all batches and filter by batch number (exact match, numeric only)
                 all_batches_raw = query_all.all()
                 all_batches = []
@@ -965,11 +1007,12 @@ def update_order(
                 
                 if not all_batches:
                     # Try to find any batches for this product to help debug
-                    # No depot filtering - use central stock
                     debug_query = db.query(ProductItemStockDetail.batch_no).join(
                         ProductItemStock, ProductItemStockDetail.item_code == ProductItemStock.id
                     ).filter(ProductItemStock.product_id == product.id)
-                    available_batches = [b[0] for b in debug_query.distinct().all() if b[0]]
+                    if order_depot:
+                        debug_query = debug_query.filter(ProductItemStock.depot_id == order_depot.id)
+                    available_batches= [b[0] for b in debug_query.distinct().all() if b[0]]
                     batches_msg = f" Available batches: {', '.join(available_batches[:5])}" if available_batches else ""
                     raise HTTPException(
                         status_code=status.HTTP_400_BAD_REQUEST,
@@ -1025,10 +1068,9 @@ def update_order(
                         detail=f"Quantity {item.quantity} exceeds available stock {effective_available:.2f} for batch {batch_number_clean} of product {item.product_code}. (Stock available: {available_qty}, Already reserved in this order: {other_items_qty})"
                     )
 
-    if order_update.depot_code is not None:
-        order.depot_code = order_update.depot_code
-    if order_update.depot_name is not None:
-        order.depot_name = order_update.depot_name
+    if order_depot is not None and order_depot.code != order.depot_code:
+        order.depot_code = order_depot.code
+        order.depot_name = order_depot.name
     if order_update.customer_id is not None:
         order.customer_id = order_update.customer_id
     if order_update.customer_name is not None:
@@ -1049,8 +1091,7 @@ def update_order(
         order.delivery_date = order_update.delivery_date
     if order_update.notes is not None:
         order.notes = order_update.notes
-    if order_update.status is not None:
-        order.status = order_update.status
+    # order_update.status is ignored: status changes only through validation and the status service.
 
     if order_update.items is not None:
         existing_items = {item.id: item for item in order.items}
@@ -1084,6 +1125,16 @@ def update_order(
                 order.items.remove(existing_item)
                 db.delete(existing_item)
 
+    db.flush()
+    if _order_stock_snapshot(order) != before_snapshot and st.delivery_code(order) in (Delivery.VALIDATED, Delivery.PENDING_APPROVAL):
+        # Items changed after validation: give the stock back and require a new validation.
+        StockReservationService.release_for_order(db, order.id, user)
+        StatusTransitionService.transition(db, order, "EDIT", user, force=True, reason="Order edited after validation")
+        order.validation_status = None
+        order.requires_approval = False
+        if order.status in (models.OrderStatusEnum.APPROVED, models.OrderStatusEnum.PARTIALLY_APPROVED):
+            order.status = models.OrderStatusEnum.SUBMITTED
+
     db.commit()
     db.refresh(order)
     AuditService.log_action(
@@ -1107,6 +1158,13 @@ def delete_order(
     order = db.query(models.Order).filter(models.Order.id == order_id).first()
     if not order:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
+    ensure_order_visible(db, user, order)
+    _ensure_order_editable(order, "deleted")
+    if order.memo_number:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This order already has a memo number; cancel it instead of deleting it.",
+        )
     StockReservationService.release_for_order(db, order_id, user)
     AuditService.log_action(
         db,
@@ -1157,16 +1215,19 @@ def validate_orders(
     generated_number = payload.order_number or generate_order_number()
 
     for order in orders:
+        ensure_order_visible(db, user, order)
         selected_items = [item for item in order.items if item.selected]
         if not selected_items:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Order {order.id} has no selected items to validate",
             )
+    _ensure_event_allowed_for_all(orders, "VALIDATE", "validate (already printed or assigned)")
+
+    for order in orders:
         if not order.order_number:
             order.order_number = generated_number
-        if not order.memo_number:
-            order.memo_number = generate_memo_number(db)
+        # Issues the memo number only when validation passes.
         OrderValidationService.validate_order(db, order, user)
 
     refreshed = (
@@ -1215,13 +1276,11 @@ def get_all_route_wise_orders(
         # validated=True means all items were selected during validation (fully validated)
         validated_unloaded_orders = [o for o in all_orders if o.validated == True and (o.loaded == False or o.loaded is None)]
         
-        # Generate memo numbers for orders that don't have them
-        for order in validated_unloaded_orders:
-            if not order.memo_number:
-                order.memo_number = generate_memo_number(db)
-        
-        # Commit memo numbers
-        if any(not o.memo_number for o in validated_unloaded_orders):
+        # Legacy validated orders without a memo number get one (new orders get it at validation)
+        missing_memo = [o for o in validated_unloaded_orders if not o.memo_number]
+        for order in missing_memo:
+            order.memo_number = generate_memo_number(db)
+        if missing_memo:
             db.commit()
         
         # Build route-wise items (only from validated and unloaded orders)
@@ -1408,19 +1467,19 @@ def print_route_wise_orders(
         
         if not orders:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND, 
+                status_code=status.HTTP_404_NOT_FOUND,
                 detail="No pending print orders found. All selected orders may already be printed."
             )
-        
-        # Generate memo numbers for orders that don't have them
-        memo_generated = False
         for order in orders:
-            if not order.memo_number:
-                order.memo_number = generate_memo_number(db)
-                memo_generated = True
-        
-        # Commit memo numbers if any were generated
-        if memo_generated:
+            ensure_order_visible(db, user, order)
+        # Only validated orders can be printed (the memo number is issued at validation).
+        _ensure_event_allowed_for_all(orders, "PRINT_MEMO", "print (validate the order first)")
+
+        # Legacy validated orders without a memo number get one now
+        missing_memo = [o for o in orders if not o.memo_number]
+        for order in missing_memo:
+            order.memo_number = generate_memo_number(db)
+        if missing_memo:
             db.commit()
         
         # Eager load items to avoid lazy loading issues
@@ -1577,6 +1636,7 @@ def print_route_wise_orders(
         
         # Mark orders as printed
         for order in orders:
+            StatusTransitionService.transition(db, order, "PRINT_MEMO", user, force=True)
             order.printed = True
             order.printed_at = datetime.utcnow()
         
@@ -1638,26 +1698,14 @@ def assign_route_wise_orders(
     if not orders:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No orders found")
     
-    # Generate unique loading number
-    # Format: YYYYMMDD-XXXX (e.g., 20251125-0001)
-    today = date.today()
-    date_prefix = today.strftime("%Y%m%d")
-    
-    # Get the highest loading number for today
-    max_loading = db.query(func.max(models.Order.loading_number)).filter(
-        models.Order.loading_number.like(f"{date_prefix}-%")
-    ).scalar()
-    
-    if max_loading:
-        # Extract the sequence number and increment
-        try:
-            sequence = int(max_loading.split("-")[1])
-            next_sequence = sequence + 1
-        except (ValueError, IndexError):
-            next_sequence = 1
-    else:
-        next_sequence = 1
-    
+    for order in orders:
+        ensure_order_visible(db, user, order)
+    # Only printed memos (or postponed ones being re-attempted) can go on a loading.
+    _ensure_event_allowed_for_all(orders, "ASSIGN", "assign (print the memo first; already assigned orders cannot be re-assigned)")
+
+    # Loading number format: YYYYMMDD-XXXX (e.g., 20251125-0001), from a locked daily sequence
+    today = business_today()
+
     # Get unique route codes from orders
     route_codes_in_orders = list(set([o.route_code for o in orders if o.route_code]))
     route_codes = payload.route_codes if payload.route_codes else route_codes_in_orders
@@ -1665,9 +1713,9 @@ def assign_route_wise_orders(
     # Append route codes to loading number if multiple routes
     if len(route_codes) > 1:
         route_suffix = "-" + "-".join(sorted(route_codes))[:20]  # Limit length
-        loading_number = f"{date_prefix}-{next_sequence:04d}{route_suffix}"
+        loading_number = numbering.next_loading_number(db, today, route_suffix)
     else:
-        loading_number = f"{date_prefix}-{next_sequence:04d}"
+        loading_number = numbering.next_loading_number(db, today)
     
     # Get route code and area from first order
     route_code = orders[0].route_code if orders else None
@@ -1675,6 +1723,7 @@ def assign_route_wise_orders(
     
     # Assign orders with loading number
     for order in orders:
+        StatusTransitionService.transition(db, order, "ASSIGN", user, force=True)
         order.assigned_to = payload.employee_id
         order.assigned_vehicle = payload.vehicle_id
         order.loaded = True
@@ -1719,13 +1768,7 @@ def assign_route_wise_orders(
         
         # Helper function to generate trip number
         def gen_trip_number() -> str:
-            year = today.strftime("%Y")
-            month = today.strftime("%m")
-            from sqlalchemy import func
-            count = db.query(func.count(Trip.id)).filter(
-                func.date(Trip.created_at) == today
-            ).scalar() or 0
-            return f"TRP-{year}{month}-{str(count + 1).zfill(4)}"
+            return numbering.next_trip_number(db, today)
         
         # Find route by route_code
         route = None
@@ -1802,13 +1845,10 @@ def assign_route_wise_orders(
                 db.add(fuel_expense)
             
             db.commit()
-    except Exception as e:
-        # Log error but don't fail the order assignment
-        import traceback
-        print(f"Error creating trip assignment: {str(e)}")
-        traceback.print_exc()
-        # Don't rollback - keep the order assignment
-        pass
+    except Exception:
+        # The assignment is already committed; only the half-made trip is discarded.
+        db.rollback()
+        logger.exception("Error creating trip assignment for loading %s", loading_number)
     
     AuditService.log_action(
         db,
@@ -1867,15 +1907,11 @@ def create_assigned_order_list_from_barcodes(
             detail=f"No orders found with the provided memo numbers"
         )
     
-    # Check if any orders are already assigned
-    already_assigned = [o for o in orders if o.loaded or o.assigned_to]
-    if already_assigned:
-        memo_list = [o.memo_number for o in already_assigned if o.memo_number]
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Some orders are already assigned: {', '.join(memo_list)}"
-        )
-    
+    for order in orders:
+        ensure_order_visible(db, user, order)
+    # Only printed memos (or postponed ones being re-attempted) can go on a loading.
+    _ensure_event_allowed_for_all(orders, "ASSIGN", "assign (print the memo first; already assigned orders cannot be re-assigned)")
+
     # Check if all memo numbers were found
     found_memo_numbers = {o.memo_number for o in orders if o.memo_number}
     missing_memos = set(payload.memo_numbers) - found_memo_numbers
@@ -1886,24 +1922,8 @@ def create_assigned_order_list_from_barcodes(
         )
     
     # Generate unique loading number (same format as route-wise assignment)
-    today = date.today()
-    date_prefix = today.strftime("%Y%m%d")
-    
-    # Get the highest loading number for today
-    max_loading = db.query(func.max(models.Order.loading_number)).filter(
-        models.Order.loading_number.like(f"{date_prefix}-%")
-    ).scalar()
-    
-    if max_loading:
-        try:
-            sequence = int(max_loading.split("-")[1])
-            next_sequence = sequence + 1
-        except (ValueError, IndexError):
-            next_sequence = 1
-    else:
-        next_sequence = 1
-    
-    loading_number = f"{date_prefix}-{next_sequence:04d}"
+    today = business_today()
+    loading_number = numbering.next_loading_number(db, today)
     
     # Get route code and area from first order (if available)
     route_code = orders[0].route_code if orders else None
@@ -1912,6 +1932,7 @@ def create_assigned_order_list_from_barcodes(
     # Assign all orders with the same loading number
     assigned_order_ids = []
     for order in orders:
+        StatusTransitionService.transition(db, order, "ASSIGN", user, force=True)
         order.assigned_to = payload.employee_id
         order.assigned_vehicle = payload.vehicle_id
         order.loaded = True
@@ -1953,13 +1974,7 @@ def create_assigned_order_list_from_barcodes(
         
         # Helper function to generate trip number
         def gen_trip_number() -> str:
-            year = today.strftime("%Y")
-            month = today.strftime("%m")
-            from sqlalchemy import func
-            count = db.query(func.count(Trip.id)).filter(
-                func.date(Trip.created_at) == today
-            ).scalar() or 0
-            return f"TRP-{year}{month}-{str(count + 1).zfill(4)}"
+            return numbering.next_trip_number(db, today)
         
         # Find route by route_code from first order
         route = None
@@ -2035,13 +2050,10 @@ def create_assigned_order_list_from_barcodes(
                 db.add(fuel_expense)
             
             db.commit()
-    except Exception as e:
-        # Log error but don't fail the order assignment
-        import traceback
-        print(f"Error creating trip assignment: {str(e)}")
-        traceback.print_exc()
-        # Don't rollback - keep the order assignment
-        pass
+    except Exception:
+        # The assignment is already committed; only the half-made trip is discarded.
+        db.rollback()
+        logger.exception("Error creating trip assignment for loading %s", loading_number)
     
     return {
         "message": f"Successfully created assigned order list with {len(orders)} order(s)",
@@ -2461,7 +2473,7 @@ def get_money_receipt_report(loading_number: str, db: Session = Depends(get_db),
         memo_no = (order.memo_number or order.order_number or str(order.id))[:15]
         collected = order.collected_amount or Decimal("0")
         pending = order.pending_amount or Decimal("0")
-        status_val = order.collection_status or "Pending"
+        status_val = st.collection_label(st.collection_code(order)) or "Pending"
         
         table_data.append([
             memo_no,
@@ -2594,6 +2606,17 @@ def _order_amount(order: models.Order) -> Decimal:
     return pricing.order_amount(order)
 
 
+def _approve_collection(db: Session, order: models.Order, user: Employee) -> None:
+    """Depot confirms the cash a delivery person handed in; status follows the recorded amounts."""
+    current = st.collection_code(order)
+    collection_service.set_collected_total(
+        db, order, order.collected_amount or Decimal("0"), user,
+        postponed=(current == Collection.POSTPONED), credit=(current == Collection.CREDIT),
+        reason="Collection approved",
+    )
+    collection_service.approve(order, user)
+
+
 def _full_delivery_allocations(db: Session, order: models.Order) -> list[OrderBatchAllocation]:
     """Reserved allocations for one fully delivered order. Does not change stock."""
     if not order.loaded:
@@ -2638,9 +2661,14 @@ def _full_delivery_allocations(db: Session, order: models.Order) -> list[OrderBa
 @router.post("/assigned/approve-delivery", status_code=status.HTTP_200_OK, response_model=schemas.DeliveryApprovalResponse)
 def approve_delivery(
     payload: schemas.DeliveryApprovalRequest,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    user: Employee = Depends(require_auth),
 ):
-    """Approve a fully delivered loading and issue its reserved allocations once."""
+    """Approve a fully delivered loading and issue its reserved allocations once.
+
+    Stock is issued, the order becomes DELIVERED with delivery_approved_at set, and the
+    full memo amount becomes DUE. Cash is recorded later, at collection.
+    """
     orders = (
         db.query(models.Order)
         .filter(models.Order.loading_number == payload.loading_number)
@@ -2695,16 +2723,26 @@ def approve_delivery(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail="Partial delivery cannot be posted until delivered quantity is recorded by batch",
                 )
+            if order.delivery_approved_at:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Delivery already approved")
+            StatusTransitionService.ensure_allowed(order, "DELIVER_FULL")
             _full_delivery_allocations(db, order)
 
         orders_moved = []
+        approved_at = datetime.utcnow()
         for order, _approval_memo, memo_number in matched:
             issued = StockMovementService.issue_reserved_allocations(db, order.id)
             if issued <= 0:
                 raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Delivery already approved")
-            order.collection_status = "Pending"
-            order.collected_amount = _order_amount(order)
-            order.pending_amount = Decimal("0")
+            StatusTransitionService.transition(
+                db, order, "DELIVER_FULL", user, force=True,
+                collection_status=Collection.DUE, reason="Delivery approved",
+            )
+            order.delivery_approved_at = approved_at
+            order.delivery_approved_by = user.id
+            # Nothing is collected yet: the full memo amount is due.
+            order.collected_amount = Decimal("0")
+            order.pending_amount = _order_amount(order)
             order.collection_approved = False
             order.collection_source = "Web"
             orders_moved.append(memo_number)
@@ -2753,6 +2791,12 @@ def reject_delivery(
             detail="Cannot reject a loading after collection has been approved",
         )
 
+    if any(order.delivery_approved_at for order in orders):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot reject a loading after its delivery has been approved",
+        )
+
     if all(getattr(order, "delivery_rejected", False) for order in orders):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -2778,7 +2822,11 @@ def reject_delivery(
 
 
 @router.post("/route-wise/validate", status_code=status.HTTP_200_OK)
-def validate_route_wise_orders(payload: schemas.RouteWiseValidateRequest, db: Session = Depends(get_db)):
+def validate_route_wise_orders(
+    payload: schemas.RouteWiseValidateRequest,
+    db: Session = Depends(get_db),
+    user: Employee = Depends(require_permission("orders.validate")),
+):
     """Validate orders in a route (only unvalidated orders)"""
     from datetime import datetime
     
@@ -2792,8 +2840,9 @@ def validate_route_wise_orders(payload: schemas.RouteWiseValidateRequest, db: Se
     if payload.order_ids:
         query = query.filter(models.Order.id.in_(payload.order_ids))
     
-    orders = query.all()
-    
+    query = apply_depot_code_filter(query, user, models.Order.depot_code, db)
+    orders = query.options(joinedload(models.Order.items)).all()
+
     if not orders:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No orders found for this route")
     
@@ -2808,20 +2857,20 @@ def validate_route_wise_orders(payload: schemas.RouteWiseValidateRequest, db: Se
             "total_orders": len(orders)
         }
     
-    # Mark as validated
+    # Run the full validation (rules, FEFO reservation, memo number) for each order
+    _ensure_event_allowed_for_all(unvalidated_orders, "VALIDATE", "validate (already printed or assigned)")
     validated_count = 0
     for order in unvalidated_orders:
-        order.validated = True
-        validated_count += 1
-    
-    db.commit()
-    
+        run = OrderValidationService.validate_order(db, order, user)
+        if run.validation_status.value == "VALIDATED":
+            validated_count += 1
+
     return {
         "message": f"Validated {validated_count} order(s) in route {payload.route_code}",
         "route_code": payload.route_code,
         "validated_count": validated_count,
         "total_orders": len(orders),
-        "already_validated": len(orders) - validated_count
+        "already_validated": len(orders) - len(unvalidated_orders)
     }
 
 
@@ -2830,7 +2879,8 @@ def validate_route_wise_orders(payload: schemas.RouteWiseValidateRequest, db: Se
 def collect_remaining_cash(
     loading_number: str,
     payload: schemas.CollectionCollectRequest = schemas.CollectionCollectRequest(memos=None),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    user: Employee = Depends(require_auth),
 ):
     """
     Collect remaining cash for a loading number (for Remaining Cash Deposit List).
@@ -2839,11 +2889,12 @@ def collect_remaining_cash(
     from decimal import Decimal
     
     # Get all orders with this loading number that need collection
-    orders = db.query(models.Order).filter(
+    orders = apply_depot_code_filter(db.query(models.Order), user, models.Order.depot_code, db).filter(
         models.Order.loading_number == loading_number,
         models.Order.collection_source == "Web",
-        models.Order.collection_approved == False
-    ).all()
+        models.Order.collection_approved == False,
+        models.Order.delivery_approved_at.isnot(None),
+    ).with_for_update().all()
     
     if not orders:
         raise HTTPException(
@@ -2851,41 +2902,39 @@ def collect_remaining_cash(
             detail=f"No orders found for loading number {loading_number} that need cash collection"
         )
     
-    # If memos provided, update amounts
-    if payload and payload.memos and len(payload.memos) > 0:
-        memo_map = {memo.memo_number: memo for memo in payload.memos}
-        for order in orders:
-            memo_number = order.memo_number or order.order_number or str(order.id)
-            # Try to match by memo_number, order_number, or order id
-            memo_data = None
-            for key in [order.memo_number, order.order_number, str(order.id), f"order-{order.id}"]:
-                if key and key in memo_map:
-                    memo_data = memo_map[key]
-                    break
-            
-            if memo_data:
-                # Update collected, remaining, and deposited amounts
-                order.collected_amount = Decimal(str(memo_data.collected_amount))
-                order.pending_amount = Decimal(str(memo_data.remaining_amount))
-                
-                # Update collection status based on amounts
-                if order.pending_amount == 0 or order.pending_amount is None or order.pending_amount < Decimal('0.01'):
-                    order.collection_status = "Fully Collected"
-                    order.collection_type = "Full"
-                elif order.collected_amount > 0:
-                    order.collection_status = "Partially Collected"
-                    order.collection_type = "Partial"
-                else:
-                    order.collection_status = "Postponed"
-                    order.collection_type = "Postponed"
-    
-    # Approve all orders for collection
+    memo_map = {memo.memo_number: memo for memo in (payload.memos or [])} if payload else {}
+    approved_at = datetime.utcnow()
     approved_count = 0
     for order in orders:
-        order.collection_approved = True
-        order.collection_approved_at = datetime.utcnow()
+        total = _order_amount(order)
+        memo_data = None
+        for key in [order.memo_number, order.order_number, str(order.id), f"order-{order.id}"]:
+            if key and key in memo_map:
+                memo_data = memo_map[key]
+                break
+        if memo_data is not None:
+            collected = Decimal(str(memo_data.collected_amount))
+        elif (order.collected_amount or Decimal("0")) > 0:
+            collected = Decimal(str(order.collected_amount))
+        else:
+            # Collected "as is": the delivery person handed in the full memo amount.
+            collected = total
+        if collected < 0 or collected > total:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    f"Collected amount for memo {order.memo_number or order.id} must be between 0 and "
+                    f"{total} (memo total); got {collected}"
+                ),
+            )
+        # The remaining amount is always total - collected (never taken from the client).
+        collection_service.set_collected_total(
+            db, order, collected, user, postponed=True, reason="Remaining cash collected",
+        )
+        collection_service.approve(order, user)
+        order.collection_approved_at = approved_at
         approved_count += 1
-    
+
     db.commit()
     
     return JSONResponse(content={
@@ -2899,20 +2948,17 @@ def collect_remaining_cash(
 @router.post("/collection-approval/approve-loading/{loading_number}", response_model=None)
 def approve_collection_by_loading(
     loading_number: str,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    user: Employee = Depends(require_auth),
 ):
     """Approve all orders in a loading number for collection processing (for both web and mobile app collections)"""
     # Get all orders with this loading number that need approval
     # Support both Web and Mobile App sources
-    orders = db.query(models.Order).filter(
+    orders = apply_depot_code_filter(db.query(models.Order), user, models.Order.depot_code, db).filter(
         models.Order.loading_number == loading_number,
-        or_(
-            models.Order.collection_status == "Partially Collected",
-            models.Order.collection_status == "Postponed",
-            models.Order.collection_status == "Pending"  # Also allow pending orders
-        ),
+        models.Order.collection_status.in_([Collection.PARTIALLY_COLLECTED, Collection.POSTPONED, Collection.DUE]),
         models.Order.collection_approved == False
-    ).all()
+    ).with_for_update().all()
     
     if not orders:
         raise HTTPException(
@@ -2922,12 +2968,7 @@ def approve_collection_by_loading(
     
     approved_count = 0
     for order in orders:
-        order.collection_approved = True
-        order.collection_approved_at = datetime.utcnow()
-        # If collection_status is "Pending" and fully collected, mark as "Fully Collected"
-        if order.collection_status == "Pending" and (order.pending_amount == 0 or order.pending_amount is None):
-            order.collection_status = "Fully Collected"
-            order.collection_type = "Full"
+        _approve_collection(db, order, user)
         approved_count += 1
     
     db.commit()
@@ -2943,28 +2984,26 @@ def approve_collection_by_loading(
 @router.post("/{order_id}/approve-collection", response_model=None)
 def approve_collection(
     order_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    user: Employee = Depends(require_auth),
 ):
     """Approve an order for collection processing"""
-    order = db.query(models.Order).filter(models.Order.id == order_id).first()
+    order = db.query(models.Order).filter(models.Order.id == order_id).with_for_update().first()
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
-    
-    if order.collection_status not in ["Pending", "Partially Collected", "Postponed"]:
+    ensure_order_visible(db, user, order)
+
+    code = st.collection_code(order)
+    if code not in (Collection.DUE, Collection.PARTIALLY_COLLECTED, Collection.POSTPONED):
         raise HTTPException(
             status_code=400,
-            detail=f"Order collection status must be Pending, Partially Collected, or Postponed. Current: {order.collection_status}"
+            detail=f"Order collection status must be Pending, Partially Collected, or Postponed. Current: {st.collection_label(code)}"
         )
-    
-    order.collection_approved = True
-    order.collection_approved_at = datetime.utcnow()
-    # Note: collection_approved_by should be set from authenticated user context
-    
-    # If collection_status is "Pending" and fully collected, mark as "Fully Collected"
-    if order.collection_status == "Pending" and (order.pending_amount == 0 or order.pending_amount is None):
-        order.collection_status = "Fully Collected"
-        order.collection_type = "Full"
-    
+    if order.collection_approved:
+        raise HTTPException(status_code=400, detail="Collection already approved")
+
+    _approve_collection(db, order, user)
+
     db.commit()
     db.refresh(order)
     
@@ -2981,7 +3020,8 @@ def approve_collection(
         "pso_code": order.pso_code,
         "delivery_date": order.delivery_date.isoformat() if order.delivery_date else None,
         "status": order.status.value if hasattr(order.status, 'value') else str(order.status),
-        "collection_status": order.collection_status,
+        "collection_status": st.collection_label(order.collection_status),
+        "collection_status_code": st.collection_code(order),
         "collection_approved": order.collection_approved,
         "collection_approved_at": order.collection_approved_at.isoformat() if order.collection_approved_at else None,
         "created_at": order.created_at.isoformat() if order.created_at else None,
@@ -2993,28 +3033,29 @@ def approve_collection(
 @router.post("/{order_id}/mark-partial-collection", response_model=schemas.CollectionApprovalOrder)
 def mark_partial_collection(
     order_id: int,
-    collected_amount: Optional[float] = Query(None),
-    db: Session = Depends(get_db)
+    collected_amount: Optional[Decimal] = Query(None),
+    db: Session = Depends(get_db),
+    user: Employee = Depends(require_auth),
 ):
     """Mark an order as partially collected"""
-    order = db.query(models.Order).filter(models.Order.id == order_id).first()
+    order = db.query(models.Order).filter(models.Order.id == order_id).with_for_update().first()
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
+    ensure_order_visible(db, user, order)
+    if not order.delivery_approved_at:
+        raise HTTPException(status_code=400, detail="Delivery must be approved before recording a collection")
     
     # Calculate total amount
     total_amount = pricing.order_amount(order)
     
-    # Set collected amount if provided, otherwise use existing
-    if collected_amount is not None:
-        order.collected_amount = Decimal(str(collected_amount))
-    else:
-        order.collected_amount = order.collected_amount or Decimal('0')
-    
-    order.pending_amount = total_amount - (order.collected_amount or Decimal('0'))
-    order.collection_status = "Partially Collected"
-    order.collection_type = "Partial"
-    order.collection_approved = True
-    order.collection_approved_at = datetime.utcnow()
+    collected = Decimal(str(collected_amount)) if collected_amount is not None else (order.collected_amount or Decimal('0'))
+    if collected <= 0 or collected >= total_amount:
+        raise HTTPException(
+            status_code=400,
+            detail=f"A partial collection must be more than 0 and less than the memo total ({total_amount})",
+        )
+    collection_service.set_collected_total(db, order, collected, user, reason="Partial collection")
+    collection_service.approve(order, user)
     
     db.commit()
     db.refresh(order)
@@ -3034,7 +3075,7 @@ def mark_partial_collection(
         "pso_code": order.pso_code,
         "delivery_date": order.delivery_date,
         "status": order.status,
-        "collection_status": order.collection_status,
+        "collection_status": st.collection_label(order.collection_status),
         "collection_type": order.collection_type,
         "collected_amount": float(order.collected_amount or 0),
         "pending_amount": float(order.pending_amount or 0),
@@ -3050,22 +3091,24 @@ def mark_partial_collection(
 @router.post("/{order_id}/mark-postponed-collection", response_model=schemas.CollectionApprovalOrder)
 def mark_postponed_collection(
     order_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    user: Employee = Depends(require_auth),
 ):
     """Mark an order collection as postponed"""
-    order = db.query(models.Order).filter(models.Order.id == order_id).first()
+    order = db.query(models.Order).filter(models.Order.id == order_id).with_for_update().first()
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
+    ensure_order_visible(db, user, order)
+    if not order.delivery_approved_at:
+        raise HTTPException(status_code=400, detail="Delivery must be approved before recording a collection")
     
     # Calculate total amount
     total_amount = pricing.order_amount(order)
     
-    order.collected_amount = Decimal('0')
-    order.pending_amount = total_amount
-    order.collection_status = "Postponed"
-    order.collection_type = "Postponed"
-    order.collection_approved = True
-    order.collection_approved_at = datetime.utcnow()
+    if (order.collected_amount or Decimal('0')) > 0:
+        raise HTTPException(status_code=400, detail="Money was already collected for this memo; it cannot be postponed")
+    collection_service.set_collected_total(db, order, Decimal('0'), user, postponed=True, reason="Collection postponed")
+    collection_service.approve(order, user)
     
     db.commit()
     db.refresh(order)
@@ -3085,7 +3128,7 @@ def mark_postponed_collection(
         "pso_code": order.pso_code,
         "delivery_date": order.delivery_date,
         "status": order.status,
-        "collection_status": order.collection_status,
+        "collection_status": st.collection_label(order.collection_status),
         "collection_type": order.collection_type,
         "collected_amount": float(order.collected_amount or 0),
         "pending_amount": float(order.pending_amount or 0),

@@ -110,7 +110,20 @@ def delete_customer(customer_id: int, db: Session = Depends(get_db)):
     db_customer = db.query(Customer).filter(Customer.id == customer_id).first()
     if not db_customer:
         raise HTTPException(status_code=404, detail="Customer not found")
-    
+
+    # A customer with orders is deactivated, never deleted (their memos and dues must stay readable).
+    from sqlalchemy import or_
+    from app.models import Order
+
+    has_orders = db.query(Order.id).filter(
+        or_(Order.customer_code == db_customer.code, Order.customer_id == db_customer.code,
+            Order.customer_id == str(db_customer.id))
+    ).first() is not None
+    if has_orders:
+        db_customer.is_active = False
+        db.commit()
+        return {"message": "Customer has orders, so it was deactivated instead of deleted", "deactivated": True}
+
     db.delete(db_customer)
     db.commit()
     return {"message": "Customer deleted successfully"}

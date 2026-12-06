@@ -22,33 +22,44 @@ LIFECYCLE_KEYS = [
 DELIVERED_STATUSES = frozenset(
     {
         "DELIVERED",
+        "PARTIALLY_DELIVERED",
+        "NOT_DELIVERED",
         "DELIVERY_IN_PROGRESS",
         "IN_DELIVERY",
         "POSTPONED",
     }
 )
 
-DELIVERY_COMPLETE_STATUSES = frozenset({"DELIVERED", "POSTPONED"})
+DELIVERY_COMPLETE_STATUSES = frozenset({"DELIVERED", "PARTIALLY_DELIVERED", "NOT_DELIVERED", "POSTPONED"})
 
 
 def _has_billing_deposit(db: Session, order_id: int) -> bool:
-    return (
+    """Billing is complete when every collection of the order is in a deposit and those deposits are approved."""
+    rows = (
         db.query(models.CollectionTransaction)
-        .filter(
-            models.CollectionTransaction.order_id == order_id,
-            models.CollectionTransaction.deposit_id.isnot(None),
-        )
-        .first()
-        is not None
+        .filter(models.CollectionTransaction.order_id == order_id)
+        .all()
     )
+    money_rows = [r for r in rows if (r.collected_amount or 0) != 0]
+    if not money_rows:
+        return False
+    if any(r.deposit_id is None for r in money_rows):
+        return False
+    deposit_ids = {r.deposit_id for r in money_rows}
+    approved = (
+        db.query(models.CollectionDeposit)
+        .filter(models.CollectionDeposit.id.in_(deposit_ids), models.CollectionDeposit.approved == True)  # noqa: E712
+        .count()
+    )
+    return approved == len(deposit_ids)
 
 
 def _is_delivery_complete(order: models.Order) -> bool:
     ds = (order.delivery_status or "").upper()
     if ds in DELIVERY_COMPLETE_STATUSES:
         return True
-    cs = (order.collection_status or "").strip()
-    return cs in {"Pending", "Partially Collected", "Fully Collected", "Postponed"}
+    # The depot approved the delivery (collection then becomes due).
+    return getattr(order, "delivery_approved_at", None) is not None
 
 
 def _is_delivery_started(order: models.Order) -> bool:
@@ -119,8 +130,9 @@ def build_order_lifecycle_steps(
         current_label = "Order Creation (Draft)"
 
     steps: List[schemas.DeliveryProgressNode] = []
+    all_done = all(completed.values())
     for idx, (key, label) in enumerate(LIFECYCLE_KEYS):
-        if completed[key] and idx != current_idx:
+        if completed[key] and (idx != current_idx or all_done):
             status = "completed"
         elif idx == current_idx:
             status = "current"

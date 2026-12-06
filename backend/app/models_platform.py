@@ -3,6 +3,7 @@ import enum
 from datetime import datetime
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     Column,
@@ -702,3 +703,17 @@ class ExternalOrderRef(Base):
     external_order_id = Column(String(100), nullable=False)
     order_id = Column(Integer, ForeignKey("orders.id"), nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+
+# --- Document numbering ---
+class NumberSequence(Base):
+    """Counters for business document numbers (memo, loading, trip, deposit, ...).
+
+    Rows are locked (SELECT ... FOR UPDATE) while a number is taken, so two users can
+    never receive the same number. See app/services/numbering_service.py.
+    """
+    __tablename__ = "number_sequences"
+
+    key = Column(String(100), primary_key=True)
+    last_value = Column(BigInteger, nullable=False, default=0)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

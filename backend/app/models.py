@@ -547,6 +547,9 @@ class Order(Base):
     delivery_rejected = Column(Boolean, default=False)
     delivery_rejected_at = Column(DateTime, nullable=True)
     delivery_rejected_reason = Column(Text, nullable=True)
+    # Depot confirmed the van's delivery results and stock was posted (docs/STATUS_MODEL.md).
+    delivery_approved_at = Column(DateTime, nullable=True)
+    delivery_approved_by = Column(Integer, ForeignKey("employees.id"), nullable=True)
     notes = Column(Text)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

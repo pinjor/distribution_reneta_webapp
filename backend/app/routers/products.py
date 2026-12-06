@@ -93,7 +93,22 @@ def delete_product(product_id: int, db: Session = Depends(get_db)):
     db_product = db.query(Product).filter(Product.id == product_id).first()
     if not db_product:
         raise HTTPException(status_code=404, detail="Product not found")
-    
+
+    # A product with stock or order history is deactivated, never deleted (deleting it would
+    # cascade away its stock records and orphan old orders).
+    from app.models import OrderItem, ProductItemStock, StockLedger
+
+    codes = [c for c in (db_product.code, db_product.sku, getattr(db_product, "old_code", None)) if c]
+    has_history = (
+        db.query(ProductItemStock.id).filter(ProductItemStock.product_id == product_id).first() is not None
+        or db.query(StockLedger.id).filter(StockLedger.product_id == product_id).first() is not None
+        or (codes and db.query(OrderItem.id).filter(OrderItem.product_code.in_(codes)).first() is not None)
+    )
+    if has_history:
+        db_product.is_active = False
+        db.commit()
+        return {"message": "Product has stock or order history, so it was deactivated instead of deleted", "deactivated": True}
+
     db.delete(db_product)
     db.commit()
     return {"message": "Product deleted successfully"}

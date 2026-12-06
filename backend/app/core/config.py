@@ -38,6 +38,8 @@ class Settings:
         self.login_max_failures: int = int(os.getenv("LOGIN_MAX_FAILURES", "5"))
         self.login_failure_window_minutes: int = int(os.getenv("LOGIN_FAILURE_WINDOW_MINUTES", "15"))
         self.min_password_length: int = int(os.getenv("MIN_PASSWORD_LENGTH", "8"))
+        # FEFO never allocates a batch expiring on or before (delivery date + this many days).
+        self.min_shelf_life_days: int = int(os.getenv("MIN_SHELF_LIFE_DAYS", "0"))
 
     @property
     def is_production(self) -> bool:

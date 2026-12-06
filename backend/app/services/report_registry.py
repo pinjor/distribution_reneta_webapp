@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Order, OrderItem, Product, Customer, Depot
 from app.models_platform import AuditLog, IntegrationFailure, OrderValidationRun, PromotionUsageLog, SyncQueue
+from app.services.status_service import OPEN_COLLECTION_CODES, collection_code_of, collection_filter_values, collection_label
 
 
 ReportHandler = Callable[[Session, Dict[str, Any]], Dict[str, Any]]
@@ -88,14 +89,21 @@ def report_collection_summary(db: Session, params: Dict[str, Any]) -> Dict[str, 
         func.count(Order.id),
         func.sum(Order.collected_amount),
     ).group_by(Order.collection_status).all()
+    # Merge legacy spellings into the canonical statuses before reporting.
+    merged: Dict[str, Dict[str, Any]] = {}
+    for status_value, count, amount in rows:
+        code = collection_code_of(status_value) or "NOT_DUE"
+        entry = merged.setdefault(code, {"status": collection_label(code), "status_code": code, "count": 0, "amount": Decimal("0")})
+        entry["count"] += count
+        entry["amount"] += Decimal(str(amount or 0))
     return {"report": "collection_summary", "rows": [
-        {"status": r[0], "count": r[1], "amount": float(r[2] or 0)} for r in rows
+        {**e, "amount": float(e["amount"])} for e in merged.values()
     ]}
 
 
 def report_pending_collection(db: Session, params: Dict[str, Any]) -> Dict[str, Any]:
     orders = db.query(Order).filter(
-        Order.collection_status.in_(["Pending", "Partially Collected", "Postponed"])
+        Order.collection_status.in_(collection_filter_values(*OPEN_COLLECTION_CODES))
     ).limit(500).all()
     return {"report": "pending_collection", "rows": [
         {"memo": o.memo_number, "customer": o.customer_name, "pending": float(o.pending_amount or 0)}
@@ -134,7 +142,7 @@ def report_order_lifecycle(db: Session, params: Dict[str, Any]) -> Dict[str, Any
     return {"report": "order_lifecycle", "rows": [{
         "order_id": order.id,
         "delivery_status": order.delivery_status,
-        "collection_status": order.collection_status,
+        "collection_status": collection_label(order.collection_status),
         "validated": order.validated,
         "memo": order.memo_number,
     }]}

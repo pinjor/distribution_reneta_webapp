@@ -11,7 +11,9 @@ Business overview, scope and rules: `docs/PRD.md`, `docs/SRS.md`. Release phases
 4. Money and quantities use `Decimal` in the backend. Never use float maths on money.
 5. Every stock change goes through `app/services/stock_movement_service.py`. Never write `available_quantity`/`reserved_quantity` directly.
 6. The acting user (approver, receiver, collector) always comes from the JWT (`Depends(require_auth)`), never from the request body or query.
-7. Order status changes go through `app/services/status_service.py` (see `docs/STATUS_MODEL.md`).
+7. Order status changes go through `app/services/status_service.py` (see `docs/STATUS_MODEL.md`). The DB stores codes; API responses keep the display label and add `*_code`.
+8. Prices and totals come from `app/services/pricing_service.py`; money received comes through `app/services/collection_service.py`; document numbers come from `app/services/numbering_service.py`.
+9. Schema changes are Alembic migrations in `backend/alembic/versions` (repeatable: check before acting, helpers in `alembic/alembic_helpers.py`). The container runs `alembic upgrade head` on start. Never add `create_all` or startup `ALTER`s.
 
 ## Architecture
 | Layer | Tech | Where |
@@ -57,7 +59,7 @@ npx tsc -p tsconfig.app.json --noEmit   # must be 0 errors
 npx vitest run
 npm run build
 ```
-The lifecycle smoke check is the `.claude/skills/lifecycle-check` skill, which drives one order through the full flow against the local stack.
+The lifecycle smoke check is the `.claude/skills/lifecycle-check` skill, which drives one order through the full flow against the local stack. `GET /api/stock/maintenance/consistency-check` compares batch balances, depot totals, the stock ledger and open reservations.
 
 ## Git
 Work on branch `release/v1`, never directly on `main`. Commit at the end of each phase. **Never push** unless the user asks. Line endings: `.gitattributes` forces LF for `*.sh`, Dockerfiles and nginx conf (CRLF breaks the containers).

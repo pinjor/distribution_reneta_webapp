@@ -49,21 +49,10 @@ async def lifespan(app: FastAPI):
     except Exception:
         logger.warning("Redis client could not be created; continuing without cache")
         redis_client = None
-    Base.metadata.create_all(bind=engine)
-    # Apply legacy column alters on existing PostgreSQL volumes (safe IF NOT EXISTS)
-    try:
-        from sqlalchemy import text
-        from app.database import SessionLocal
-        db = SessionLocal()
-        try:
-            db.execute(text(
-                "ALTER TABLE employees ADD COLUMN IF NOT EXISTS is_blocked BOOLEAN DEFAULT FALSE"
-            ))
-            db.commit()
-        finally:
-            db.close()
-    except Exception as exc:
-        logger.warning("Startup schema patch skipped: %s", exc)
+    # The schema is owned by Alembic (alembic/versions; the container runs "alembic upgrade head"
+    # before starting). Only throwaway SQLite databases (tests, quick local runs) are created here.
+    if engine.dialect.name == "sqlite":
+        Base.metadata.create_all(bind=engine)
     # Seed permissions and validation rules
     from app.database import SessionLocal
     from app.core.permissions import PERMISSIONS

@@ -192,7 +192,7 @@ def test_full_delivery_issues_reserved_stock_once(client, db_session, auth_heade
     assert Decimal(str(ledger.quantity)) == Decimal("90")
     assert Decimal(str(ledger.available_quantity)) == Decimal("90")
     assert allocation.allocation_status == "ISSUED"
-    assert order.collection_status == "Pending"
+    assert order.collection_status == "DUE"  # canonical code; the API shows it as "Pending"
     assert order.collection_approved is False
 
     again = _approve(client, auth_headers, "LD-1", "10000001", 10, 0)

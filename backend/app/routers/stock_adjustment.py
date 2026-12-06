@@ -3,6 +3,7 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session, joinedload
 from typing import List
+from app.services import numbering_service as numbering
 from app.database import get_db
 from app.models import Depot, Product, StockAdjustment, StockAdjustmentItem, Employee
 from app.schemas import StockAdjustmentCreate, StockAdjustment as StockAdjustmentSchema
@@ -13,30 +14,8 @@ from app.services.stock_movement_service import StockMovementService
 router = APIRouter()
 
 def generate_adjustment_number(db: Session) -> str:
-    """Generate a unique adjustment number in format ADJ-YYYYMMDD-XXXX"""
-    today = date.today()
-    prefix = f"ADJ{today.strftime('%Y%m%d')}"
-    
-    # Find existing adjustments with same prefix
-    existing = db.query(StockAdjustment).filter(
-        StockAdjustment.adjustment_number.like(f"{prefix}%")
-    ).all()
-    
-    if existing:
-        # Extract sequence numbers
-        seq_numbers = []
-        for adj in existing:
-            try:
-                seq = int(adj.adjustment_number.split("-")[-1])
-                seq_numbers.append(seq)
-            except (ValueError, IndexError):
-                continue
-        
-        next_seq = max(seq_numbers) + 1 if seq_numbers else 1
-    else:
-        next_seq = 1
-    
-    return f"{prefix}-{next_seq:04d}"
+    """Next adjustment number ADJYYYYMMDD-NNNN (collision-free)."""
+    return numbering.next_adjustment_number(db)
 
 @router.get("/", response_model=List[StockAdjustmentSchema])
 def get_stock_adjustments(

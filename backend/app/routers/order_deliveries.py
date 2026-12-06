@@ -150,8 +150,8 @@ def build_delivery_items(
                 status="Allocated",
             )
             delivery_items.append(new_item)
-            ledger.available_quantity = float(ledger.available_quantity or 0) - allocated_qty
-            ledger.reserved_quantity = float(ledger.reserved_quantity or 0) + allocated_qty
+            # Planning only: stock is reserved by order validation and moved by StockMovementService.
+            # This legacy screen must not change the stock ledger.
             remaining -= allocated_qty
 
     return delivery_items
@@ -351,15 +351,7 @@ def update_order_delivery(delivery_id: int, payload: schemas.OrderDeliveryUpdate
 @router.delete("/{delivery_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_order_delivery(delivery_id: int, db: Session = Depends(get_db)) -> None:
     delivery = get_delivery(db, delivery_id)
-    for item in delivery.items:
-        ledger = (
-            db.query(models.StockLedger)
-            .filter(models.StockLedger.product_id == item.product_id, models.StockLedger.batch == item.batch_number)
-            .first()
-        )
-        if ledger:
-            ledger.available_quantity = float(ledger.available_quantity or 0) + float(item.delivery_quantity or 0)
-            ledger.reserved_quantity = max(0.0, float(ledger.reserved_quantity or 0) - float(item.delivery_quantity or 0))
+    # Delivery orders never moved stock (see build_delivery_items), so deleting one changes no stock.
     db.delete(delivery)
     db.commit()
 
