@@ -62,4 +62,4 @@ npm run build
 The lifecycle smoke check is the `.claude/skills/lifecycle-check` skill, which drives one order through the full flow against the local stack. `GET /api/stock/maintenance/consistency-check` compares batch balances, depot totals, the stock ledger and open reservations.
 
 ## Git
-Work on branch `release/v1`, never directly on `main`. Commit at the end of each phase. **Never push** unless the user asks. Line endings: `.gitattributes` forces LF for `*.sh`, Dockerfiles and nginx conf (CRLF breaks the containers).
+Work on branch `arif`, never on `main`. Commit at the end of each phase and push to `origin arif`. **Never push to `main`** or any other branch. Line endings: `.gitattributes` forces LF for `*.sh`, Dockerfiles and nginx conf (CRLF breaks the containers).

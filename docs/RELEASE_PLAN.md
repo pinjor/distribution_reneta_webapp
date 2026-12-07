@@ -1,6 +1,6 @@
 # Release plan v1: progress tracker
 
-Approved 2026-12-06. Finding IDs refer to `AUDIT_REPORT.md`. Tick each item when it is done and verified. Each phase ends with a commit on `release/v1` (no push without the user's go-ahead).
+Approved 2026-12-06. Finding IDs refer to `AUDIT_REPORT.md`. Tick each item when it is done and verified. Each phase ends with a commit on branch `arif`, pushed to `origin arif` (never `main`). Phases 0–4 were committed on `release/v1` and pushed to `arif` on 2026-12-07.
 
 **Standing rules:**
 - No UI colour/theme changes.
