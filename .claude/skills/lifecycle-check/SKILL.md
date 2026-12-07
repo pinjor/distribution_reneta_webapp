@@ -1,6 +1,6 @@
 ---
 name: lifecycle-check
-description: Drive one new order through the full Renata DMS lifecycle (create, validate, print, assign, approve delivery, collect, deposit, approve, MIS, tracker) against the local API and report PASS/FAIL per step. Use after backend changes to orders, stock, delivery, collection, billing or status logic, or when asked whether the order flow works end to end.
+description: Drive new orders through the full Renata DMS lifecycle (create, validate, print, assign, approve delivery, collect, deposit, approve, MIS, tracker; then partial delivery + return verify and a postponed re-attempt) against the local APIand report PASS/FAIL per step. Use after backend changes to orders, stock, delivery, collection, billing or status logic, or when asked whether the order flow works end to end.
 ---
 
 # Lifecycle check
@@ -19,15 +19,21 @@ This is a developer regression check, **not** the user's final E2E testing; Phas
 ## What each step proves
 | Step | Proves |
 |---|---|
-| master data available | there is a customer, route, PSO, vehicle and a product with ≥10 **unexpired** stock |
+| master data available | there is a customer, route, PSO, vehicle and a product with ≥30 **unexpired** stock |
 | 1 create order | `POST /orders` |
 | 2 validate / 2b | rules + memo number; **FEFO never reserves expired batches** (DATA-03) |
 | 3 print, 4 assign | memo PDF; loading number + trip (FLOW-01) |
 | 5 approve delivery | depot set on order, stock issued (DATA-02) |
 | 6–8 collect, deposit, approve | money path |
 | 9 MIS, 10 tracker | all 8 lifecycle steps complete (needs DATA-13 deposit linking) |
+| 11–14b partial | 6 of 10 delivered: amount due = delivered value, a return check for 4 appears in Delivery Returns, verifying it once returns the stock, a second verify is refused (FLOW-02) |
+| 15–18 postponed | nothing delivered: memo leaves the loading, is re-assigned to a new loading and delivered in full (FLOW-04) |
+| 19 consistency | batch, header, ledger and reservations still agree after all of the above |
 
-## Baseline (2026-12-06, before Phase 2)
+## Baseline
+After Phase 3 (2026-12-07): 25/25.
+
+Before Phase 2 (2026-12-06):
 Steps 2b and 5 FAIL. That is expected until Phase 2 fixes DATA-03 and DATA-02. Step 10 will fail until DATA-13. When a phase claims to fix one of these, this check must show PASS.
 
 When endpoints or payloads change in a phase (e.g. the acting user moves to the JWT and `approver_id` goes away), update `scripts/lifecycle-check.mjs` in the same change.

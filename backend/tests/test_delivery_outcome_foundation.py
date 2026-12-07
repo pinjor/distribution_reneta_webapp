@@ -200,7 +200,7 @@ def test_quantity_and_identity_rules(db_session, admin_user):
     assert (detail.quantity, detail.available_quantity, detail.reserved_quantity) == before
 
 
-def test_return_verification_does_not_release_stock(db_session, admin_user):
+def test_return_verification_releases_held_stock(db_session, admin_user):
     depot, product, detail, _order, _item, allocation = _allocation(db_session, qty="10", memo="20000021")
     stayed = DeliveryOutcomeService.record_outcome(
         db_session, allocation_id=allocation.id, delivered_quantity=0, undelivered_quantity=10,
@@ -221,6 +221,7 @@ def test_return_verification_does_not_release_stock(db_session, admin_user):
         delivery_reference="LD-FOUNDATION", custody_status=CUSTODY_DISPATCHED,
         depot_id=depot2.id, product_id=product2.id, batch_no="2024008", user=admin_user,
     )
+    allocation2.allocation_status = "RETURN_PENDING"  # what delivery approval does for undelivered goods
     db_session.commit()
     with pytest.raises(HTTPException) as unknown:
         DeliveryOutcomeService.request_return(
@@ -257,8 +258,8 @@ def test_return_verification_does_not_release_stock(db_session, admin_user):
     assert verified.verified_at is not None
     db_session.refresh(detail2)
     assert Decimal(str(detail2.quantity)) == Decimal("100")
-    assert Decimal(str(detail2.available_quantity)) == Decimal("90")
-    assert Decimal(str(detail2.reserved_quantity)) == Decimal("10")
+    assert Decimal(str(detail2.available_quantity)) == Decimal("96")
+    assert Decimal(str(detail2.reserved_quantity)) == Decimal("4")
 
     with pytest.raises(HTTPException) as over_outstanding:
         DeliveryOutcomeService.request_return(
@@ -274,4 +275,6 @@ def test_return_verification_does_not_release_stock(db_session, admin_user):
     assert outcome.custody_status == CUSTODY_RETURN_VERIFIED
     assert db_session.query(ReturnVerification).filter(ReturnVerification.allocation_id == allocation2.id).count() == 2
     db_session.refresh(detail2)
-    assert Decimal(str(detail2.available_quantity)) == Decimal("90")
+    assert Decimal(str(detail2.available_quantity)) == Decimal("100")
+    assert Decimal(str(detail2.reserved_quantity)) == Decimal("0")
+    assert allocation2.allocation_status == "RETURNED"

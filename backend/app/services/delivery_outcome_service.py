@@ -1,13 +1,27 @@
-"""Batch delivery outcomes and return verification. Does not change inventory."""
-from datetime import datetime
+"""Batch delivery outcomes, posting an approved delivery, and verified returns.
+
+How stock moves (docs/STATUS_MODEL.md, Phase 3):
+- At validation the order's batches are RESERVED (on hand unchanged, available -> reserved).
+- At delivery approval (post_delivery) each allocation is split into what the customer kept and
+  what came back on the van. The delivered part is issued (on hand and reserved drop, ledger out).
+  The undelivered part stays reserved on a RETURN_PENDING allocation and a return request is opened.
+- When the depot counts the goods back (verify_return) the received part goes back to available;
+  anything missing is written off (on hand drops, booked as an adjustment out) and audited.
+So batch on hand = available + reserved holds at every step, and nothing is counted twice.
+"""
+from collections import defaultdict
+from datetime import date, datetime
 from decimal import Decimal
 
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import Depot, Employee, ProductItemStock, ProductItemStockDetail
+from app.models import Depot, Employee, Order, ProductItemStock, ProductItemStockDetail
 from app.models_platform import DeliveryAllocationOutcome, OrderBatchAllocation, ReturnVerification
+from app.services import pricing_service as pricing
+from app.services.audit_service import AuditService
+from app.services.stock_movement_service import StockMovementService
 
 CUSTODY_IN_DEPOT = "RESERVED_IN_DEPOT"
 CUSTODY_DISPATCHED = "DISPATCHED"
@@ -17,6 +31,12 @@ CUSTODY_RETURN_VERIFIED = "RETURN_VERIFIED"
 
 RETURN_REQUESTED = "REQUESTED"
 RETURN_VERIFIED = "VERIFIED"
+
+# order_batch_allocations.allocation_status
+ALLOC_RESERVED = "RESERVED"
+ALLOC_ISSUED = "ISSUED"
+ALLOC_RETURN_PENDING = "RETURN_PENDING"   # came back undelivered; still reserved until verified
+ALLOC_RETURNED = "RETURNED"
 
 
 def _dec(value) -> Decimal:
@@ -145,7 +165,7 @@ class DeliveryOutcomeService:
         ).first()
         if open_request is not None:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate return verification")
-        if received > _outstanding(db, outcome):
+        if expected > _outstanding(db, outcome):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Return quantity exceeds the outstanding quantity")
 
         verification = ReturnVerification(
@@ -168,23 +188,73 @@ class DeliveryOutcomeService:
         return verification
 
     @staticmethod
-    def verify_return(db: Session, *, verification_id: int, user: Employee) -> ReturnVerification:
-        """Mark a request verified. Inventory is intentionally left unchanged."""
+    def verify_return(
+        db: Session,
+        *,
+        verification_id: int,
+        user: Employee,
+        received_quantity=None,
+        remarks: str | None = None,
+    ) -> ReturnVerification:
+        """The depot counts the returned goods back in.
+
+        The received quantity goes from reserved back to available. Anything expected but not
+        received is written off (on hand drops, ledger out, audited). A request is verified once.
+        """
         _require_user(user)
-        verification = db.query(ReturnVerification).filter(ReturnVerification.id == verification_id).first()
+        verification = (
+            db.query(ReturnVerification)
+            .filter(ReturnVerification.id == verification_id)
+            .with_for_update()
+            .first()
+        )
         if verification is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unknown return verification")
         if verification.status == RETURN_VERIFIED:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate return verification")
         if verification.status != RETURN_REQUESTED:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid custody status")
+        expected = _dec(verification.expected_return_quantity)
+        received = _dec(verification.received_quantity if received_quantity is None else received_quantity)
+        if received < 0 or received > expected:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Received quantity must be between 0 and {expected}",
+            )
+        outcome = db.query(DeliveryAllocationOutcome).filter(DeliveryAllocationOutcome.id == verification.outcome_id).one()
+        held = _held_allocation(db, outcome)
+        if held is None or _dec(held.allocated_qty) < expected:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No stock is held for this return")
+
+        if received > 0:
+            StockMovementService.release_reserved(db, stock_source_id=held.stock_source_id, quantity=received)
+        shortfall = expected - received
+        if shortfall > 0:
+            StockMovementService.issue_reserved_quantity(
+                db, stock_source_id=held.stock_source_id, quantity=shortfall, loss=True,
+            )
+            AuditService.log_action(
+                db, entity_type="return_verification", entity_id=str(verification.id), action="RETURN_SHORTFALL",
+                user=user,
+                new_value={"order_id": verification.order_id, "batch_no": verification.batch_no,
+                           "expected": str(expected), "received": str(received), "written_off": str(shortfall)},
+            )
+        left = _dec(held.allocated_qty) - expected
+        if left == 0:
+            held.allocation_status = ALLOC_RETURNED
+            held.allocated_qty = _dec(outcome.undelivered_quantity)  # keep the full returned quantity for history
+        else:
+            held.allocated_qty = left
+
+        verification.received_quantity = received
         verification.status = RETURN_VERIFIED
         verification.verified_by = user.id
         verification.verified_at = datetime.utcnow()
+        note = (remarks or "").strip()
+        if note:
+            verification.remarks = f"{verification.remarks}; {note}" if verification.remarks else note
         db.flush()
-        outcome = db.query(DeliveryAllocationOutcome).filter(DeliveryAllocationOutcome.id == verification.outcome_id).one()
-        verified_total = _verified_total(db, outcome.allocation_id)
-        if verified_total == _dec(outcome.undelivered_quantity) and _dec(outcome.delivered_quantity) == 0:
+        if _verified_total(db, outcome.allocation_id) == _dec(outcome.undelivered_quantity):
             outcome.custody_status = CUSTODY_RETURN_VERIFIED
         else:
             outcome.custody_status = CUSTODY_RETURN_UNVERIFIED
@@ -215,7 +285,7 @@ def _outstanding(db: Session, outcome: DeliveryAllocationOutcome) -> Decimal:
         )
         .all()
     )
-    consumed = sum((_dec(row.received_quantity) for row in used), Decimal("0"))
+    consumed = sum((_dec(row.expected_return_quantity) for row in used), Decimal("0"))
     return _dec(outcome.undelivered_quantity) - consumed
 
 
@@ -224,7 +294,139 @@ def _verified_total(db: Session, allocation_id: int) -> Decimal:
         ReturnVerification.allocation_id == allocation_id,
         ReturnVerification.status == RETURN_VERIFIED,
     ).all()
-    return sum((_dec(row.received_quantity) for row in rows), Decimal("0"))
+    return sum((_dec(row.expected_return_quantity) for row in rows), Decimal("0"))
+
+
+def _held_allocation(db: Session, outcome: DeliveryAllocationOutcome):
+    """The RETURN_PENDING allocation that holds this outcome's undelivered stock."""
+    source = db.query(OrderBatchAllocation).filter(OrderBatchAllocation.id == outcome.allocation_id).first()
+    if source is None:
+        return None
+    return (
+        db.query(OrderBatchAllocation)
+        .filter(
+            OrderBatchAllocation.order_id == outcome.order_id,
+            OrderBatchAllocation.order_item_id == outcome.order_item_id,
+            OrderBatchAllocation.stock_source_id == source.stock_source_id,
+            OrderBatchAllocation.allocation_status == ALLOC_RETURN_PENDING,
+        )
+        .order_by(OrderBatchAllocation.id)
+        .with_for_update()
+        .first()
+    )
+
+
+def _batch_depot_id(db: Session, allocation: OrderBatchAllocation) -> int:
+    detail = db.query(ProductItemStockDetail).filter(ProductItemStockDetail.id == allocation.stock_source_id).first()
+    header = db.query(ProductItemStock).filter(ProductItemStock.id == detail.item_code).first() if detail else None
+    if header is None or header.depot_id is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid depot")
+    return header.depot_id
+
+
+def post_delivery(
+    db: Session,
+    *,
+    order: Order,
+    delivered_by_item: dict,
+    user: Employee,
+    reference: str,
+) -> dict:
+    """Post the approved outcome of one memo: issue what was delivered, hold what came back.
+
+    ``delivered_by_item`` maps every billable order item id to the quantity handed over
+    (paid + free goods). Within an item the earliest-expiry batch is delivered first (FEFO).
+    Returns {"delivered": qty, "returning": qty, "verifications": [ReturnVerification]}.
+    Callers check the status transition first and own the transaction.
+    """
+    items = {item.id: item for item in pricing.billable_items(order.items)}
+    allocations = (
+        db.query(OrderBatchAllocation)
+        .filter(
+            OrderBatchAllocation.order_id == order.id,
+            OrderBatchAllocation.allocation_status == ALLOC_RESERVED,
+        )
+        .order_by(OrderBatchAllocation.id)
+        .with_for_update()
+        .all()
+    )
+    by_item: dict[int, list] = defaultdict(list)
+    for alloc in allocations:
+        if alloc.order_item_id not in items:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid allocation status")
+        by_item[alloc.order_item_id].append(alloc)
+
+    delivered_total = Decimal("0")
+    returning_total = Decimal("0")
+    verifications = []
+    for item_id, item in items.items():
+        if item_id not in delivered_by_item:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Delivered quantity missing for an item")
+        delivered = _dec(delivered_by_item[item_id])
+        ordered = pricing.total_quantity_of(item)
+        if delivered < 0 or delivered > ordered:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Delivered quantity for {item.product_code} must be between 0 and {ordered}",
+            )
+        rows = sorted(by_item.get(item_id, []), key=lambda a: (a.expiry_date or date.max, a.id))
+        if sum((_dec(a.allocated_qty) for a in rows), Decimal("0")) != ordered:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Missing allocation")
+
+        remaining = delivered
+        for alloc in rows:
+            qty = _dec(alloc.allocated_qty)
+            kept = min(remaining, qty)
+            back = qty - kept
+            remaining -= kept
+            outcome = DeliveryOutcomeService.record_outcome(
+                db,
+                allocation_id=alloc.id,
+                delivered_quantity=kept,
+                undelivered_quantity=back,
+                delivery_reference=reference,
+                custody_status=CUSTODY_DELIVERED if back == 0 else CUSTODY_DISPATCHED,
+                depot_id=_batch_depot_id(db, alloc),
+                product_id=alloc.product_id,
+                batch_no=alloc.batch_no,
+                user=user,
+            )
+            if kept > 0:
+                StockMovementService.issue_reserved_quantity(db, stock_source_id=alloc.stock_source_id, quantity=kept)
+            if back == 0:
+                alloc.allocation_status = ALLOC_ISSUED
+                continue
+            if kept > 0:
+                # Split: the delivered part is issued, the rest stays held until the return is verified.
+                alloc.allocated_qty = kept
+                alloc.allocation_status = ALLOC_ISSUED
+                db.add(OrderBatchAllocation(
+                    validation_run_id=alloc.validation_run_id,
+                    order_id=alloc.order_id,
+                    order_item_id=alloc.order_item_id,
+                    product_id=alloc.product_id,
+                    batch_no=alloc.batch_no,
+                    expiry_date=alloc.expiry_date,
+                    allocated_qty=back,
+                    stock_source_id=alloc.stock_source_id,
+                    allocation_status=ALLOC_RETURN_PENDING,
+                ))
+            else:
+                alloc.allocation_status = ALLOC_RETURN_PENDING
+            db.flush()
+            verifications.append(DeliveryOutcomeService.request_return(
+                db,
+                outcome_id=outcome.id,
+                expected_return_quantity=back,
+                received_quantity=back,
+                user=user,
+                remarks=f"Not delivered on loading {reference}",
+            ))
+            returning_total += back
+        item.delivered_quantity = delivered
+        delivered_total += delivered
+    db.flush()
+    return {"delivered": delivered_total, "returning": returning_total, "verifications": verifications}
 
 
 def _next_verification_number(db: Session, allocation_id: int) -> str:

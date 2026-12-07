@@ -127,9 +127,9 @@ export default function ReceiveList() {
       await apiEndpoints.productReceipts.approve(id);
       toast({ title: "Receipt approved" });
       loadData();
-    } catch (error) {
+    } catch (error: any) {
       console.error("Failed to approve receipt", error);
-      toast({ title: "Unable to approve receipt", variant: "destructive" });
+      toast({ title: "Unable to approve receipt", description: error?.message, variant: "destructive" });
     }
   };
 

@@ -20,6 +20,7 @@ from app.services.audit_service import AuditService
 from app.services.order_validation_service import OrderValidationService
 from app.models_platform import OrderBatchAllocation
 from app.services.stock_movement_service import StockMovementService
+from app.services.delivery_outcome_service import post_delivery
 from app.services.stock_reservation_service import StockReservationService
 from app.services import pricing_service as pricing
 from app.services import collection_service
@@ -178,7 +179,7 @@ def get_remaining_cash_list(
             employee = order.assigned_employee
             vehicle = order.assigned_vehicle_rel
             
-            total_amount = pricing.order_amount(order)
+            total_amount = pricing.due_amount(order)
 
             collected = order.collected_amount or Decimal('0')
             code = st.collection_code(order)
@@ -262,7 +263,7 @@ def get_collection_approval_list(
             employee = order.assigned_employee
             vehicle = order.assigned_vehicle_rel
             
-            total_amount = pricing.order_amount(order)
+            total_amount = pricing.due_amount(order)
             
             collected = order.collected_amount or Decimal('0')
             pending = total_amount - collected
@@ -337,7 +338,7 @@ def get_assigned_orders(
             if status_filter == "Pending":
                 query = query.filter(models.Order.loaded == True, models.Order.status == models.OrderStatusEnum.APPROVED)
             elif status_filter == "Out for Delivery":
-                query = query.filter(models.Order.loaded == True)
+                query = query.filter(models.Order.loaded == True, models.Order.delivery_approved_at.is_(None))
             elif status_filter == "Delivered":
                 query = query.filter(models.Order.delivery_approved_at.isnot(None))
         
@@ -404,13 +405,19 @@ def get_assigned_orders(
                 "delivery_rejected_reason": getattr(order, "delivery_rejected_reason", None),
                 "items_count": len(order.items),
                 "total_value": float(total_value),
+                "delivery_approved": bool(order.delivery_approved_at),
+                "delivery_status_code": st.delivery_code(order),
                 "items": [
                     {
+                        "id": item.id,
                         "product_code": item.product_code,
                         "product_name": item.product_name,
-                        "total_quantity": float(item.total_quantity or (item.quantity or 0) + (item.free_goods or 0)),
+                        "total_quantity": float(pricing.total_quantity_of(item)),
+                        "free_goods": float(item.free_goods or 0),
+                        # Recorded delivered quantity (mobile or depot); None until recorded.
+                        "delivered_quantity": float(item.delivered_quantity) if item.delivered_quantity is not None else None,
                     }
-                    for item in order.items
+                    for item in pricing.billable_items(order.items)
                 ],
             }
             result.append(order_response)
@@ -2468,7 +2475,7 @@ def get_money_receipt_report(loading_number: str, db: Session = Depends(get_db),
     # Add order rows
     for order in orders:
         # Calculate order total amount
-        order_total = pricing.order_amount(order)
+        order_total = pricing.due_amount(order)
         
         memo_no = (order.memo_number or order.order_number or str(order.id))[:15]
         collected = order.collected_amount or Decimal("0")
@@ -2594,16 +2601,11 @@ def update_assigned_order_status(
         "status": status_update.status,
     }
 
-def _order_line_total(order: models.Order) -> Decimal:
-    total = Decimal("0")
-    for item in order.items:
-        total += Decimal(str(item.total_quantity if item.total_quantity is not None else (item.quantity or 0) + (item.free_goods or 0)))
-    return total
 
 
 def _order_amount(order: models.Order) -> Decimal:
-    """Payable amount for an order (free goods not charged). See app/services/pricing_service.py."""
-    return pricing.order_amount(order)
+    """Amount due for an approved delivery (delivered goods only; free goods not charged). See pricing_service."""
+    return pricing.due_amount(order)
 
 
 def _approve_collection(db: Session, order: models.Order, user: Employee) -> None:
@@ -2617,8 +2619,8 @@ def _approve_collection(db: Session, order: models.Order, user: Employee) -> Non
     collection_service.approve(order, user)
 
 
-def _full_delivery_allocations(db: Session, order: models.Order) -> list[OrderBatchAllocation]:
-    """Reserved allocations for one fully delivered order. Does not change stock."""
+def _reserved_allocations(db: Session, order: models.Order) -> list[OrderBatchAllocation]:
+    """Reserved allocations of a loaded order, checked against its items and depot. Does not change stock."""
     if not order.loaded:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid delivery status")
     allocations = (
@@ -2629,11 +2631,11 @@ def _full_delivery_allocations(db: Session, order: models.Order) -> list[OrderBa
     )
     if not allocations:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Missing allocation")
-    issued = [row for row in allocations if row.allocation_status == "ISSUED"]
+    issued = [row for row in allocations if row.allocation_status in ("ISSUED", "RETURN_PENDING", "RETURNED")]
     reserved = [row for row in allocations if row.allocation_status == "RESERVED"]
     if issued and not reserved:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Delivery already approved")
-    if not reserved or len(reserved) != len(allocations):
+    if not reserved or issued:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid allocation status")
 
     items_by_id = {item.id: item for item in order.items}
@@ -2653,9 +2655,69 @@ def _full_delivery_allocations(db: Session, order: models.Order) -> list[OrderBa
         if depot is None or not order.depot_code or depot.code != order.depot_code or header.product_id != product.id:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid depot")
         allocated += Decimal(str(alloc.allocated_qty or 0))
-    if allocated != _order_line_total(order):
+    if allocated != pricing.order_quantity(order):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Missing allocation")
     return reserved
+
+
+# When nothing on a memo was delivered, the depot says what happens next.
+_NOTHING_DELIVERED_EVENTS = {"POSTPONED": "POSTPONE", "NOT_DELIVERED": "REFUSE"}
+
+
+def _approval_quantities(order: models.Order, memo: schemas.DeliveryApprovalMemo) -> dict:
+    """Delivered quantity (paid + free) per billable item id, from per-item lines or memo totals."""
+    label = order.memo_number or order.order_number or str(order.id)
+    ordered = {item.id: pricing.total_quantity_of(item) for item in pricing.billable_items(order.items)}
+    if memo.items:
+        given: dict = {}
+        for line in memo.items:
+            if line.order_item_id not in ordered:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Item {line.order_item_id} is not on memo {label}")
+            if line.order_item_id in given:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Item {line.order_item_id} is listed twice on memo {label}")
+            qty = Decimal(str(line.delivered_quantity))
+            if qty < 0 or qty > ordered[line.order_item_id]:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Delivered quantity on memo {label} must be between 0 and the loaded quantity",
+                )
+            given[line.order_item_id] = qty
+        if set(given) != set(ordered):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Enter the delivered quantity for every item of memo {label}")
+        return given
+
+    total = sum(ordered.values(), Decimal("0"))
+    if memo.delivered_quantity is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Delivered quantity is required for memo {label}")
+    delivered = Decimal(str(memo.delivered_quantity))
+    returned = Decimal(str(memo.returned_quantity)) if memo.returned_quantity is not None else total - delivered
+    if delivered < 0 or returned < 0:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid quantity")
+    if delivered + returned != total:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Delivered and returned quantities must equal the order quantity",
+        )
+    if delivered == total:
+        return dict(ordered)
+    if delivered == 0:
+        return {item_id: Decimal("0") for item_id in ordered}
+    raise HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail=f"Memo {label} is partly delivered: enter the delivered quantity for each item",
+    )
+
+
+def _approval_event(order: models.Order, memo: schemas.DeliveryApprovalMemo, quantities: dict) -> str:
+    delivered = sum(quantities.values(), Decimal("0"))
+    if delivered == pricing.order_quantity(order):
+        return "DELIVER_FULL"
+    if delivered > 0:
+        return "DELIVER_PARTIAL"
+    outcome = (memo.outcome or "POSTPONED").strip().upper()
+    if outcome not in _NOTHING_DELIVERED_EVENTS:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Outcome must be POSTPONED or NOT_DELIVERED")
+    return _NOTHING_DELIVERED_EVENTS[outcome]
 
 
 @router.post("/assigned/approve-delivery", status_code=status.HTTP_200_OK, response_model=schemas.DeliveryApprovalResponse)
@@ -2664,10 +2726,15 @@ def approve_delivery(
     db: Session = Depends(get_db),
     user: Employee = Depends(require_auth),
 ):
-    """Approve a fully delivered loading and issue its reserved allocations once.
+    """Approve what happened to each memo of a loading when the van is back.
 
-    Stock is issued, the order becomes DELIVERED with delivery_approved_at set, and the
-    full memo amount becomes DUE. Cash is recorded later, at collection.
+    - Delivered goods are issued from their reserved batches (earliest expiry first).
+    - Undelivered goods of a full/partial/not-delivered memo stay reserved and get a return check
+      (Delivery Returns screen); they go back to available stock only when the depot verifies them.
+    - A postponed memo (nothing delivered) keeps its reservation and leaves this loading, so it can
+      be put on a new loading. Nothing is due for it yet.
+    - Money due is the value of the goods delivered (pricing_service.due_amount). Cash is recorded
+      later, at collection.
     """
     orders = (
         db.query(models.Order)
@@ -2681,6 +2748,8 @@ def approve_delivery(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"No orders found for loading number {payload.loading_number}",
         )
+    for order in orders:
+        ensure_order_visible(db, user, order)
     if any(getattr(order, "delivery_rejected", False) for order in orders):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -2702,63 +2771,85 @@ def approve_delivery(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
 
     try:
-        for order, approval_memo, _memo_number in matched:
-            delivered = Decimal(str(approval_memo.delivered_quantity))
-            returned = Decimal(str(approval_memo.returned_quantity))
-            if delivered < 0 or returned < 0:
-                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid quantity")
-            line_total = _order_line_total(order)
-            if delivered + returned != line_total:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Delivered and returned quantities must equal the order quantity",
-                )
-            if delivered == 0:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Postponed delivery cannot release stock without a verified depot return",
-                )
-            if returned != 0 or delivered != line_total:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Partial delivery cannot be posted until delivered quantity is recorded by batch",
-                )
+        plan = []
+        for order, approval_memo, memo_number in matched:
             if order.delivery_approved_at:
                 raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Delivery already approved")
-            StatusTransitionService.ensure_allowed(order, "DELIVER_FULL")
-            _full_delivery_allocations(db, order)
+            quantities = _approval_quantities(order, approval_memo)
+            event = _approval_event(order, approval_memo, quantities)
+            StatusTransitionService.ensure_allowed(order, event)
+            _reserved_allocations(db, order)
+            plan.append((order, approval_memo, memo_number, quantities, event))
 
-        orders_moved = []
+        orders_moved, postponed, not_delivered = [], [], []
+        returns_pending = 0
         approved_at = datetime.utcnow()
-        for order, _approval_memo, memo_number in matched:
-            issued = StockMovementService.issue_reserved_allocations(db, order.id)
-            if issued <= 0:
-                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Delivery already approved")
-            StatusTransitionService.transition(
-                db, order, "DELIVER_FULL", user, force=True,
-                collection_status=Collection.DUE, reason="Delivery approved",
+        for order, approval_memo, memo_number, quantities, event in plan:
+            reason = (approval_memo.reason or "").strip() or None
+            if event == "POSTPONE":
+                previous = order.loading_number
+                StatusTransitionService.transition(
+                    db, order, "POSTPONE", user, force=True, collection_status=Collection.NOT_DUE,
+                    reason=reason or "Postponed: deliver again", remarks=f"Returned on loading {previous}",
+                )
+                # Off this loading; the reservation stays so the memo can go on a new loading.
+                order.loaded = False
+                order.loading_number = None
+                order.loading_date = None
+                order.assigned_to = None
+                order.assigned_vehicle = None
+                order.mobile_accepted = False
+                postponed.append(memo_number)
+                continue
+
+            result = post_delivery(
+                db, order=order, delivered_by_item=quantities, user=user, reference=payload.loading_number,
             )
+            returns_pending += len(result["verifications"])
             order.delivery_approved_at = approved_at
             order.delivery_approved_by = user.id
-            # Nothing is collected yet: the full memo amount is due.
-            order.collected_amount = Decimal("0")
-            order.pending_amount = _order_amount(order)
             order.collection_approved = False
             order.collection_source = "Web"
-            orders_moved.append(memo_number)
+            order.collected_amount = Decimal("0")
+            if event == "REFUSE":
+                StatusTransitionService.transition(
+                    db, order, "REFUSE", user, force=True, collection_status=Collection.CANCELLED,
+                    reason=reason or "Not delivered",
+                )
+                order.pending_amount = Decimal("0")
+                not_delivered.append(memo_number)
+            else:
+                StatusTransitionService.transition(
+                    db, order, event, user, force=True, collection_status=Collection.DUE,
+                    reason=reason or "Delivery approved",
+                )
+                # Nothing is collected yet: the value of the delivered goods is due.
+                order.pending_amount = pricing.due_amount(order)
+                orders_moved.append(memo_number)
         db.commit()
     except HTTPException:
         db.rollback()
         raise
     except Exception:
         db.rollback()
+        logger.exception("Delivery approval failed for loading %s", payload.loading_number)
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Delivery approval failed")
 
+    parts = [f"{len(orders_moved)} order(s) moved to collection approval"]
+    if postponed:
+        parts.append(f"{len(postponed)} postponed (put them on a new loading)")
+    if not_delivered:
+        parts.append(f"{len(not_delivered)} not delivered")
+    if returns_pending:
+        parts.append(f"{returns_pending} return check(s) waiting in Delivery Returns")
     return {
-        "message": f"Delivery approved for loading {payload.loading_number}. {len(orders_moved)} order(s) moved to collection approval.",
+        "message": f"Delivery approved for loading {payload.loading_number}. " + "; ".join(parts) + ".",
         "loading_number": payload.loading_number,
-        "approved_count": len(orders_moved),
+        "approved_count": len(orders_moved) + len(postponed) + len(not_delivered),
         "orders_moved_to_collection": orders_moved,
+        "postponed_memos": postponed,
+        "not_delivered_memos": not_delivered,
+        "returns_pending": returns_pending,
     }
 
 
@@ -3046,7 +3137,7 @@ def mark_partial_collection(
         raise HTTPException(status_code=400, detail="Delivery must be approved before recording a collection")
     
     # Calculate total amount
-    total_amount = pricing.order_amount(order)
+    total_amount = pricing.due_amount(order)
     
     collected = Decimal(str(collected_amount)) if collected_amount is not None else (order.collected_amount or Decimal('0'))
     if collected <= 0 or collected >= total_amount:
@@ -3061,7 +3152,7 @@ def mark_partial_collection(
     db.refresh(order)
     
     # Calculate total amount
-    total_amount = pricing.order_amount(order)
+    total_amount = pricing.due_amount(order)
     
     return {
         "id": order.id,
@@ -3103,7 +3194,7 @@ def mark_postponed_collection(
         raise HTTPException(status_code=400, detail="Delivery must be approved before recording a collection")
     
     # Calculate total amount
-    total_amount = pricing.order_amount(order)
+    total_amount = pricing.due_amount(order)
     
     if (order.collected_amount or Decimal('0')) > 0:
         raise HTTPException(status_code=400, detail="Money was already collected for this memo; it cannot be postponed")
@@ -3114,7 +3205,7 @@ def mark_postponed_collection(
     db.refresh(order)
     
     # Calculate total amount
-    total_amount = pricing.order_amount(order)
+    total_amount = pricing.due_amount(order)
     
     return {
         "id": order.id,

@@ -151,6 +151,46 @@ class StockMovementService:
         return issued
 
     @staticmethod
+    def issue_reserved_quantity(db: Session, *, stock_source_id: int, quantity, loss: bool = False) -> ProductItemStockDetail:
+        """Take reserved stock out of a batch (delivered goods, or a written-off return shortfall).
+
+        On hand and reserved both drop by ``quantity``; the ledger records the outflow. The
+        caller updates the allocation rows. ``loss`` books it as an adjustment out, not an issue.
+        """
+        qty = _positive_quantity(quantity)
+        detail, header = _lock_detail_by_id(db, stock_source_id)
+        _require_consistent(detail)
+        if _dec(detail.reserved_quantity) < qty:
+            raise _error(status.HTTP_400_BAD_REQUEST, "Insufficient reserved stock")
+        detail.quantity = _dec(detail.quantity) - qty
+        detail.reserved_quantity = _dec(detail.reserved_quantity) - qty
+        _require_consistent(detail)
+        header.stock_qty = _dec(header.stock_qty) - qty
+        if loss:
+            header.adjusted_stock_out_qty = _dec(header.adjusted_stock_out_qty) + qty
+        else:
+            header.issue = _dec(header.issue) + qty
+        if _dec(header.stock_qty) < 0:
+            raise _error(status.HTTP_400_BAD_REQUEST, "Insufficient stock")
+        _apply_ledger(db, header.product_id, header.depot_id, detail.batch_no, -qty, detail.expiry_date)
+        db.flush()
+        return detail
+
+    @staticmethod
+    def release_reserved(db: Session, *, stock_source_id: int, quantity) -> ProductItemStockDetail:
+        """Move held stock back to available (verified return). On hand and the ledger are unchanged."""
+        qty = _positive_quantity(quantity)
+        detail, _header = _lock_detail_by_id(db, stock_source_id)
+        _require_consistent(detail)
+        if _dec(detail.reserved_quantity) < qty:
+            raise _error(status.HTTP_400_BAD_REQUEST, "Insufficient reserved stock")
+        detail.reserved_quantity = _dec(detail.reserved_quantity) - qty
+        detail.available_quantity = _dec(detail.available_quantity) + qty
+        _require_consistent(detail)
+        db.flush()
+        return detail
+
+    @staticmethod
     def transfer_out(
         db: Session,
         *,
@@ -336,6 +376,25 @@ def _lock_detail(db: Session, header_id: int, batch: str) -> ProductItemStockDet
     if not rows:
         raise _error(status.HTTP_404_NOT_FOUND, "Batch not found")
     return rows[0]
+
+
+def _lock_detail_by_id(db: Session, detail_id: Optional[int]) -> tuple[ProductItemStockDetail, ProductItemStock]:
+    """Lock a batch row and its product/depot header (header first, like the other movements)."""
+    if not detail_id:
+        raise _error(status.HTTP_400_BAD_REQUEST, "Missing allocation")
+    preview = db.query(ProductItemStockDetail).filter(ProductItemStockDetail.id == detail_id).first()
+    if preview is None:
+        raise _error(status.HTTP_404_NOT_FOUND, "Batch not found")
+    header = _lock_header_by_id(db, preview.item_code)
+    if header is None or header.depot_id is None:
+        raise _error(status.HTTP_404_NOT_FOUND, "Depot not found")
+    detail = (
+        db.query(ProductItemStockDetail)
+        .filter(ProductItemStockDetail.id == detail_id)
+        .with_for_update()
+        .one()
+    )
+    return detail, header
 
 
 def _lock_or_create_detail(

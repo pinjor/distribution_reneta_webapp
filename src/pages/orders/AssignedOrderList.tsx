@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { Fragment, useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -58,17 +58,81 @@ interface AssignedOrder {
   loading_date?: string | null;
   area?: string | null;
   status: "Out for Delivery" | "Delivered" | "Pending" | "Rejected";
-  delivery_status?: "Fully Delivered" | "Partial Delivered" | "Postponed" | "Rejected" | null;
+  delivery_status?: "Fully Delivered" | "Partial Delivered" | "Postponed" | "Not Delivered" | "Rejected" | null;
+  delivery_status_code?: string | null;
+  delivery_approved?: boolean;
+  mobile_accepted?: boolean;
   delivery_rejected?: boolean;
   delivery_rejected_reason?: string | null;
   items_count: number;
   total_value: number;
   items?: Array<{
+    id: number;
     product_code: string;
     product_name: string;
     total_quantity: number;
+    free_goods?: number;
+    delivered_quantity?: number | null;
   }>;
 }
+
+type MemoOutcome = "Fully Delivered" | "Partial Delivered" | "Postponed" | "Not Delivered";
+
+interface ApprovalItem {
+  id: number;
+  product_code: string;
+  product_name: string;
+  loading_quantity: number;
+  delivered_quantity: number;
+}
+
+interface ApprovalMemo {
+  memo_number: string;
+  // When nothing was delivered: deliver again on a new loading, or customer refused.
+  nothing_delivered_outcome: "POSTPONED" | "NOT_DELIVERED";
+  items: ApprovalItem[];
+}
+
+const memoLoadingQty = (memo: ApprovalMemo) => memo.items.reduce((sum, item) => sum + item.loading_quantity, 0);
+const memoDeliveredQty = (memo: ApprovalMemo) => memo.items.reduce((sum, item) => sum + item.delivered_quantity, 0);
+
+const memoOutcome = (memo: ApprovalMemo): MemoOutcome => {
+  const delivered = memoDeliveredQty(memo);
+  if (delivered >= memoLoadingQty(memo)) return "Fully Delivered";
+  if (delivered > 0) return "Partial Delivered";
+  return memo.nothing_delivered_outcome === "NOT_DELIVERED" ? "Not Delivered" : "Postponed";
+};
+
+const approvalPayload = (memo: ApprovalMemo) => {
+  const delivered = memoDeliveredQty(memo);
+  return {
+    memo_number: memo.memo_number,
+    delivered_quantity: delivered,
+    returned_quantity: Math.max(0, memoLoadingQty(memo) - delivered),
+    items: memo.items.map((item) => ({ order_item_id: item.id, delivered_quantity: item.delivered_quantity })),
+    ...(delivered === 0 ? { outcome: memo.nothing_delivered_outcome } : {}),
+  };
+};
+
+const toApprovalMemo = (order: AssignedOrder, fullDelivery: boolean): ApprovalMemo => ({
+  memo_number: order.memo_number || order.order_number || `order-${order.order_id}`,
+  nothing_delivered_outcome: order.delivery_status === "Not Delivered" ? "NOT_DELIVERED" : "POSTPONED",
+  items: (order.items || []).map((item) => {
+    // Prefill: the quantity recorded by the delivery person, else everything (full) or nothing (postponed).
+    let delivered = item.total_quantity;
+    if (!fullDelivery) {
+      if (item.delivered_quantity !== null && item.delivered_quantity !== undefined) delivered = item.delivered_quantity;
+      else if (order.delivery_status === "Postponed" || order.delivery_status === "Not Delivered") delivered = 0;
+    }
+    return {
+      id: item.id,
+      product_code: item.product_code,
+      product_name: item.product_name,
+      loading_quantity: item.total_quantity,
+      delivered_quantity: Math.min(Math.max(0, delivered), item.total_quantity),
+    };
+  }),
+});
 
 interface LoadingGroup {
   loading_number: string;
@@ -81,7 +145,7 @@ interface LoadingGroup {
   orders: AssignedOrder[];
   total_orders: number;
   total_value: number;
-  status?: "Out for Delivery" | "Accepted" | "Rejected";
+  status?: "Out for Delivery" | "Accepted" | "Rejected" | "Delivered";
 }
 
 const personInitials = (name: string) => {
@@ -131,13 +195,7 @@ export default function AssignedOrderList() {
   const [isCreating, setIsCreating] = useState(false);
   const [showApprovalDialog, setShowApprovalDialog] = useState(false);
   const [selectedLoadingGroup, setSelectedLoadingGroup] = useState<LoadingGroup | null>(null);
-  const [approvalMemos, setApprovalMemos] = useState<Array<{
-    memo_number: string;
-    delivery_status: "Fully Delivered" | "Partial Delivered" | "Postponed";
-    loading_quantity: number;
-    delivered_quantity: number;
-    returned_quantity: number;
-  }>>([]);
+  const [approvalMemos, setApprovalMemos] = useState<ApprovalMemo[]>([]);
   const [isApproving, setIsApproving] = useState(false);
   const [isRejecting, setIsRejecting] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
@@ -238,47 +296,14 @@ export default function AssignedOrderList() {
       return b.loading_number.localeCompare(a.loading_number); // Then by loading number
     });
     
-    // Determine status for each group after sorting (for demo purposes)
-    sortedGroups.forEach((group, index) => {
+    // Group status from the orders: rejected, delivery approved, outcome recorded / accepted by the app, or still out.
+    sortedGroups.forEach((group) => {
       if (group.orders.some((order) => order.delivery_rejected)) {
         group.status = "Rejected";
-        return;
-      }
-
-      // For demo: Show "Accepted" on some groups, rest as "Out for Delivery"
-      // Use a combination of index and loading number to ensure variety
-      // Show "Accepted" on odd indices (1, 3, 5...), "Out for Delivery" on even indices (0, 2, 4...)
-      // Later, this will be based on actual acceptance status from database field
-      
-      // Determine status: every other group shows "Accepted"
-      if (index % 2 === 1) {
+      } else if (group.orders.every((order) => order.delivery_approved)) {
+        group.status = "Delivered";
+      } else if (group.orders.every((order) => order.mobile_accepted || order.delivery_status)) {
         group.status = "Accepted";
-        
-        // Add demo delivery statuses to orders in Accepted groups
-        // Mix of Fully Delivered, Partial Delivered, and Postponed to test all scenarios
-        group.orders = group.orders.map((order, orderIndex) => {
-          let deliveryStatus: "Fully Delivered" | "Partial Delivered" | "Postponed" = "Fully Delivered";
-          
-          // Create variety: first is full, second is partial, third is postponed, then cycle
-          if (group.orders.length > 1) {
-            if (orderIndex === 1) {
-              deliveryStatus = "Partial Delivered";
-            } else if (orderIndex === 2) {
-              deliveryStatus = "Postponed";
-            } else if (orderIndex > 2) {
-              // Cycle: 3=partial, 4=postponed, 5=partial, etc.
-              const statusIndex = orderIndex % 3;
-              if (statusIndex === 0) deliveryStatus = "Fully Delivered";
-              else if (statusIndex === 1) deliveryStatus = "Partial Delivered";
-              else deliveryStatus = "Postponed";
-            }
-          }
-          
-          return {
-            ...order,
-            delivery_status: deliveryStatus,
-          };
-        });
       } else {
         group.status = "Out for Delivery";
       }
@@ -363,7 +388,7 @@ export default function AssignedOrderList() {
   const handleApproveClick = (group: LoadingGroup) => {
     // Check if all orders are fully delivered
     const allFullyDelivered = group.orders.every(
-      (order) => order.delivery_status === "Fully Delivered"
+      (order) => order.delivery_approved || order.delivery_status === "Fully Delivered"
     );
     
     if (allFullyDelivered) {
@@ -387,66 +412,30 @@ export default function AssignedOrderList() {
   };
 
   const prepareApprovalMemos = (group: LoadingGroup) => {
-    // Create memo-level summary with quantities
-    const memoList = group.orders.map((order) => {
-      const memoNumber = order.memo_number || order.order_number || `order-${order.order_id}`;
-      
-      const items = order.items || [];
-      
-      const loadingQuantity = items.reduce((sum, item) => sum + item.total_quantity, 0);
-      let deliveredQuantity = 0;
-      let returnedQuantity = 0;
-      
-      if (order.delivery_status === "Fully Delivered") {
-        deliveredQuantity = loadingQuantity;
-        returnedQuantity = 0;
-      } else if (order.delivery_status === "Partial Delivered") {
-        // Demo: 70% delivered, 30% returned
-        deliveredQuantity = Math.floor(loadingQuantity * 0.7);
-        returnedQuantity = loadingQuantity - deliveredQuantity;
-      } else if (order.delivery_status === "Postponed") {
-        // Demo: 0% delivered (postponed), 100% returned
-        deliveredQuantity = 0;
-        returnedQuantity = loadingQuantity;
-      }
-      
-      return {
-        memo_number: memoNumber,
-        delivery_status: order.delivery_status || "Fully Delivered",
-        loading_quantity: loadingQuantity,
-        delivered_quantity: deliveredQuantity,
-        returned_quantity: returnedQuantity,
-      };
-    });
-    
-    setApprovalMemos(memoList);
+    // One row per item: delivered quantity is editable, returned = loading - delivered.
+    setApprovalMemos(group.orders.filter((order) => !order.delivery_approved).map((order) => toApprovalMemo(order, false)));
   };
+
+  const approvalToastDescription = (response: any, fallback: string) =>
+    (response && typeof response.message === "string" && response.message) || fallback;
 
   const handleApproveDelivery = async (group: LoadingGroup) => {
     setIsApproving(true);
     try {
-      // Prepare memo list with quantities for fully delivered orders
-      const memoList = group.orders.map((order) => {
-        const memoNumber = order.memo_number || order.order_number || `order-${order.order_id}`;
-        const items = order.items || [];
-        const loadingQuantity = items.reduce((sum, item) => sum + item.total_quantity, 0);
-        
-        return {
-          memo_number: memoNumber,
-          delivered_quantity: loadingQuantity, // Fully delivered = all quantity
-          returned_quantity: 0,
-        };
-      });
+      // Every memo of the loading was fully delivered.
+      const memoList = group.orders
+        .filter((order) => !order.delivery_approved)
+        .map((order) => approvalPayload(toApprovalMemo(order, true)));
       
       // Call backend API to approve delivery
-      await apiEndpoints.orders.approveDelivery({
+      const response = await apiEndpoints.orders.approveDelivery({
         loading_number: group.loading_number,
         memos: memoList,
       });
       
       toast({
         title: "Delivery approved",
-        description: `Loading ${group.loading_number} has been approved successfully.`,
+        description: approvalToastDescription(response, `Loading ${group.loading_number} has been approved successfully.`),
       });
       
       // Auto-print loading report
@@ -474,22 +463,21 @@ export default function AssignedOrderList() {
     
     setIsApproving(true);
     try {
-      // Prepare memo list with quantities
-      const memoList = approvalMemos.map((memo) => ({
-        memo_number: memo.memo_number,
-        delivered_quantity: memo.delivered_quantity,
-        returned_quantity: memo.returned_quantity,
-      }));
+      // Per-item delivered quantities; memos with nothing delivered say postponed or not delivered.
+      const memoList = approvalMemos.map(approvalPayload);
       
       // Call backend API to approve delivery
-      await apiEndpoints.orders.approveDelivery({
+      const response = await apiEndpoints.orders.approveDelivery({
         loading_number: selectedLoadingGroup.loading_number,
         memos: memoList,
       });
       
       toast({
-        title: "Partial delivery approved",
-        description: `Loading ${selectedLoadingGroup.loading_number} has been approved with partial quantities.`,
+        title: "Delivery approved",
+        description: approvalToastDescription(
+          response,
+          `Loading ${selectedLoadingGroup.loading_number} has been approved with the delivered quantities.`,
+        ),
       });
       
       // Auto-print loading report
@@ -497,6 +485,7 @@ export default function AssignedOrderList() {
       
       // Invalidate cache for remaining cash list so orders appear immediately
       queryClient.invalidateQueries({ queryKey: ['remaining-cash-list'] });
+      queryClient.invalidateQueries({ queryKey: ['delivery-returns'] });
       
       setShowApprovalDialog(false);
       setSelectedLoadingGroup(null);
@@ -553,19 +542,26 @@ export default function AssignedOrderList() {
     }
   };
 
-  const updateApprovalMemo = (memoNumber: string, deliveredValue: number) => {
+  const updateApprovalItem = (memoNumber: string, itemId: number, deliveredValue: number) => {
     setApprovalMemos((prev) =>
       prev.map((memo) => {
-        if (memo.memo_number === memoNumber) {
-          const updated = { ...memo };
-          // Only update delivered quantity (always editable)
-          updated.delivered_quantity = Math.min(Math.max(0, deliveredValue), memo.loading_quantity);
-          // Auto-calculate returned quantity (non-editable, read-only)
-          updated.returned_quantity = Math.max(0, memo.loading_quantity - updated.delivered_quantity);
-          return updated;
-        }
-        return memo;
+        if (memo.memo_number !== memoNumber) return memo;
+        return {
+          ...memo,
+          items: memo.items.map((item) =>
+            item.id === itemId
+              // Delivered is editable (0 to loading qty); returned is derived, read-only.
+              ? { ...item, delivered_quantity: Math.min(Math.max(0, deliveredValue), item.loading_quantity) }
+              : item,
+          ),
+        };
       })
+    );
+  };
+
+  const updateNothingDeliveredOutcome = (memoNumber: string, outcome: ApprovalMemo["nothing_delivered_outcome"]) => {
+    setApprovalMemos((prev) =>
+      prev.map((memo) => (memo.memo_number === memoNumber ? { ...memo, nothing_delivered_outcome: outcome } : memo))
     );
   };
 
@@ -764,6 +760,11 @@ export default function AssignedOrderList() {
                                 Rejected
                               </span>
                             )}
+                            {group.status === "Delivered" && (
+                              <span className="rounded-md bg-[#ECFDF5] px-1.5 py-0.5 text-[11px] font-semibold text-[#047857]">
+                                Delivered
+                              </span>
+                            )}
                             {(!(group as any).route_codes || !Array.isArray((group as any).route_codes) || (group as any).route_codes.length <= 1) && group.area && (
                               <span className="rounded-md bg-[#EAF2FC] px-1.5 py-0.5 text-[11px] font-semibold text-[#0C4DA1]">
                                 {group.area}
@@ -798,7 +799,7 @@ export default function AssignedOrderList() {
                           <FileText className="h-3.5 w-3.5" />
                           Report
                         </Button>
-                        {group.status === "Accepted" && (
+                        {(group.status === "Accepted" || group.status === "Out for Delivery") && (
                           <>
                             <Button
                               type="button"
@@ -859,6 +860,11 @@ export default function AssignedOrderList() {
                                         {order.delivery_status === "Postponed" && (
                                           <span className="rounded-md bg-[#FEE2E2] px-1.5 py-0.5 text-[11px] font-semibold text-[#B91C1C]">
                                             Postponed
+                                          </span>
+                                        )}
+                                        {order.delivery_status === "Not Delivered" && (
+                                          <span className="rounded-md bg-[#FEE2E2] px-1.5 py-0.5 text-[11px] font-semibold text-[#B91C1C]">
+                                            Not Delivered
                                           </span>
                                         )}
                                       </div>
@@ -1084,64 +1090,93 @@ export default function AssignedOrderList() {
                   <TableRow className="hover:bg-transparent">
                     <TableHead className={tableHeadClass}>Memo</TableHead>
                     <TableHead className={tableHeadClass}>Status</TableHead>
+                    <TableHead className={tableHeadClass}>Item</TableHead>
                     <TableHead className={cn(tableHeadClass, "text-right")}>Loading qty</TableHead>
                     <TableHead className={cn(tableHeadClass, "text-right")}>Delivered qty</TableHead>
                     <TableHead className={cn(tableHeadClass, "text-right")}>Returned qty</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {approvalMemos.map((memo) => (
-                    <TableRow key={memo.memo_number} className="hover:bg-[#F8FAFC] dark:hover:bg-[#1B283B]">
-                      <TableCell className="font-mono text-[13px] font-semibold text-[#172B4D] dark:text-[#F1F5F9]">{memo.memo_number}</TableCell>
-                      <TableCell>
-                        {memo.delivery_status === "Fully Delivered" && (
-                          <span className="rounded-md bg-[#ECFDF5] px-1.5 py-0.5 text-[11px] font-semibold text-[#047857]">
-                            Fully Delivered
-                          </span>
-                        )}
-                        {memo.delivery_status === "Partial Delivered" && (
-                          <span className="rounded-md bg-[#FFEDD5] px-1.5 py-0.5 text-[11px] font-semibold text-[#C2410C]">
-                            Partial Delivered
-                          </span>
-                        )}
-                        {memo.delivery_status === "Postponed" && (
-                          <span className="rounded-md bg-[#FEE2E2] px-1.5 py-0.5 text-[11px] font-semibold text-[#B91C1C]">
-                            Postponed
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right text-[13px] font-medium tabular-nums">{memo.loading_quantity}</TableCell>
-                      <TableCell className="text-right">
-                        <Input
-                          type="number"
-                          min="0"
-                          max={memo.loading_quantity}
-                          value={memo.delivered_quantity}
-                          onChange={(e) => {
-                            const value = parseInt(e.target.value) || 0;
-                            updateApprovalMemo(memo.memo_number, Math.min(value, memo.loading_quantity));
-                          }}
-                          className={cn(fieldClass, numberInputClass, "ml-auto h-8 w-24 text-right")}
-                          disabled={isApproving || isRejecting}
-                        />
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Input
-                          type="number"
-                          value={memo.returned_quantity}
-                          readOnly
-                          disabled
-                          className={cn(fieldClass, numberInputClass, "ml-auto h-8 w-24 cursor-not-allowed bg-[#F8FAFC] text-right")}
-                        />
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                  {approvalMemos.map((memo) => {
+                    const outcome = memoOutcome(memo);
+                    return (
+                      <Fragment key={memo.memo_number}>
+                        {memo.items.map((item, index) => (
+                          <TableRow key={`${memo.memo_number}-${item.id}`} className="hover:bg-[#F8FAFC] dark:hover:bg-[#1B283B]">
+                            {index === 0 && (
+                              <>
+                                <TableCell rowSpan={memo.items.length} className="align-top font-mono text-[13px] font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+                                  {memo.memo_number}
+                                </TableCell>
+                                <TableCell rowSpan={memo.items.length} className="align-top">
+                                  {outcome === "Fully Delivered" && (
+                                    <span className="rounded-md bg-[#ECFDF5] px-1.5 py-0.5 text-[11px] font-semibold text-[#047857]">
+                                      Fully Delivered
+                                    </span>
+                                  )}
+                                  {outcome === "Partial Delivered" && (
+                                    <span className="rounded-md bg-[#FFEDD5] px-1.5 py-0.5 text-[11px] font-semibold text-[#C2410C]">
+                                      Partial Delivered
+                                    </span>
+                                  )}
+                                  {(outcome === "Postponed" || outcome === "Not Delivered") && (
+                                    <Select
+                                      value={memo.nothing_delivered_outcome}
+                                      onValueChange={(value) =>
+                                        updateNothingDeliveredOutcome(memo.memo_number, value as ApprovalMemo["nothing_delivered_outcome"])
+                                      }
+                                      disabled={isApproving || isRejecting}
+                                    >
+                                      <SelectTrigger className={cn(fieldClass, "h-8 w-[9.5rem] text-[12px]")}>
+                                        <SelectValue />
+                                      </SelectTrigger>
+                                      <SelectContent className={selectPanelClass}>
+                                        <SelectItem value="POSTPONED" className={selectItemClass}>Postponed</SelectItem>
+                                        <SelectItem value="NOT_DELIVERED" className={selectItemClass}>Not Delivered</SelectItem>
+                                      </SelectContent>
+                                    </Select>
+                                  )}
+                                </TableCell>
+                              </>
+                            )}
+                            <TableCell className="text-[13px] text-[#172B4D] dark:text-[#F1F5F9]">
+                              <span className="font-mono text-[12px] text-[#64748B]">{item.product_code}</span> {item.product_name}
+                            </TableCell>
+                            <TableCell className="text-right text-[13px] font-medium tabular-nums">{item.loading_quantity}</TableCell>
+                            <TableCell className="text-right">
+                              <Input
+                                type="number"
+                                min="0"
+                                max={item.loading_quantity}
+                                value={item.delivered_quantity}
+                                onChange={(e) => {
+                                  const value = parseInt(e.target.value) || 0;
+                                  updateApprovalItem(memo.memo_number, item.id, value);
+                                }}
+                                className={cn(fieldClass, numberInputClass, "ml-auto h-8 w-24 text-right")}
+                                disabled={isApproving || isRejecting}
+                              />
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <Input
+                                type="number"
+                                value={Math.max(0, item.loading_quantity - item.delivered_quantity)}
+                                readOnly
+                                disabled
+                                className={cn(fieldClass, numberInputClass, "ml-auto h-8 w-24 cursor-not-allowed bg-[#F8FAFC] text-right")}
+                              />
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </Fragment>
+                    );
+                  })}
                 </TableBody>
               </Table>
             </div>
 
             <p className="text-[12px] text-[#64748B]">
-              Delivered quantity is editable. Returned quantity is Loading qty minus Delivered qty.
+              Delivered quantity is editable per item. Returned quantity is Loading qty minus Delivered qty and goes to Delivery Returns for the depot to count back in. A memo with nothing delivered is either postponed (kept for a new loading) or not delivered.
             </p>
 
             <div className="space-y-1.5">

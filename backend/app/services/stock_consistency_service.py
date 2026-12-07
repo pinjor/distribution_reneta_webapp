@@ -3,7 +3,8 @@
 For every batch: on hand = available + reserved, none negative.
 For every product/depot: header stock_qty = sum of its batches' on-hand quantity.
 For every product/depot/batch: the stock ledger quantity = the batch's on-hand quantity.
-Reservations: a batch's reserved quantity = the RESERVED order allocations pointing at it.
+Reservations: a batch's reserved quantity = the RESERVED order allocations pointing at it, plus
+undelivered goods held for a return check (RETURN_PENDING allocations).
 
 Read-only. Used by the consistency endpoint and by tests.
 """
@@ -34,7 +35,7 @@ def check(db: Session, depot_id: Optional[int] = None, limit: int = 500) -> dict
 
     reserved_by_detail = dict(
         db.query(OrderBatchAllocation.stock_source_id, func.coalesce(func.sum(OrderBatchAllocation.allocated_qty), 0))
-        .filter(OrderBatchAllocation.allocation_status == "RESERVED")
+        .filter(OrderBatchAllocation.allocation_status.in_(("RESERVED", "RETURN_PENDING")))
         .group_by(OrderBatchAllocation.stock_source_id)
         .all()
     )
@@ -61,7 +62,7 @@ def check(db: Session, depot_id: Optional[int] = None, limit: int = 500) -> dict
         allocated = _d(reserved_by_detail.get(detail.id))
         if allocated != reserved:
             issues.append({**ref, "issue": "RESERVATION_MISMATCH",
-                           "detail": f"reserved {reserved} but open order allocations total {allocated}"})
+                           "detail": f"reserved {reserved} but open order allocations and pending returns total {allocated}"})
         key = (header.product_id, header.depot_id, (detail.batch_no or "").strip())
         seen_keys.add(key)
         if ledger.get(key, Decimal("0")) != on_hand:

@@ -319,7 +319,17 @@ export const apiEndpoints = {
     updateAssignedStatus: (id: number, data: any) => api.put(`/orders/assigned/${id}/status`, data),
     createAssignedFromBarcodes: (data: { memo_numbers: string[]; employee_id: number; vehicle_id: number }) => 
       api.post('/orders/assigned/from-barcodes', data),
-    approveDelivery: (data: { loading_number: string; memos: Array<{ memo_number: string; delivered_quantity: number; returned_quantity: number }> }) => 
+    approveDelivery: (data: {
+      loading_number: string;
+      memos: Array<{
+        memo_number: string;
+        delivered_quantity: number;
+        returned_quantity: number;
+        items?: Array<{ order_item_id: number; delivered_quantity: number }>;
+        outcome?: "POSTPONED" | "NOT_DELIVERED";
+        reason?: string;
+      }>;
+    }) => 
       api.post('/orders/assigned/approve-delivery', data),
     rejectDelivery: (data: { loading_number: string; reason: string }) =>
       api.post('/orders/assigned/reject-delivery', data),
@@ -338,6 +348,12 @@ export const apiEndpoints = {
     approve: (id: number | string) => api.post(`/product-receipts/${id}/approve`, {}),
     delete: (id: number | string) => api.delete(`/product-receipts/${id}`),
     report: (id: number | string) => api.get(`/product-receipts/${id}/report`),
+  },
+
+  deliveryReturns: {
+    getAll: (params?: Record<string, any>) => api.get(`/delivery-returns${buildQuery(params)}`),
+    verify: (id: number | string, data: { received_quantity?: number; remarks?: string }) =>
+      api.post(`/delivery-returns/${id}/verify`, data),
   },
 
   orderDeliveries: {

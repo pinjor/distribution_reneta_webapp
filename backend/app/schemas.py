@@ -1373,10 +1373,22 @@ class MISReportMemoDetail(BaseModel):
 
 
 # Delivery approval schemas
+class DeliveryApprovalItem(BaseModel):
+    order_item_id: int
+    delivered_quantity: Decimal  # paid + free goods handed over
+
+
 class DeliveryApprovalMemo(BaseModel):
     memo_number: str
-    delivered_quantity: int
-    returned_quantity: int
+    # Memo totals (older clients). When items are sent, the per-item quantities are used instead.
+    delivered_quantity: Optional[Decimal] = None
+    returned_quantity: Optional[Decimal] = None
+    # Per-item delivered quantities; required for a partial delivery.
+    items: Optional[List[DeliveryApprovalItem]] = None
+    # When nothing was delivered: POSTPONED (deliver again on a new loading, the default)
+    # or NOT_DELIVERED (customer refused; the goods go back to stock after the return check).
+    outcome: Optional[str] = None
+    reason: Optional[str] = None
 
 
 class DeliveryApprovalRequest(BaseModel):
@@ -1389,6 +1401,9 @@ class DeliveryApprovalResponse(BaseModel):
     loading_number: str
     approved_count: int
     orders_moved_to_collection: List[str]  # List of memo numbers
+    postponed_memos: List[str] = []        # back to the depot, to go on a new loading
+    not_delivered_memos: List[str] = []
+    returns_pending: int = 0               # return checks opened (Delivery Returns screen)
 
 
 class DeliveryAllocationOutcomeCreate(BaseModel):
@@ -1441,6 +1456,33 @@ class ReturnVerificationRead(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class ReturnVerifyRequest(BaseModel):
+    received_quantity: Optional[Decimal] = None  # default: the quantity declared at approval
+    remarks: Optional[str] = None
+
+
+class DeliveryReturnRow(BaseModel):
+    id: int
+    verification_number: str
+    order_id: int
+    memo_number: Optional[str] = None
+    customer_name: Optional[str] = None
+    loading_number: Optional[str] = None
+    depot_id: int
+    depot_name: Optional[str] = None
+    product_id: int
+    product_code: Optional[str] = None
+    product_name: Optional[str] = None
+    batch_no: str
+    expected_return_quantity: Decimal
+    received_quantity: Decimal
+    status: str
+    remarks: Optional[str] = None
+    created_at: datetime
+    verified_at: Optional[datetime] = None
+    verified_by_name: Optional[str] = None
 
 
 class DeliveryRejectRequest(BaseModel):

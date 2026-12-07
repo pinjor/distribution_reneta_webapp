@@ -513,8 +513,8 @@ export default function ReceiveFormPage({ sourceType, title }: ReceiveFormPagePr
                     <Input value={form.tfaNumber} onChange={(e) => handleHeaderChange("tfaNumber", e.target.value)} placeholder="Enter return source" className={fieldClass} />
                   </div>
                   <div className={fieldWrapClass}>
-                    <Label className={labelClass}>Invoice Number</Label>
-                    <Input value={form.isoNumber} onChange={(e) => handleHeaderChange("isoNumber", e.target.value)} placeholder="Enter original invoice number" className={fieldClass} />
+                    <Label className={labelClass}>Memo / Invoice Number</Label>
+                    <Input value={form.isoNumber} onChange={(e) => handleHeaderChange("isoNumber", e.target.value)} placeholder="Memo number the goods were delivered on" className={fieldClass} />
                   </div>
                   <div className={fieldWrapClass}>
                     <Label className={labelClass}>Depot</Label>

@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app import models, schemas
 from app.core.deps import require_auth
-from app.core.depot_scope import apply_depot_id_filter
+from app.core.depot_scope import apply_depot_id_filter, ensure_depot_id_visible
+from app.models_platform import OrderBatchAllocation
 from app.services.stock_movement_service import StockMovementService
 
 router = APIRouter()
@@ -180,8 +181,73 @@ def _receipt_postings(db: Session, receipt: models.ProductReceipt) -> list[tuple
     return postings
 
 
+def _check_market_return(db: Session, receipt: models.ProductReceipt, postings: list[tuple]) -> None:
+    """A customer return must name the memo it was delivered on and cannot exceed what that memo delivered.
+
+    Goods that came back undelivered on a loading are not received here: they are counted in on the
+    Delivery Returns screen (their stock is still held for the order). This blocks returning the same
+    goods twice: every approved return against the memo counts.
+    """
+    memo = (receipt.iso_number or "").strip()
+    if not memo:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Enter the memo (invoice) number the goods were delivered on")
+    order = (
+        db.query(models.Order)
+        .filter(models.Order.memo_number == memo)
+        .order_by(models.Order.id)
+        .with_for_update()
+        .first()
+    )
+    if order is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Memo {memo} not found")
+    if not order.delivery_approved_at:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Memo {memo} has no approved delivery; undelivered goods are verified in Delivery Returns",
+        )
+    depot = db.query(models.Depot).filter(models.Depot.id == receipt.target_depot_id).first()
+    if depot is None or depot.code != order.depot_code:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Return the goods to the depot that delivered memo {memo}")
+
+    delivered: dict = {}
+    for alloc in db.query(OrderBatchAllocation).filter(
+        OrderBatchAllocation.order_id == order.id, OrderBatchAllocation.allocation_status == "ISSUED",
+    ).all():
+        key = (alloc.product_id, (alloc.batch_no or "").strip())
+        delivered[key] = delivered.get(key, Decimal("0")) + Decimal(str(alloc.allocated_qty or 0))
+
+    returned: dict = {}
+    earlier = db.query(models.ProductReceipt).filter(
+        models.ProductReceipt.source_type == models.ReceiptSourceEnum.RETURN,
+        models.ProductReceipt.status == models.ProductReceiptStatus.APPROVED,
+        models.ProductReceipt.iso_number == receipt.iso_number,
+        models.ProductReceipt.id != receipt.id,
+    ).all()
+    for other in earlier:
+        for product_id, _depot_id, batch, quantity, _expiry in _receipt_postings(db, other):
+            returned[(product_id, batch)] = returned.get((product_id, batch), Decimal("0")) + quantity
+
+    wanted: dict = {}
+    for product_id, _depot_id, batch, quantity, _expiry in postings:
+        wanted[(product_id, batch)] = wanted.get((product_id, batch), Decimal("0")) + quantity
+    for key, quantity in wanted.items():
+        allowed = delivered.get(key, Decimal("0")) - returned.get(key, Decimal("0"))
+        if quantity > allowed:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    f"Batch {key[1]}: memo {memo} delivered {delivered.get(key, Decimal('0'))}, "
+                    f"already returned {returned.get(key, Decimal('0'))}; cannot return {quantity}"
+                ),
+            )
+
+
 @router.post("/{receipt_id}/approve", response_model=schemas.ProductReceiptApprovalResponse)
-def approve_receipt(receipt_id: int, db: Session = Depends(get_db)) -> schemas.ProductReceiptApprovalResponse:
+def approve_receipt(
+    receipt_id: int,
+    db: Session = Depends(get_db),
+    user: models.Employee = Depends(require_auth),
+) -> schemas.ProductReceiptApprovalResponse:
     receipt = (
         db.query(models.ProductReceipt)
         .filter(models.ProductReceipt.id == receipt_id)
@@ -197,7 +263,10 @@ def approve_receipt(receipt_id: int, db: Session = Depends(get_db)) -> schemas.P
     if not receipt.items:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Receipt has no items")
 
+    ensure_depot_id_visible(user, receipt.target_depot_id, "Receipt not found")
     postings = _receipt_postings(db, receipt)
+    if receipt.source_type == models.ReceiptSourceEnum.RETURN:
+        _check_market_return(db, receipt, postings)
     try:
         for product_id, depot_id, batch, quantity, expiry_date in postings:
             StockMovementService.receive(

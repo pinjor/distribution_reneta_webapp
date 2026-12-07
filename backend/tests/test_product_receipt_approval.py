@@ -223,11 +223,16 @@ def test_factory_depot_and_return_sources(client, db_session, auth_headers):
         )
         assert created["source_type"] == source
         approved = client.post(f"/api/product-receipts/{created['id']}/approve", headers=auth_headers)
+        if source == "RETURN":
+            # A customer return must name the memo it was delivered on (tests/test_phase3_delivery.py).
+            assert approved.status_code == 400
+            assert "memo" in approved.json()["detail"]
+            continue
         assert approved.status_code == 200, approved.text
         assert approved.json()["status"] == "Approved"
     detail, header, _ledger = _balances(db_session, product.id, depot.id, "2024001")
     assert Decimal(str(detail.quantity)) == Decimal("2")
-    assert Decimal(str(header.stock_qty)) == Decimal("6")
+    assert Decimal(str(header.stock_qty)) == Decimal("4")
     listed = client.get("/api/product-receipts", headers=auth_headers)
     assert listed.status_code == 200
     assert listed.json()["total"] == 3

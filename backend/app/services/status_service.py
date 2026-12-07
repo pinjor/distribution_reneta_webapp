@@ -99,7 +99,7 @@ for _from in FINAL_DELIVERY_OUTCOMES:
     DELIVERY_TRANSITIONS[(_from, "POSTPONE")] = Delivery.POSTPONED
     DELIVERY_TRANSITIONS[(_from, "REFUSE")] = Delivery.NOT_DELIVERED
 for _from in (Delivery.ORDER_CREATED, Delivery.PENDING_APPROVAL, Delivery.VALIDATED,
-              Delivery.MEMO_PRINTED, Delivery.ASSIGNED, Delivery.REJECTED):
+              Delivery.MEMO_PRINTED, Delivery.ASSIGNED, Delivery.REJECTED, Delivery.POSTPONED):
     DELIVERY_TRANSITIONS[(_from, "CANCEL")] = Delivery.CANCELLED
 
 EVENT_PERMISSIONS: dict[str, set[str]] = {

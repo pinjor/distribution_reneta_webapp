@@ -31,7 +31,7 @@ from app.routers import (
     stock_adjustment, stock_maintenance, product_item_stock,
     dashboard, invoices, depot_transfers, billing, mobile, transport,
     audit_logs, validation, status as status_router, promotions, reconciliation,
-    integrations, devices, sync, refunds, reports,
+    integrations, devices, sync, refunds, reports, delivery_returns,
 )
 
 # Every business route: authenticated user + central RBAC policy (app/core/route_policies.py)
@@ -164,6 +164,7 @@ app.include_router(orders.router, prefix="/api/orders", tags=["Orders"], depende
 app.include_router(validation.router, prefix="/api/orders", tags=["Order Validation"], dependencies=PROTECTED)
 app.include_router(status_router.router, prefix="/api/orders", tags=["Order Status"], dependencies=PROTECTED)
 app.include_router(product_receipts.router, prefix="/api/product-receipts", tags=["Product Receipts"], dependencies=PROTECTED)
+app.include_router(delivery_returns.router, prefix="/api/delivery-returns", tags=["Delivery Returns"], dependencies=PROTECTED)
 app.include_router(order_deliveries.router, prefix="/api/order-deliveries", tags=["Order Deliveries"], dependencies=PROTECTED)
 app.include_router(picking_orders.router, prefix="/api/picking-orders", tags=["Picking Orders"], dependencies=PROTECTED)
 app.include_router(vehicles.router, prefix="/api/vehicles", tags=["Vehicles"], dependencies=PROTECTED)

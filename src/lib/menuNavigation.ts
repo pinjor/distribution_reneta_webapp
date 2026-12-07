@@ -37,6 +37,7 @@ import {
   Shield,
   PackageSearch,
   TrendingUp,
+  Undo2,
 } from "lucide-react";
 
 export interface MenuNavItem {
@@ -77,7 +78,8 @@ export const SIDEBAR_MENU = [
     subItems: [
       { title: "Receive from Factory", icon: PlusCircle, path: "/receive/factory", description: "Record factory incoming stock" },
       { title: "Receive from Depot", icon: PackagePlus, path: "/receive/depot", description: "Receive transfers from other depots" },
-      { title: "Stock Return Receive", icon: PackageMinus, path: "/receive/return", description: "Process returned stock receipts" },
+      { title: "Stock Return Receive", icon: PackageMinus, path: "/receive/return", description: "Customer returns of delivered goods (enter the memo number)" },
+      { title: "Delivery Returns", icon: Undo2, path: "/receive/delivery-returns", description: "Count undelivered goods back into stock" },
       { title: "All Receipts", icon: ClipboardList, path: "/receive/list", description: "Browse all receipt records" },
     ],
   },

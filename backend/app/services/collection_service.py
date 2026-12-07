@@ -46,8 +46,8 @@ LEGACY_COLLECTION_TYPE = {
 
 
 def amount_due(order: Order) -> Decimal:
-    """What the customer owes for this memo (free goods are not charged)."""
-    return pricing.order_amount(order)
+    """What the customer owes for the goods delivered on this memo (free goods are not charged)."""
+    return pricing.due_amount(order)
 
 
 def deposited_amount(db: Session, order_id: int) -> Decimal:

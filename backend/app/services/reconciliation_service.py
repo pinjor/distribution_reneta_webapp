@@ -35,7 +35,7 @@ class ReconciliationService:
             return Decimal("0")
         if delivery_code(order) not in (Delivery.DELIVERED, Delivery.PARTIALLY_DELIVERED):
             return Decimal("0")
-        return pricing_service.order_amount(order)
+        return pricing_service.due_amount(order)
 
     @staticmethod
     def _order_money(db: Session, order: Order) -> tuple[Decimal, Decimal]:

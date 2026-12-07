@@ -42,7 +42,7 @@ ASSIGNED | IN_DELIVERY | DELIVERY_IN_PROGRESS ──POSTPONE──────�
 ASSIGNED | IN_DELIVERY | DELIVERY_IN_PROGRESS ──REFUSE──────────▶ NOT_DELIVERED
 (any final outcome) ──DELIVER_* | POSTPONE | REFUSE──▶ (corrected outcome)   until delivery is approved
 POSTPONED ──ASSIGN──▶ ASSIGNED                         (re-attempt on a new loading)
-ORDER_CREATED | VALIDATED | PENDING_APPROVAL | MEMO_PRINTED | ASSIGNED | REJECTED ──CANCEL──▶ CANCELLED
+ORDER_CREATED | VALIDATED | PENDING_APPROVAL | MEMO_PRINTED | ASSIGNED | REJECTED | POSTPONED ──CANCEL──▶ CANCELLED
 ```
 
 Outcomes are allowed from `ASSIGNED` because the depot may record them from the van's return sheet on the web.
@@ -55,10 +55,25 @@ Outcomes are allowed from `ASSIGNED` because the depot may record them from the 
 
 **Delivery approval** (depot confirmsthe van's results and posts stock) is **not** a status. It is the timestamp `delivery_approved_at`, set once per order. Before approval the delivery outcome can still be corrected; after it, stock has moved and the outcome is locked. Approval requires a final outcome: `DELIVERED`, `PARTIALLY_DELIVERED`, `POSTPONED` or `NOT_DELIVERED`.
 
-Stock effect at approval:
-- Delivered quantity is issued (it leaves stock).
-- Undelivered quantity that never left the depot has its reservation released.
-- Undelivered quantity that was dispatched becomes a **return** that must be verified (`verify_return`) before it is sellable again.
+Delivery approval (`POST /api/orders/assigned/approve-delivery`, implemented in Phase 3). The depot sends, per memo, the delivered quantity of every item (`items: [{order_item_id, delivered_quantity}]`); memo totals alone are accepted only for "all delivered" or "nothing delivered".
+
+| Memo result | Event | Stock | Collection | Loading |
+|---|---|---|---|---|
+| everything delivered | `DELIVER_FULL` | all issued | `DUE` (memo value) | stays |
+| some delivered | `DELIVER_PARTIAL` | delivered part issued; rest held for a return check | `DUE` (delivered value, BR-DUE) | stays |
+| nothing, `outcome: POSTPONED` (default) | `POSTPONE` | unchanged, stays reserved for the order | `NOT_DUE` | memo leaves the loading (re-assign later) |
+| nothing, `outcome: NOT_DELIVERED` | `REFUSE` | all held for a return check | `CANCELLED` | stays |
+
+`delivery_approved_at` is set for the first, second and fourth rows. A postponed memo is not approved; it gets a new outcome on its next loading.
+
+Stock flow (`delivery_outcome_service.post_delivery` / `verify_return`):
+- Each RESERVED batch allocation gets a `delivery_allocation_outcomes` row (delivered + undelivered = allocated). Within an item the earliest-expiry batch is delivered first.
+- Delivered quantity is issued: batch on hand and reserved drop, the ledger records the outflow, the allocation becomes `ISSUED`.
+- Undelivered quantity stays reserved on a `RETURN_PENDING` allocation (split from the issued one) and a `return_verifications` row is opened (`REQUESTED`).
+- The depot verifies it on **Delivery Returns** (`POST /api/delivery-returns/{id}/verify`): the received quantity moves reserved → available; any shortfall is written off (on hand drops, booked as adjustment out, audited `RETURN_SHORTFALL`). The allocation becomes `RETURNED`.
+- The consistency check counts RESERVED and RETURN_PENDING allocations against batch reserved quantity.
+
+`order_items.delivered_quantity` stores the approved delivered quantity (paid + free) per line; it drives the amount due, reconciliation and the remaining-cash and collection lists.
 
 Legacy values in existing rows are migrated: `PICKING_IN_PROGRESS`, `PACKING_IN_PROGRESS`, `PLANNED_FOR_DELIVERY` and `READY_TO_DISPATCH` become `MEMO_PRINTED` or `ASSIGNED`, inferred from `printed` and `loaded`.
 

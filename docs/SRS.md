@@ -39,9 +39,9 @@ Permission codes live in `backend/app/core/permissions.py`. Target matrix for v1
 
 ## 3. Delivery and returns
 - **FR-DLV-1:** For each memo line, the delivery outcome records delivered qty (0..line qty) and a reason when below the line qty. Memo outcome is DELIVERED, PARTIALLY_DELIVERED, POSTPONED or NOT_DELIVERED.
-- **FR-DLV-2:** Delivery approval is once per order. It issues delivered qty from the reserved batches and releases in-depot reservations. Dispatched undelivered qty becomes a return request.
-- **FR-DLV-3:** A return is verified at the depot (received qty per batch ≤ requested). Only verified quantities go back into sellable stock. The same goods cannot be returned twice.
-- **FR-DLV-4:** A postponed order can be re-assigned to a new loading.
+- **FR-DLV-2:** Delivery approval is once per order. It issues delivered qty from the reserved batches (earliest expiry first) and opens a return check for the undelivered qty, which stays reserved until verified. A partial delivery must give the delivered qty per item.
+- **FR-DLV-3:** A return is verified at the depot on the Delivery Returns screen (received qty ≤ returned qty). Only the received quantity goes back into sellable stock; a shortfall is written off and audited. A return check is verified once. A customer return of delivered goods (Stock Return Receive) must name the memo, and per batch cannot exceed what that memo delivered minus earlier returns.
+- **FR-DLV-4:** A postponed order (nothing delivered, deliver again) keeps its reservation, leaves its loading and can be re-assigned to a new loading. A not-delivered order (refused) returns everything through a return check and owes nothing.
 - **FR-DLV-5:** A rejected loading cannot be approved, and an approved loading cannot be rejected.
 
 ## 4. Collections, deposits and reconciliation
@@ -76,7 +76,8 @@ Permission codes live in `backend/app/core/permissions.py`. Target matrix for v1
 - **FR-APP-7:** Every action shows loading and error states. With no connection the app shows a clear message and lets the user retry. Nothing is silently lost.
 
 ## 8. Business rules
-- **BR-PRICE:** line = round((qty − free) × unit_price × (1 − disc/100), 2); memo = Σ lines. Decimal only. One implementation (`pricing_service.py`) used by orders, mobile, invoice PDF, reconciliation and reports.
+- **BR-PRICE:** line = round(paid qty × unit_price × (1 − disc/100), 2), where paid qty = ordered qty excluding free goods; memo = Σ lines. Decimal only. One implementation (`pricing_service.py`) used by orders, mobile, invoice PDF, reconciliation and reports.
+- **BR-DUE:** the amount due after delivery approval prices the delivered quantity: charged qty per line = min(delivered qty, paid qty). Paid goods are handed over first and free goods last, so free goods are only earned once the paid quantity is delivered. Not delivered = 0 due. (`pricing_service.due_amount`.)
 - **BR-FEFO:** candidate batches are those of the order's depot with status Unrestricted/Sellable, available > 0 and expiry ≥ business date + `MIN_SHELF_LIFE_DAYS` (default 30, configurable). They are ordered by expiry then batch. A requested batch is used first if it is a candidate.
 - **BR-CREDIT:** block if outstanding (unpaid delivered amounts) + order amount > credit limit (when the limit > 0), or if the oldest unpaid invoice is older than payment days.
 - **BR-NUM:** memo (8 digits), loading (`YYYYMMDD-NNNN` per depot), trip, deposit, adjustment, transfer and return numbers come from locked sequences. They are unique and never reused.

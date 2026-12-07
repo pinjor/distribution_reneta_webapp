@@ -303,20 +303,7 @@ def test_second_order_failure_rolls_back_the_first_issue(client, db_session, aut
     assert item.id
 
 
-def test_partial_and_postponed_do_not_move_stock(client, db_session, auth_headers):
-    _depot, _product, _header, detail, _ledger, order, _item, _allocation = _ready_order(db_session, qty="100")
-    partial = _approve(client, auth_headers, "LD-1", "10000001", 70, 30)
-    assert partial.status_code == 400
-    assert "Partial delivery" in partial.json()["detail"]
-    postponed = _approve(client, auth_headers, "LD-1", "10000001", 0, 100)
-    assert postponed.status_code == 400
-    assert "verified depot return" in postponed.json()["detail"]
-    db_session.expire_all()
-    detail = db_session.get(ProductItemStockDetail, detail.id)
-    assert Decimal(str(detail.quantity)) == Decimal("100")
-    assert Decimal(str(detail.available_quantity)) == Decimal("0")
-    assert Decimal(str(detail.reserved_quantity)) == Decimal("100")
-    assert db_session.get(Order, order.id).collection_status is None
+# Partial, postponed and not-delivered outcomes: tests/test_phase3_delivery.py
 
 
 def test_two_batches_issue_together(client, db_session, auth_headers):

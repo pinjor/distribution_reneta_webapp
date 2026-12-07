@@ -66,11 +66,11 @@ async function main() {
   let batch = null;
   for (const p of list(products.data).filter((x) => x.is_active !== false)) {
     const b = await call('GET', `/stock/maintenance/product/${p.id}/batches`);
-    const ok = list(b.data).find((x) => Number(x.available_quantity) >= 10 && (!x.expiry_date || x.expiry_date > today));
+    const ok = list(b.data).find((x) => Number(x.available_quantity) >= 30 &&(!x.expiry_date || x.expiry_date > today));
     if (ok) { product = p; batch = ok; break; }
   }
   if (!record('master data available', customer && route && pso && vehicle && product,
-    product ? `${customer?.name} / ${route?.name} / ${product.name} batch ${batch.batch_number} exp ${batch.expiry_date}` : 'no product with ≥10 unexpired stock')) return;
+    product ? `${customer?.name} / ${route?.name} / ${product.name} batch ${batch.batch_number} exp ${batch.expiry_date}` : 'no product with ≥30 unexpired stock')) return;
 
   const unitPrice = Number(product.base_price || 100);
   const qty = 10;
@@ -141,6 +141,78 @@ async function main() {
   const pending = steps.filter((s) => s.status !== 'completed').map((s) => s.label);
   record('10 lifecycle tracker all steps complete', track.status === 200 && steps.length > 0 && pending.length === 0,
     pending.length ? `not complete: ${pending.join(', ')}` : '');
+
+  // ---- Phase 3: partial delivery + return check, and a postponed memo re-attempted on a new loading.
+  const routeCode = route.route_id || route.code;
+  const loadOne = async (label, quantity) => {
+    const o = await call('POST', '/orders', {
+      customer_id: String(customer.id), customer_name: customer.name, customer_code: customer.code,
+      pso_id: String(pso.id), pso_name: `${pso.first_name} ${pso.last_name || ''}`.trim(), pso_code: pso.employee_id,
+      route_code: routeCode, route_name: route.name, delivery_date: today, notes: `lifecycle-check ${label}`,
+      items: [{
+        product_code: product.old_code || product.code || product.sku, product_name: product.name,
+        quantity, free_goods: 0, total_quantity: quantity, trade_price: unitPrice, unit_price: unitPrice,
+        batch_number: batch.batch_number, delivery_date: today, selected: true,
+      }],
+    });
+    if (o.status !== 201) return { error: errText(o) };
+    const v = await call('POST', '/orders/validate', { order_ids: [o.data.id] });
+    if (v.status !== 200) return { error: errText(v) };
+    const p = await call('POST', '/orders/route-wise/print', { order_ids: [o.data.id], route_code: routeCode });
+    if (p.status !== 200) return { error: errText(p) };
+    const a = await call('POST', '/orders/route-wise/assign', {
+      order_ids: [o.data.id], employee_id: pso.id, vehicle_id: vehicle.id, route_code: routeCode,
+    });
+    if (a.status !== 200) return { error: errText(a) };
+    const detail = (await call('GET', `/orders/${o.data.id}`)).data || {};
+    return { id: o.data.id, memo: detail.memo_number, loading: a.data.loading_number, itemId: detail.items?.[0]?.id };
+  };
+
+  const part = await loadOne('partial', 10);
+  if (!record('11 second order loaded', !part.error, part.error || `memo ${part.memo}, loading ${part.loading}`)) return;
+  const partial = await call('POST', '/orders/assigned/approve-delivery', {
+    loading_number: part.loading,
+    memos: [{ memo_number: part.memo, items: [{ order_item_id: part.itemId, delivered_quantity: 6 }] }],
+  });
+  record('12 approve partial delivery (6 of 10)', partial.status === 200 && partial.data?.returns_pending === 1,
+    partial.status === 200 ? partial.data.message : errText(partial));
+  const cash = await call('GET', '/orders/remaining-cash-list');
+  const row = list(cash.data).find((r) => r.memo_number === part.memo);
+  const due = Number(row?.total_amount ?? row?.pending_amount ?? NaN);
+  record('12b amount due is the delivered value', due === 6 * unitPrice, `due ${due}, expected ${6 * unitPrice}`);
+  const open = await call('GET', '/delivery-returns?status=REQUESTED');
+  const ret = list(open.data).find((r) => r.memo_number === part.memo);
+  record('13 return check listed', Boolean(ret) && Number(ret.expected_return_quantity) === 4,
+    ret ? `${ret.verification_number} qty ${ret.expected_return_quantity}` : errText(open));
+  if (ret) {
+    const verify = await call('POST', `/delivery-returns/${ret.id}/verify`, { received_quantity: 4 });
+    record('14 verify return (4 back to stock)', verify.status === 200 && verify.data?.status === 'VERIFIED',
+      verify.status === 200 ? '' : errText(verify));
+    const twice = await call('POST', `/delivery-returns/${ret.id}/verify`, { received_quantity: 4 });
+    record('14b second verify refused', twice.status === 409, `status ${twice.status}`);
+  }
+
+  const post = await loadOne('postponed', 5);
+  if (!record('15 third order loaded', !post.error, post.error || `memo ${post.memo}, loading ${post.loading}`)) return;
+  const postponed = await call('POST', '/orders/assigned/approve-delivery', {
+    loading_number: post.loading, memos: [{ memo_number: post.memo, delivered_quantity: 0, returned_quantity: 5 }],
+  });
+  record('16 approve postponed (nothing delivered)', postponed.status === 200 && postponed.data?.postponed_memos?.includes(post.memo),
+    postponed.status === 200 ? postponed.data.message : errText(postponed));
+  const again = await call('POST', '/orders/route-wise/assign', {
+    order_ids: [post.id], employee_id: pso.id, vehicle_id: vehicle.id, route_code: routeCode,
+  });
+  if (record('17 re-assign postponed memo to a new loading', again.status === 200 && again.data.loading_number !== post.loading,
+    again.status === 200 ? `loading ${again.data.loading_number}` : errText(again))) {
+    const full = await call('POST', '/orders/assigned/approve-delivery', {
+      loading_number: again.data.loading_number, memos: [{ memo_number: post.memo, delivered_quantity: 5, returned_quantity: 0 }],
+    });
+    record('18 deliver re-attempt in full', full.status === 200, full.status === 200 ? '' : errText(full));
+  }
+
+  const consistency = await call('GET', '/stock/maintenance/consistency-check');
+  record('19 stock consistency check', consistency.status === 200 && consistency.data?.ok === true,
+    consistency.status === 200 ? `${consistency.data.checked_batches} batches, ${consistency.data.issue_count} issue(s)` : errText(consistency));
 }
 
 main()

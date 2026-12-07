@@ -24,6 +24,7 @@ import ReceiveFactory from "./pages/receive/ReceiveFactory";
 import ReceiveDepot from "./pages/receive/ReceiveDepot";
 import ReceiveReturn from "./pages/receive/ReceiveReturn";
 import ReceiveList from "./pages/receive/ReceiveList";
+import DeliveryReturns from "./pages/receive/DeliveryReturns";
 import ReceiveReport from "./pages/receive/ReceiveReport";
 import OrderDeliveryList from "./pages/orders/OrderDeliveryList";
 import OrderDeliveryDetail from "./pages/orders/OrderDeliveryDetail";
@@ -126,6 +127,7 @@ const App = () => (
               <Route path="/receive/depot" element={<MainLayout><ReceiveDepot /></MainLayout>} />
               <Route path="/receive/return" element={<MainLayout><ReceiveReturn /></MainLayout>} />
               <Route path="/receive/list" element={<MainLayout><ReceiveList /></MainLayout>} />
+              <Route path="/receive/delivery-returns" element={<MainLayout><DeliveryReturns /></MainLayout>} />
               <Route path="/receive/report/:id" element={<MainLayout><ReceiveReport /></MainLayout>} />
               <Route path="/warehouse/issuance/loading" element={<MainLayout><VehicleLoading /></MainLayout>} />
               <Route path="/warehouse/maintenance" element={<MainLayout><StockMaintenance /></MainLayout>} />

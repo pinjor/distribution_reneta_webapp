@@ -577,6 +577,8 @@ class OrderItem(Base):
     current_stock = Column(Numeric(12, 2), nullable=True)  # Added current stock (calculated)
     delivery_date = Column(Date, nullable=False)
     selected = Column(Boolean, default=True)
+    # Set when the depot approves the delivery (paid + free goods handed over); None before.
+    delivered_quantity = Column(Numeric(12, 2), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     order = relationship("Order", back_populates="items")

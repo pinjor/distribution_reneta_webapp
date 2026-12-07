@@ -103,6 +103,27 @@ def order_amount(order: Any) -> Decimal:
     return items_amount(getattr(order, "items", None) or [])
 
 
+def delivered_paid_quantity(item: Any) -> Decimal:
+    """Charged part of what was delivered on a line.
+
+    ``OrderItem.delivered_quantity`` is set when the depot approves the delivery (None before).
+    Paid goods are delivered first and free goods last, so a short delivery is charged
+    ``min(delivered, paid quantity)``: free goods are only earned once the paid quantity is delivered.
+    """
+    delivered = getattr(item, "delivered_quantity", None)
+    if delivered is None:
+        return paid_quantity_of(item)
+    return min(max(to_decimal(delivered), ZERO), paid_quantity_of(item))
+
+
+def due_amount(order: Any) -> Decimal:
+    """What the customer owes for the goods actually delivered (the memo amount if delivery is full)."""
+    return sum(
+        (line_amount(item, delivered_paid_quantity(item)) for item in billable_items(getattr(order, "items", None) or [])),
+        ZERO,
+    )
+
+
 def order_quantity(order: Any) -> Decimal:
     """Total physical quantity (paid + free) for loading/packing lists."""
     return sum((total_quantity_of(item) for item in billable_items(getattr(order, "items", None) or [])), ZERO)

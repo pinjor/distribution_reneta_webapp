@@ -80,15 +80,20 @@ Moved to later phases:
 - Pagination and eager loading on the big lists (Phase 4, with the server-side pickers)
 - A Postgres pytest target (the concurrency check ran as a script on a scratch Postgres DB)
 - Web: a **Cancel order** action on the order list (the API refuses to delete or edit orders after printing and says "cancel instead"); a Verify action and variance resolution on the Reconciliation page; the deposit form should fill "Total collection" from `/api/billing/undeposited-summary` (Phase 4)
-- Totals for partial deliveries use the ordered quantities until Phase 3 adds per-item delivered quantities
+- ~~Totals for partial deliveries use the ordered quantities until Phase 3 adds per-item delivered quantities~~ (done in Phase 3)
 
 ## Phase 3: Partial/postponed delivery and returns (Step 1.4B)
-- [ ] FLOW-02 per-item/batch delivery outcomes wired into approval; stock issued only for delivered qty
-- [ ] In-depot reservations released; dispatched undelivered goods become verified returns
-- [ ] Return request/verify router; Receive Return linked to order/allocation (no duplicates)
-- [ ] FLOW-04 postponed re-attempt (re-assign to new loading)
-- [ ] Web Assigned Order List review dialog: per-item delivered quantities
-- [ ] Tests on Postgres: full, partial, postponed, return-verify, double-approve
+- [x] FLOW-02 per-item/batch delivery outcomes wired into approval (`delivery_outcome_service.post_delivery`); stock issued only for delivered qty, earliest expiry first
+- [x] Undelivered goods stay reserved (`RETURN_PENDING`) until the depot verifies the return; shortfall written off and audited. Postponed memos keep their reservation (goods come back for the next loading), so nothing is released or returned for them
+- [x] `/api/delivery-returns` list + verify (web: Stock Receive → Delivery Returns). Stock Return Receive (customer returns) must name the memo and cannot exceed what it delivered minus earlier returns
+- [x] FLOW-04 postponed re-attempt: memo leaves the loading (`NOT_DUE`), re-assign puts it on a new loading; `CANCEL` from postponed releases the stock. "Not delivered" (refused) outcome returns everything and owes nothing
+- [x] Amount due = delivered value (BR-DUE: paid goods first, free goods last) in collections, remaining cash, money receipt and reconciliation; migration `0005` adds `order_items.delivered_quantity`
+- [x] Web Assigned Order List: demo "Accepted" statuses removed (real status from the orders); review dialog has per-item delivered quantities and Postponed / Not Delivered choice; Approve also available for loadings still out for delivery
+- [x] Tests: `tests/test_phase3_delivery.py` (partial, postponed, re-attempt, not delivered + shortfall, double approve/verify, market return limit, BR-DUE); full suite 106 passed. lifecycle-check now also runs partial + return verify + postponed re-attempt + consistency check on the live Postgres stack: 25/25
+
+Notes:
+- A customer return of delivered goods brings stock back but does not yet reduce what the customer owes (credit note). Phase 5 receivables will add the credit note.
+- Product receipt numbers are still timestamp-based (unique key protects them); move to `numbering_service` with the Phase 4 server-generated codes.
 
 ## Phase 4: Web completion
 - [ ] WEB-01 Sample/Gift + Export backend + screens connected
