@@ -51,7 +51,9 @@ Time needed: about 3–4 hours for sections A–L, plus 1 hour for M–O.
 - **Vehicles and drivers:** 2 vans in Dhaka, 1 van in Chattogram, and 3 drivers.
 - **Monthly targets:** 120 deliveries, 100 collections and ৳250,000 for each delivery person.
 
-**Prices:** a memo charges (quantity − free goods) × price × (1 − discount %). Free goods are never charged and no VAT is added.
+**Prices:** quantity is the paid quantity; free goods are delivered on top and never charged. A line charges quantity × price × (1 − discount %). No VAT is added.
+
+**Step-by-step help:** [MANUAL_TESTING_GUIDE.md](MANUAL_TESTING_GUIDE.md) explains setup, where to click for each section, reset and troubleshooting.
 
 ---
 
@@ -68,7 +70,7 @@ Time needed: about 3–4 hours for sections A–L, plus 1 hour for M–O.
 ## B. Sales order and validation
 | # | Steps | Expected | Result |
 |---|---|---|---|
-| B1 | As **Order entry**: Order Management → Sales Order. Customer **Jononi Medical Hall**, route DHK-01, a PSO, product **Rolac 10 mg** qty **10**, free goods **2**. Save | Order saved. Line total ৳120.00 (free goods not charged) | |
+| B1 | As **Order entry**: Order Management → Sales Order. Customer **Jononi Medical Hall**, route DHK-01, a PSO, product **Rolac 10 mg** (the **Batch number** fills itself with **25101**, the earliest expiry; leave it) qty **10**, free goods **2**. **Add item**, then **Save & Continue** | Order saved. Line total ৳120.00 (free goods not charged) | |
 | B2 | Add a second order: **Shapla Pharmacy**, **Maxpro** qty **20**, discount **10%** | Line total ৳126.00 | |
 | B3 | Third order: **Popular Medicine Corner**, **Fexo** qty **10** + **Calbo-D** qty **10** | Total ৳195.00 | |
 | B4 | Delivery Order list: validate the three orders (row button **Validate order**, or tick them and **Validate All**) | "Orders validated"; they move to Route Wise Memo List with memo numbers | |
