@@ -533,24 +533,6 @@ export default function NewAdjustment() {
     [stockLedgerResponse],
   );
 
-  useEffect(() => {
-    setRecords([
-      {
-        id: 1,
-        itemCode: "M01000002",
-        packType: "Tab",
-        itemName: "Acarbose 50 mg",
-        unit: "Nos",
-        category: "MEDICINE",
-        adjustedQty: 2,
-        adjustType: "Write off",
-        correctionDirection: "",
-        expireDate: "",
-        batchNo: "",
-      },
-    ]);
-  }, []);
-
   const isNumericBatch = (batchNo: string | null | undefined): boolean => {
     if (!batchNo) return false;
     const cleaned = String(batchNo).trim();

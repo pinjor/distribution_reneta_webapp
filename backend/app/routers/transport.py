@@ -33,7 +33,7 @@ router = APIRouter()
 @router.get("/vehicles", response_model=List[VehicleSchema])
 def get_vehicles(
     skip: int = 0,
-    limit: int = 100,
+    limit: int = 10000,
     depot_id: Optional[int] = None,
     status: Optional[str] = None,
     db: Session = Depends(get_db),
@@ -111,7 +111,7 @@ def delete_vehicle(vehicle_id: int, db: Session = Depends(get_db)):
 @router.get("/drivers", response_model=List[DriverSchema])
 def get_drivers(
     skip: int = 0,
-    limit: int = 100,
+    limit: int = 10000,
     status: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
@@ -379,7 +379,7 @@ def backfill_trips_from_orders(db: Session = Depends(get_db)):
 @router.get("/trips", response_model=List[TripWithDetails])
 def get_trips(
     skip: int = 0,
-    limit: int = 100,
+    limit: int = 10000,
     vehicle_id: Optional[int] = None,
     driver_id: Optional[int] = None,
     route_id: Optional[int] = None,

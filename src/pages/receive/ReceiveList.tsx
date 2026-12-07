@@ -12,6 +12,16 @@ import { apiEndpoints } from "@/lib/api";
 import { ThemeScope } from "@/components/theme/ThemeScope";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { cn } from "@/lib/utils";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface ReceiptItem {
   id: number;
@@ -80,6 +90,9 @@ export default function ReceiveList() {
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [loading, setLoading] = useState(false);
   const [receipts, setReceipts] = useState<ReceiptItem[]>([]);
+  // Approve posts stock and delete removes a draft: both are confirmed and run once.
+  const [pendingAction, setPendingAction] = useState<{ kind: "approve" | "delete"; receipt: ReceiptItem } | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const loadData = async () => {
     try {
@@ -116,9 +129,21 @@ export default function ReceiveList() {
       await apiEndpoints.productReceipts.delete(id);
       toast({ title: "Receipt deleted" });
       loadData();
-    } catch (error) {
+    } catch (error: any) {
       console.error("Failed to delete receipt", error);
-      toast({ title: "Unable to delete receipt", variant: "destructive" });
+      toast({ title: "Unable to delete receipt", description: error?.message, variant: "destructive" });
+    }
+  };
+
+  const runPendingAction = async () => {
+    if (!pendingAction || busy) return;
+    setBusy(true);
+    try {
+      if (pendingAction.kind === "approve") await handleApprove(pendingAction.receipt.id);
+      else await handleDelete(pendingAction.receipt.id);
+    } finally {
+      setBusy(false);
+      setPendingAction(null);
     }
   };
 
@@ -222,7 +247,7 @@ export default function ReceiveList() {
             <ActionIconButton
               label="Approve receipt"
               disabled={!isDraft}
-              onClick={() => handleApprove(row.id)}
+              onClick={() => setPendingAction({ kind: "approve", receipt: row })}
               className="text-[#16A34A] hover:bg-[#ECFDF5] hover:text-[#15803D]"
             >
               <CheckCircle2 className="h-4 w-4" />
@@ -230,7 +255,7 @@ export default function ReceiveList() {
             <ActionIconButton
               label="Delete receipt"
               disabled={!isDraft}
-              onClick={() => handleDelete(row.id)}
+              onClick={() => setPendingAction({ kind: "delete", receipt: row })}
               className="text-[#94A3B8] hover:bg-[#FEF2F2] hover:text-[#DC2626]"
             >
               <Trash2 className="h-4 w-4" />
@@ -328,6 +353,31 @@ export default function ReceiveList() {
           />
         </motion.div>
       </div>
+      <AlertDialog open={Boolean(pendingAction)} onOpenChange={(open) => !open && !busy && setPendingAction(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{pendingAction?.kind === "approve" ? "Approve receipt" : "Delete receipt"}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingAction?.kind === "approve"
+                ? `Approve ${pendingAction?.receipt.receipt_number}? Its quantities are added to stock and the receipt can no longer be edited.`
+                : `Delete draft ${pendingAction?.receipt.receipt_number}? This cannot be undone.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(event) => {
+                event.preventDefault();
+                runPendingAction();
+              }}
+              disabled={busy}
+              className={pendingAction?.kind === "delete" ? "bg-destructive text-destructive-foreground hover:bg-destructive/90" : undefined}
+            >
+              {busy ? "Working..." : pendingAction?.kind === "approve" ? "Approve" : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </ThemeScope>
   );
 }

@@ -7,9 +7,15 @@ import { useToast } from "@/hooks/use-toast";
 import { ThemeScope } from "@/components/theme/ThemeScope";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { cn } from "@/lib/utils";
+import { apiEndpoints } from "@/lib/api";
+import { StockOutActions } from "@/components/delivery/StockOutActions";
 
 interface SampleGiftDeliveryItem {
   product_name: string;
+  product_code?: string;
+  batch_number?: string | null;
+  expiry_date?: string | null;
+  gift_type?: string | null;
   quantity: number;
 }
 
@@ -21,6 +27,11 @@ interface SampleGiftDelivery {
   recipient_name?: string;
   recipient_type?: string;
   gift_type?: string;
+  depot_name?: string;
+  recipient_phone?: string;
+  recipient_address?: string;
+  remarks?: string;
+  cancel_reason?: string;
   items?: SampleGiftDeliveryItem[];
 }
 
@@ -51,15 +62,16 @@ function printSampleGiftDelivery(delivery: SampleGiftDelivery) {
     return false;
   }
 
-  const totalQuantity = delivery.items?.reduce((sum, item) => sum + item.quantity, 0) || 0;
+  const totalQuantity = delivery.items?.reduce((sum, item) => sum + Number(item.quantity || 0), 0) || 0;
   const itemRows =
     !delivery.items || delivery.items.length === 0
-      ? `<tr><td colspan="3" class="center">No items</td></tr>`
+      ? `<tr><td colspan="4" class="center">No items</td></tr>`
       : delivery.items
           .map(
             (item, index) => `<tr>
               <td class="center">${index + 1}</td>
               <td>${escapeHtml(item.product_name || "—")}</td>
+              <td>${escapeHtml(item.batch_number || "—")}</td>
               <td class="right">${escapeHtml(Number(item.quantity || 0).toLocaleString())}</td>
             </tr>`,
           )
@@ -93,6 +105,7 @@ function printSampleGiftDelivery(delivery: SampleGiftDelivery) {
         <p><strong>Delivery No:</strong> ${escapeHtml(delivery.delivery_number)}</p>
         <p><strong>Delivery Date:</strong> ${escapeHtml(new Date(delivery.delivery_date).toLocaleDateString())}</p>
         <p><strong>Status:</strong> ${escapeHtml(delivery.status)}</p>
+        <p><strong>Depot:</strong> ${escapeHtml(delivery.depot_name || "—")}</p>
       </div>
       <div>
         <p><strong>Recipient:</strong> ${escapeHtml(delivery.recipient_name || "—")}</p>
@@ -103,7 +116,7 @@ function printSampleGiftDelivery(delivery: SampleGiftDelivery) {
     </div>
     <table>
       <thead>
-        <tr><th>SL</th><th>Product Name</th><th>Quantity</th></tr>
+        <tr><th>SL</th><th>Product Name</th><th>Batch</th><th>Quantity</th></tr>
       </thead>
       <tbody>${itemRows}</tbody>
     </table>
@@ -151,24 +164,9 @@ export default function SampleGiftDeliveryDetail() {
     const fetchDelivery = async () => {
       try {
         setLoading(true);
-        // Mock data
-        const mockDelivery: SampleGiftDelivery = {
-          id: Number(id),
-          delivery_number: `SG-2025-${String(id).padStart(3, "0")}`,
-          status: "Dispatched",
-          delivery_date: "2025-01-15",
-          recipient_name: "Dr. Mohammad Rahman",
-          recipient_type: "Doctor",
-          gift_type: "Product Samples",
-          items: [
-            { product_name: "Paracetamol 500mg Sample", quantity: 10 },
-            { product_name: "Amoxicillin 250mg Sample", quantity: 5 },
-          ],
-        };
-        setDelivery(mockDelivery);
-      } catch (error) {
-        console.error("Failed to load sample gift delivery", error);
-        toast({ title: "Unable to load delivery details", variant: "destructive" });
+        setDelivery(await apiEndpoints.stockOut.getById(String(id)));
+      } catch (error: any) {
+        toast({ title: "Unable to load delivery details", description: error?.message, variant: "destructive" });
       } finally {
         setLoading(false);
       }
@@ -214,8 +212,8 @@ export default function SampleGiftDeliveryDetail() {
     );
   }
 
-  const totalQuantity = delivery.items?.reduce((sum, item) => sum + item.quantity, 0) || 0;
-  const itemRows: ItemRow[] = (delivery.items || []).map((item, index) => ({
+  const totalQuantity = delivery.items?.reduce((sum, item) => sum + Number(item.quantity || 0), 0) || 0;
+  const itemRows: ItemRow[]= (delivery.items || []).map((item, index) => ({
     ...item,
     sl: index + 1,
   }));
@@ -226,6 +224,17 @@ export default function SampleGiftDeliveryDetail() {
       key: "product_name",
       label: "Product name",
       render: (val) => <span className="font-medium text-[#172B4D] dark:text-[#F1F5F9]">{String(val || "—")}</span>,
+    },
+    {
+      key: "batch_number",
+      label: "Batch",
+      render: (val) => (val ? <span className="font-mono text-[12px]">{String(val)}</span> : <span className="text-[#94A3B8]">On approval</span>),
+    },
+    {
+      key: "expiry_date",
+      label: "Expiry",
+      className: "whitespace-nowrap tabular-nums",
+      render: (val) => (val ? new Date(String(val)).toLocaleDateString() : "—"),
     },
     {
       key: "quantity",
@@ -269,6 +278,8 @@ export default function SampleGiftDeliveryDetail() {
             {infoItem("Gift type", delivery.gift_type || "—")}
             {infoItem("Total items", String(delivery.items?.length || 0))}
             {infoItem("Total quantity", totalQuantity.toLocaleString())}
+            {infoItem("Depot", delivery.depot_name || "—")}
+            {delivery.cancel_reason ? infoItem("Cancel reason", delivery.cancel_reason) : null}
           </div>
         </motion.div>
 
@@ -296,6 +307,7 @@ export default function SampleGiftDeliveryDetail() {
           <Button type="button" variant="ntSecondary" onClick={() => navigate("/delivery/sample-gift")}>
             Back
           </Button>
+          <StockOutActions delivery={delivery} issuedStatus="Dispatched" onChanged={setDelivery} />
         </div>
       </div>
     </ThemeScope>

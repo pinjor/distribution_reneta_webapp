@@ -142,8 +142,8 @@ export default function Drivers() {
 
   const createMutation = useMutation({
     mutationFn: (payload: Record<string, unknown>) => apiEndpoints.drivers.create(payload),
-    onSuccess: () => {
-      toast({ title: "Driver added", description: `New driver created with ID ${generatedCode}.` });
+    onSuccess: (created: any) => {
+      toast({ title: "Driver added", description: `New driver created with ID ${created?.driver_id || generatedCode}.` });
       closeForm();
       queryClient.invalidateQueries({ queryKey: ["drivers"] });
     },
@@ -351,7 +351,7 @@ export default function Drivers() {
         ),
     },
     {
-      key: "actions",
+      key: "id",
       label: "Actions",
       align: "right",
       headerClassName: "text-right",

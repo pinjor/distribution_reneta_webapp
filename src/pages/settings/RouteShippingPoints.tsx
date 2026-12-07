@@ -305,7 +305,7 @@ export default function RouteShippingPoints() {
     {
       key: "distance_km",
       label: "Distance",
-      render: (val) => (val != null && val !== "" ? `${val} km` : "—"),
+      render: (val) => (val != null && String(val) !== "" ? `${val} km` : "—"),
     },
     {
       key: "is_active",
@@ -322,7 +322,7 @@ export default function RouteShippingPoints() {
         ),
     },
     {
-      key: "actions",
+      key: "id",
       label: "Actions",
       align: "right",
       headerClassName: "text-right",

@@ -184,6 +184,13 @@ _add("GET", "/api/depot-transfers/{transfer_id}", INV_R)
 _add("POST", "/api/depot-transfers", INV_W)
 _add("POST", "/api/depot-transfers/{transfer_id}/approve", INV_A)
 _add("POST", "/api/depot-transfers/{transfer_id}/receive", INV_W)
+# Sample/gift and export: stock out with no sale. Approval moves stock.
+_add("GET", "/api/stock-out", INV_R)
+_add("GET", "/api/stock-out/{delivery_id}", INV_R)
+_add("POST", "/api/stock-out", INV_W)
+_add("POST", "/api/stock-out/{delivery_id}/approve", INV_A)
+_add("POST", "/api/stock-out/{delivery_id}/deliver", INV_W)
+_add("POST", "/api/stock-out/{delivery_id}/cancel", INV_W)
 
 # ---------------------------------------------------------------- dashboard
 _add("GET", "/api/dashboard/kpis", AUTH)

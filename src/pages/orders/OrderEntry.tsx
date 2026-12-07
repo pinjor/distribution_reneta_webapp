@@ -131,6 +131,7 @@ interface ApiOrder {
   pso_id: string;
   pso_name: string;
   pso_code?: string | null;
+  route_code?: string | null;
   delivery_date: string;
   status: "Draft" | "Submitted" | "Approved" | "Partially Approved";
   notes?: string | null;
@@ -371,11 +372,10 @@ export default function OrderEntry() {
               }))
           : [];
         setShippingPoints(transformedRoutes);
-      } catch (error) {
-        console.error("Failed to load master data", error);
+      } catch (error: any) {
         toast({
           title: "Master data unavailable",
-          description: "Some dropdowns are using fallback values. Check your network connection.",
+          description: `${error?.message || "Could not load customers, PSOs, products or routes."} Reload the page to try again.`,
           variant: "destructive",
         });
       } finally {
@@ -436,7 +436,6 @@ export default function OrderEntry() {
             );
             if (foundProduct) {
               productId = Number(foundProduct.id);
-              console.log("Found product by code, ID:", productId);
             } else {
               console.error("Could not find product with code:", selectedProduct.oldCode);
               setBatches([]);
@@ -462,7 +461,6 @@ export default function OrderEntry() {
         // Get batches with FEFO (central stock - no depot filtering)
         // Only show batches with available stock
         const batchesData = await apiEndpoints.stockMaintenance.getProductBatches(productId);
-        console.log("Loaded batches for product ID:", productId, "code:", selectedProduct.oldCode, "batches:", batchesData);
         
         if (Array.isArray(batchesData) && batchesData.length > 0) {
           // Filter batches that have batch_number and available_quantity > 0
@@ -620,7 +618,7 @@ export default function OrderEntry() {
       setOrderType("without");
       setReferenceId("");
       setOrderId(data.id);
-      setItems(data.items.map(mapApiItemToDraft));
+      setItems(data.items.map((item) => mapApiItemToDraft(item)));
       setForm((prev) => ({
         ...prev,
         customerId: data.customer_id,
@@ -713,14 +711,6 @@ export default function OrderEntry() {
     payload: route,
   }));
 
-  // Debug: Log batches when they change
-  useEffect(() => {
-    if (batches.length > 0) {
-      console.log("Batches available:", batches.length, batches);
-    } else if (form.productCode) {
-      console.log("No batches found for product:", form.productCode);
-    }
-  }, [batches, form.productCode]);
 
   // Helper function to check if batch number is numeric
   const isNumericBatch = (batchNo: string | null | undefined): boolean => {
@@ -818,6 +808,11 @@ export default function OrderEntry() {
         newErrors.quantity = `Quantity cannot exceed available stock (${availableStock}) for this batch`;
       }
     }
+    const discountValue = Number(form.discountPercent || 0);
+    if (Number.isNaN(discountValue) || discountValue < 0 || discountValue > 100) {
+      newErrors.discountPercent = "Discount must be between 0 and 100";
+    }
+    if (Number(form.freeGoods || 0) < 0) newErrors.freeGoods = "Free goods cannot be negative";
 
     setErrors((prev) => ({ ...prev, ...newErrors }));
     if (Object.keys(newErrors).length > 0) {
@@ -892,11 +887,26 @@ export default function OrderEntry() {
   const saveEditItem = () => {
     if (!editingItem) return;
     
-    const updatedQuantity = Number(editForm.quantity || editingItem.quantity);
-    const updatedFreeGoods = Number(editForm.freeGoods || editingItem.freeGoods);
+    // `??` (not `||`): an edited 0 must not silently fall back to the old value.
+    const updatedQuantity = Number(editForm.quantity ?? editingItem.quantity);
+    const updatedFreeGoods = Number(editForm.freeGoods ?? editingItem.freeGoods);
     const updatedTotalQuantity = updatedQuantity + updatedFreeGoods;
-    const updatedUnitPrice = Number(editForm.unitPrice || editingItem.unitPrice);
-    const updatedDiscountPercent = Number(editForm.discountPercent || editingItem.discountPercent);
+    const updatedUnitPrice = Number(editForm.unitPrice ?? editingItem.unitPrice);
+    const updatedDiscountPercent = Number(editForm.discountPercent ?? editingItem.discountPercent);
+    const editError =
+      !(updatedQuantity > 0)
+        ? "Quantity must be greater than zero. Remove the line instead of setting it to 0."
+        : Number.isNaN(updatedFreeGoods) || updatedFreeGoods < 0
+          ? "Free goods cannot be negative."
+          : Number.isNaN(updatedUnitPrice) || updatedUnitPrice < 0
+            ? "Unit price cannot be negative."
+            : Number.isNaN(updatedDiscountPercent) || updatedDiscountPercent < 0 || updatedDiscountPercent > 100
+              ? "Discount must be between 0 and 100."
+              : "";
+    if (editError) {
+      toast({ title: "Invalid line", description: editError, variant: "destructive" });
+      return;
+    }
 
     setItems((prev) =>
       prev.map((item) =>
@@ -1030,7 +1040,7 @@ export default function OrderEntry() {
         ? await apiEndpoints.orders.update(orderId, payload)
         : await apiEndpoints.orders.create(payload);
       setOrderId(response.id);
-      setItems(response.items.map(mapApiItemToDraft));
+      setItems(response.items.map((item) => mapApiItemToDraft(item)));
       
       // Invalidate cache to refresh related pages
       queryClient.invalidateQueries({ queryKey: ['orders'] });
@@ -1288,10 +1298,14 @@ export default function OrderEntry() {
               max={100}
               step="0.01"
               value={form.discountPercent}
-              onChange={(event) => setForm((prev) => ({ ...prev, discountPercent: event.target.value }))}
+              onChange={(event) => {
+                setForm((prev) => ({ ...prev, discountPercent: event.target.value }));
+                clearError("discountPercent");
+              }}
               placeholder="0"
-              className={cn(fieldClass, numberInputClass, "h-9")}
+              className={cn(fieldClass, numberInputClass, "h-9", errors.discountPercent && "border-[#DC2626]")}
             />
+            {errors.discountPercent && <p className="text-xs text-destructive">{errors.discountPercent}</p>}
           </div>
           <div className="min-w-0 space-y-1">
             <Label className={cn(labelClass, "text-xs")}>Delivery date</Label>

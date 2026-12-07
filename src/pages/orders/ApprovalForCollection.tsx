@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { apiEndpoints } from "@/lib/api";
+import { api, apiEndpoints } from "@/lib/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { 
   CheckCircle2, 
@@ -206,34 +206,15 @@ export default function ApprovalForCollection() {
 
   const handlePrintMoneyReceipt = async (loadingNumber: string) => {
     try {
-      const token = localStorage.getItem('token') || sessionStorage.getItem('token');
-      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost/api';
-      const response = await fetch(`${apiUrl}/orders/money-receipt/${encodeURIComponent(loadingNumber)}`, {
-        method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Accept': 'application/pdf',
-        },
-      });
-      
-      if (!response.ok) {
-        throw new Error('Failed to generate money receipt');
-      }
-      
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `Money_Receipt_${loadingNumber}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
+      await api.download(
+        `/orders/money-receipt/${encodeURIComponent(loadingNumber)}`,
+        `Money_Receipt_${loadingNumber}.pdf`,
+      );
     } catch (error: any) {
       console.error("Failed to print money receipt", error);
       toast({
         title: "Print failed",
-        description: "Money receipt could not be printed. Please try again later.",
+        description: error?.message || "Money receipt could not be printed. Please try again later.",
         variant: "destructive",
       });
     }

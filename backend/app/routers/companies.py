@@ -4,11 +4,12 @@ from typing import List
 from app.database import get_db
 from app.models import Company
 from app.schemas import CompanyCreate, CompanyUpdate, Company as CompanySchema
+from app.services.master_code_service import assign_code
 
 router = APIRouter()
 
 @router.get("/", response_model=List[CompanySchema])
-def get_companies(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
+def get_companies(skip: int = 0, limit: int = 10000, db: Session = Depends(get_db)):
     companies = db.query(Company).offset(skip).limit(limit).all()
     return companies
 
@@ -21,7 +22,9 @@ def get_company(company_id: int, db: Session = Depends(get_db)):
 
 @router.post("/", response_model=CompanySchema)
 def create_company(company: CompanyCreate, db: Session = Depends(get_db)):
-    db_company = Company(**company.model_dump())
+    data = company.model_dump()
+    data["code"] = assign_code(db, Company.code, "COMP", data.get("code"), "Company")
+    db_company = Company(**data)
     db.add(db_company)
     db.commit()
     db.refresh(db_company)

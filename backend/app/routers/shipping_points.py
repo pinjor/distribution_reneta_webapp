@@ -27,7 +27,7 @@ class ShippingPointResponse(BaseModel):
 @router.get("/", response_model=List[ShippingPointResponse])
 def get_shipping_points(
     skip: int = 0, 
-    limit: int = 100, 
+    limit: int = 10000, 
     is_active: bool = True,
     db: Session = Depends(get_db),
     user: Employee = Depends(require_auth),

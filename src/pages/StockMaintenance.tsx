@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useToast } from "@/hooks/use-toast";
 import { apiEndpoints } from "@/lib/api";
 import { masterData, type ProductOption } from "@/lib/masterData";
+import { localDateString } from "@/lib/dates";
 import { ThemeScope } from "@/components/theme/ThemeScope";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { useTableSort } from "@/hooks/useTableSort";
@@ -16,6 +17,8 @@ import { cn } from "@/lib/utils";
 
 interface StockLedgerRow {
   id: number;
+  productId?: number;
+  depotId?: number;
   productName: string;
   productCode?: string;
   depotName?: string;
@@ -133,7 +136,9 @@ export default function StockMaintenance() {
               const masterProduct = productsData.find((p: ProductOption) => p.id === String(productId));
               
               return {
-                id: Number(item.id ?? Math.random()),
+                id: Number(item.id),
+                productId: item.product_id ? Number(item.product_id) : undefined,
+                depotId: item.depot_id ? Number(item.depot_id) : undefined,
                 productName: masterProduct?.name ?? item.product?.name ?? item.product_name ?? "Unknown product",
                 productCode: masterProduct?.oldCode ?? item.product_code ?? item.product?.code ?? item.product?.old_code ?? "",
                 depotName: item.depot?.name ?? item.depot_name ?? "",
@@ -195,13 +200,47 @@ export default function StockMaintenance() {
     return filteredStock.find((item) => item.id === selectedLedgerId) || filteredStock[0];
   }, [filteredStock, selectedLedgerId]);
 
-  const handleCycleCountSubmit = () => {
-    toast({
-      title: "Cycle count recorded",
-      description: discrepancy === 0 ? "No variance detected." : `Variance logged: ${discrepancy} units`,
-    });
-    setShowCycleCount(false);
-    setCountQty("");
+  const [submittingCount, setSubmittingCount] = useState(false);
+
+  // A counted difference becomes a pending "Correction" adjustment; stock changes only when it is approved.
+  const handleCycleCountSubmit = async () => {
+    if (!selectedLedger || countQty === "" || submittingCount) return;
+    const counted = Number(countQty);
+    if (!Number.isFinite(counted) || counted < 0) {
+      toast({ title: "Invalid count", description: "Enter the physical quantity (0 or more).", variant: "destructive" });
+      return;
+    }
+    if (discrepancy === 0) {
+      toast({ title: "Cycle count matches", description: "No variance; nothing to adjust." });
+      setShowCycleCount(false);
+      setCountQty("");
+      return;
+    }
+    if (!selectedLedger.productId || !selectedLedger.depotId) {
+      toast({ title: "Unable to record count", description: "This batch has no product or depot.", variant: "destructive" });
+      return;
+    }
+    setSubmittingCount(true);
+    try {
+      await apiEndpoints.stockAdjustments.create({
+        adjustment_date: localDateString(),
+        depot_id: selectedLedger.depotId,
+        adjustment_type: "Correction",
+        reason: `Cycle count: ${selectedLedger.productName} batch ${selectedLedger.batch || "-"} system ${systemQuantity}, counted ${counted}`,
+        status: "Pending",
+        items: [{ product_id: selectedLedger.productId, batch: selectedLedger.batch || null, quantity_change: discrepancy }],
+      });
+      toast({
+        title: "Cycle count recorded",
+        description: `Variance ${discrepancy > 0 ? "+" : ""}${discrepancy} sent for approval (Adjustment Request).`,
+      });
+      setShowCycleCount(false);
+      setCountQty("");
+    } catch (error: any) {
+      toast({ title: "Unable to record count", description: error?.message || "Please try again later.", variant: "destructive" });
+    } finally {
+      setSubmittingCount(false);
+    }
   };
 
   const handleOpenCycleCount = () => {
@@ -481,7 +520,7 @@ export default function StockMaintenance() {
     </>
   );
 
-  const systemQuantity = selectedLedger ? selectedLedger.availableQuantity : 0;
+  const systemQuantity = selectedLedger ? selectedLedger.quantity : 0; // on hand (available + reserved)
   const discrepancy = countQty ? Number(countQty || 0) - systemQuantity : 0;
 
   return (
@@ -654,8 +693,8 @@ export default function StockMaintenance() {
               <Button variant="ntSecondary" onClick={() => setShowCycleCount(false)}>
                 Cancel
               </Button>
-              <Button variant="ntPrimary" onClick={handleCycleCountSubmit}>
-                Submit Count
+              <Button variant="ntPrimary" onClick={handleCycleCountSubmit} disabled={submittingCount || countQty === ""}>
+                {submittingCount ? "Submitting..." : "Submit Count"}
               </Button>
             </DialogFooter>
           </DialogContent>

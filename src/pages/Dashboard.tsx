@@ -160,7 +160,7 @@ const Dashboard = () => {
 
         {/* Charts */}
         <div className="grid gap-6 lg:grid-cols-2">
-          <StockChart />
+          <StockChart data={kpis?.stock_by_depot || []} />
           <DispatchChart
             pending={om?.pending_validation}
             validated={om?.validated}
@@ -170,7 +170,7 @@ const Dashboard = () => {
         </div>
 
         {/* Expiry alerts */}
-        <ExpiryAlerts />
+        <ExpiryAlerts items={kpis?.expiry_alerts || []} />
       </div>
     </ThemeScope>
   );

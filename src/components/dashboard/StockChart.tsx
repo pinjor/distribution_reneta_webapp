@@ -5,15 +5,8 @@ import { useTheme } from "@/contexts/ThemeContext";
 const DEPOT_COLORS_LIGHT = ["#0C4DA1", "#2874C7", "#093D82", "#4594E8", "#64748B"];
 const DEPOT_COLORS_DARK = ["#70ADFF", "#4594E8", "#9AC6FF", "#2874C7", "#A9B8CC"];
 
-const data = [
-  { depot: "Central", stock: 12500 },
-  { depot: "North", stock: 8200 },
-  { depot: "South", stock: 9800 },
-  { depot: "East", stock: 7100 },
-  { depot: "West", stock: 10300 },
-];
-
-export function StockChart() {
+/** Available (unexpired) stock per depot, from /api/dashboard/kpis (depot-scoped by the server). */
+export function StockChart({ data = [] }: { data?: Array<{ depot: string; stock: number }> }) {
   const { theme } = useTheme();
   const colors = theme === "dark" ? DEPOT_COLORS_DARK : DEPOT_COLORS_LIGHT;
 

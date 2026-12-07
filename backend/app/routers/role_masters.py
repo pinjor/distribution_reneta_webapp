@@ -152,7 +152,7 @@ def serialize_role_master(role: RoleMaster) -> dict:
 @router.get("/", response_model=List[RoleMasterSchema])
 def get_role_masters(
     skip: int = 0,
-    limit: int = 100,
+    limit: int = 10000,
     role_type: Optional[RoleTypeEnum] = None,
     include_inactive: bool = False,
     db: Session = Depends(get_db)

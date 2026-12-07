@@ -117,8 +117,8 @@ export default function ChemistShop() {
 
   const createMutation = useMutation({
     mutationFn: (payload: Record<string, unknown>) => apiEndpoints.chemistShops.create(payload),
-    onSuccess: () => {
-      toast({ title: "Chemist Shop added", description: `New chemist shop created with code ${generatedCode}.` });
+    onSuccess: (created: any) => {
+      toast({ title: "Chemist Shop added", description: `New chemist shop created with code ${created?.code || generatedCode}.` });
       closeForm();
       queryClient.invalidateQueries({ queryKey: ["chemist-shops"] });
     },
@@ -297,7 +297,7 @@ export default function ChemistShop() {
         ),
     },
     {
-      key: "actions",
+      key: "id",
       label: "Actions",
       align: "right",
       headerClassName: "text-right",

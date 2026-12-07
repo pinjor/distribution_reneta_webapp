@@ -66,14 +66,21 @@ One system of record for depot distribution. Every order is tracked from entry t
 - **Cash:** the collected amount is the sum of collection transactions; deposits must not exceed undeposited cash.
 - **Business date:** Asia/Dhaka.
 
-## 8. Launch reports (to confirm with owner)
-1. Daily sales by depot / route / PSO
-2. Collection by delivery person (collected, deposited, in hand)
-3. Outstanding and overdue by customer
-4. Stock by depot and batch with expiry ageing (near-expiry, expired)
-5. Delivery performance (full / partial / postponed / refused by route and DA)
-6. Loading reconciliation and day-end closing
-7. Transport cost by vehicle, driver and trip
+## 8. Launch reports (built in Phase 4; owner to confirm)
+Report Center, filtered by date range and depot (admins pick a depot), with CSV export:
+1. Daily sales by depot (approved deliveries, delivered value, collected, outstanding)
+2. Product sales (delivered quantities)
+3. Collections by delivery person
+4. Outstanding by customer
+5. Pending collection
+6. Stock by batch
+7. Near-expiry stock
+8. Delivery performance (full / partial / postponed / refused)
+9. Failed delivery
+10. Sample/gift and export issues
+11. Collection summary
+
+Loading reconciliation is on the Reconciliation page; transport cost stays on the Transport reports. Other old report entries are hidden until needed.
 
 ## 9. Release criteria
 All phases 0–8 in `RELEASE_PLAN.md` complete. Developer checks green: pytest, TypeScript 0 errors, vitest, `flutter analyze`/tests, lifecycle check. Production deployed with HTTPS and backups. Real data loaded. **Final E2E testing approved and done by the project owner (Phase 9).**

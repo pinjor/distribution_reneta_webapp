@@ -12,6 +12,9 @@ Formats (unchanged from the screens and printed documents):
     deposit     DEP-YYYYMMDD-NNNN per business day
     adjustment  ADJYYYYMMDD-NNNN  per business day
     transfer    DT-YYYYMMDD-NNNN  per business day
+    receipt     RCV-YYYYMMDD-NNNN per business day
+    sample/gift SG-YYYYMMDD-NNNN  per business day
+    export      EX-YYYYMMDD-NNNN  per business day
     reconciliation REC-YYYYMMDD-NNNN per business day
 """
 from __future__ import annotations
@@ -139,6 +142,36 @@ def next_transfer_number(db: Session, today: Optional[date] = None) -> str:
     day = (today or business_today()).strftime("%Y%m%d")
     prefix = f"DT-{day}-"
     seq = next_value(db, f"transfer-{day}", lambda: max_numeric_suffix(db, DepotTransfer.transfer_number, prefix))
+    return f"{prefix}{seq:04d}"
+
+
+def next_receipt_number(db: Session, today: Optional[date] = None) -> str:
+    """RCV-YYYYMMDD-NNNN per business day (older receipts used a timestamp suffix)."""
+    from app.models import ProductReceipt
+
+    day = (today or business_today()).strftime("%Y%m%d")
+    prefix = f"RCV-{day}-"
+
+    def seed() -> int:
+        # Only short counters continue the series; old timestamp numbers (9+ digits) are ignored.
+        values = db.query(ProductReceipt.receipt_number).filter(ProductReceipt.receipt_number.like(f"{prefix}%")).all()
+        return max((int(v[len(prefix):]) for (v,) in values if v and v[len(prefix):].isdigit() and len(v) - len(prefix) <= 6), default=0)
+
+    seq = next_value(db, f"receipt-{day}", seed)
+    return f"{prefix}{seq:04d}"
+
+
+def next_stock_out_number(db: Session, delivery_type: str, today: Optional[date] = None) -> str:
+    """SG-YYYYMMDD-NNNN (sample/gift) or EX-YYYYMMDD-NNNN (export)."""
+    from app.models import StockOutDelivery
+
+    code = "EX" if delivery_type == "EXPORT" else "SG"
+    day = (today or business_today()).strftime("%Y%m%d")
+    prefix = f"{code}-{day}-"
+    seq = next_value(
+        db, f"stockout-{code}-{day}",
+        lambda: max_numeric_suffix(db, StockOutDelivery.delivery_number, prefix),
+    )
     return f"{prefix}{seq:04d}"
 
 

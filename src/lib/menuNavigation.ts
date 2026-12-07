@@ -60,7 +60,7 @@ export const SIDEBAR_MENU = [
     title: "Inventory Management",
     icon: Package,
     subItems: [
-      { title: "Stock Receipt", icon: PackagePlus, path: "/warehouse/receipt", description: "Receive stock from suppliers" },
+      // "Stock Receipt" (/warehouse/receipt) is hidden: superseded by Stock Receive → Receive from Factory.
       { title: "Stock Management", icon: Wrench, path: "/warehouse/maintenance", description: "Manage inventory and stock levels" },
       {
         title: "Stock Adjustment",
@@ -152,8 +152,7 @@ export const SIDEBAR_MENU = [
       { title: "Role Master", icon: Users, path: "/settings/role-master", description: "Roles and permissions" },
       { title: "Chemist Shop", icon: Store, path: "/settings/chemist-shop", description: "Chemist shop master data" },
       { title: "Doctor", icon: Stethoscope, path: "/settings/doctor", description: "Doctor master records" },
-      { title: "Vehicles", icon: Car, path: "/distribution/vehicles", description: "Distribution fleet vehicles" },
-      { title: "Drivers", icon: Users, path: "/distribution/drivers", description: "Distribution drivers" },
+      // Vehicles and Drivers live under Transport (/transport/vehicles, /transport/drivers); duplicates hidden.
     ],
   },
 ] as const;

@@ -5,10 +5,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { apiEndpoints } from "@/lib/api";
+import { api, apiEndpoints } from "@/lib/api";
 import { netUnitPrice } from "@/lib/pricing";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Ban,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -38,6 +39,8 @@ import {
   panelClass,
   tableHeadClass,
 } from "@/components/orders/orderMgmtUi";
+import { localDateString } from "@/lib/dates";
+import { CancelOrdersDialog } from "@/components/orders/CancelOrdersDialog";
 
 interface RouteWiseOrderItem {
   id: number;
@@ -136,6 +139,7 @@ export default function RouteWiseOrderList() {
   }, []);
 
   const [selectedOrders, setSelectedOrders] = useState<number[]>([]);
+  const [showCancelDialog, setShowCancelDialog] = useState(false);
   const [expandedOrders, setExpandedOrders] = useState<Record<number, boolean>>({});
   const [expandedRoutes, setExpandedRoutes] = useState<Record<string, boolean>>({});
   const [selectedEmployee, setSelectedEmployee] = useState<string>("");
@@ -481,56 +485,11 @@ export default function RouteWiseOrderList() {
       // Print for each route (generate and download PDF) - only pending print orders
       for (const [routeCode, orderIds] of Object.entries(ordersByRoute)) {
         try {
-          const token = localStorage.getItem('token') || sessionStorage.getItem('token');
-          const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost/api';
-          
-          const response = await fetch(`${apiUrl}/orders/route-wise/print`, {
-            method: 'POST',
-            headers: {
-              'Authorization': `Bearer ${token}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              order_ids: orderIds,
-              route_code: routeCode,
-            }),
-          });
-          
-          if (!response.ok) {
-            const errorText = await response.text();
-            console.error('Print response error:', errorText);
-            throw new Error(`Failed to generate packing report: ${response.status} ${response.statusText}`);
-          }
-          
-          // Check if response is actually a PDF
-          const contentType = response.headers.get('content-type');
-          if (!contentType || !contentType.includes('application/pdf')) {
-            const text = await response.text();
-            console.error('Unexpected response type:', contentType, text);
-            throw new Error('Server did not return a PDF file');
-          }
-          
-          // Get PDF blob
-          const blob = await response.blob();
-          
-          if (blob.size === 0) {
-            throw new Error('Generated PDF is empty');
-          }
-          
-          // Create download link
-          const url = window.URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = `Packing_Report_${routeCode}_${new Date().toISOString().split('T')[0]}.pdf`;
-          a.style.display = 'none';
-          document.body.appendChild(a);
-          a.click();
-          
-          // Clean up after a short delay
-          setTimeout(() => {
-            window.URL.revokeObjectURL(url);
-            document.body.removeChild(a);
-          }, 100);
+          await api.download(
+            `/orders/route-wise/print`,
+            `Packing_Report_${routeCode}_${localDateString()}.pdf`,
+            { method: 'POST', body: { order_ids: orderIds, route_code: routeCode } },
+          );
         } catch (error: any) {
           console.error(`Error generating PDF for route ${routeCode}:`, error);
           toast({
@@ -759,6 +718,16 @@ export default function RouteWiseOrderList() {
             <Button type="button" variant="ntSecondary" className="!h-8" onClick={() => navigate("/billing/deposits")}>
               <Coins className="h-3.5 w-3.5" />
               Collection Deposits
+            </Button>
+            <Button
+              type="button"
+              variant="ntSecondary"
+              className="!h-8 border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] hover:bg-[#FEE2E2] hover:text-[#991B1B]"
+              onClick={() => setShowCancelDialog(true)}
+              disabled={selectedOrders.length === 0 || printing || assigning || ordersLoading}
+            >
+              <Ban className="mr-2 h-4 w-4" />
+              Cancel
             </Button>
             <Button type="button" variant="ntSecondary" className="!h-8" onClick={handlePrint} disabled={selectedOrders.length === 0 || printing || ordersLoading}>
               {printing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Printer className="mr-2 h-4 w-4" />}
@@ -1048,6 +1017,17 @@ export default function RouteWiseOrderList() {
           })
         )}
       </div>
+      <CancelOrdersDialog
+        open={showCancelDialog}
+        onOpenChange={setShowCancelDialog}
+        orders={orderGroups
+          .filter((order) => selectedOrders.includes(order.orderId))
+          .map((order) => ({ id: order.orderId, label: order.memoNumber || `order-${order.orderId}` }))}
+        onCancelled={() => {
+          setSelectedOrders([]);
+          refetchOrders();
+        }}
+      />
     </OrderPageShell>
   );
 }

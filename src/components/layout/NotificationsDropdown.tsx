@@ -1,5 +1,8 @@
 import { Bell, CalendarClock, Package } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
+import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
+import { apiEndpoints } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import {
   DropdownMenu,
@@ -9,21 +12,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-/** Existing navbar notification copy — presentation only, not a new data source. */
-const NOTIFICATIONS = [
-  {
-    id: "expiry-alert",
-    title: "Expiry Alert",
-    description: "5 batches expiring in next 7 days",
-    type: "expiry" as const,
-  },
-  {
-    id: "low-stock-warning",
-    title: "Low Stock Warning",
-    description: "Product XYZ below minimum threshold",
-    type: "stock" as const,
-  },
-];
+interface NotificationItem {
+  id: string;
+  title: string;
+  description: string;
+  type: "expiry" | "stock";
+  path?: string;
+}
 
 const TYPE_STYLE = {
   expiry: {
@@ -40,6 +35,14 @@ const easeOut = [0.22, 1, 0.36, 1] as const;
 
 export function NotificationsDropdown() {
   const reduceMotion = useReducedMotion();
+  const navigate = useNavigate();
+  // Alerts come with the dashboard KPIs (same query, depot-scoped by the server).
+  const { data: kpis } = useQuery({
+    queryKey: ["dashboard-kpis"],
+    queryFn: apiEndpoints.dashboard.kpis,
+    refetchInterval: 120000,
+  });
+  const NOTIFICATIONS: NotificationItem[] = Array.isArray(kpis?.notifications) ? kpis.notifications : [];
   const unreadCount = NOTIFICATIONS.length;
 
   return (
@@ -119,7 +122,7 @@ export function NotificationsDropdown() {
           ) : (
             <div className="max-h-[400px] overflow-y-auto py-1">
               {NOTIFICATIONS.map((item, index) => {
-                const style = TYPE_STYLE[item.type];
+                const style = TYPE_STYLE[item.type] || TYPE_STYLE.stock;
                 const Icon = style.icon;
                 return (
                   <motion.div
@@ -137,8 +140,9 @@ export function NotificationsDropdown() {
                     }
                   >
                     <DropdownMenuItem
+                      onSelect={() => item.path && navigate(item.path)}
                       className={cn(
-                        "cursor-default items-start gap-2.5 rounded-none px-3.5 py-3",
+                        "cursor-pointer items-startgap-2.5 rounded-none px-3.5 py-3",
                         "text-[#1E293B] dark:text-[#F1F5F9]",
                         "transition-colors duration-150",
                         "focus:bg-[#EAF2FC] focus:text-[#1E293B]",

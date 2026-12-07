@@ -120,8 +120,8 @@ export default function Doctor() {
 
   const createMutation = useMutation({
     mutationFn: (payload: Record<string, unknown>) => apiEndpoints.doctors.create(payload),
-    onSuccess: () => {
-      toast({ title: "Doctor added", description: `New doctor created with code ${generatedCode}.` });
+    onSuccess: (created: any) => {
+      toast({ title: "Doctor added", description: `New doctor created with code ${created?.code || generatedCode}.` });
       closeForm();
       queryClient.invalidateQueries({ queryKey: ["doctors"] });
     },
@@ -330,7 +330,7 @@ export default function Doctor() {
         ),
     },
     {
-      key: "actions",
+      key: "id",
       label: "Actions",
       align: "right",
       headerClassName: "text-right",

@@ -4,17 +4,20 @@ from typing import List
 from app.database import get_db
 from app.models import Vendor
 from app.schemas import VendorCreate, VendorUpdate, Vendor as VendorSchema
+from app.services.master_code_service import assign_code
 
 router = APIRouter()
 
 @router.get("/", response_model=List[VendorSchema])
-def get_vendors(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
+def get_vendors(skip: int = 0, limit: int = 10000, db: Session = Depends(get_db)):
     vendors = db.query(Vendor).offset(skip).limit(limit).all()
     return vendors
 
 @router.post("/", response_model=VendorSchema)
 def create_vendor(vendor: VendorCreate, db: Session = Depends(get_db)):
-    db_vendor = Vendor(**vendor.model_dump())
+    data = vendor.model_dump()
+    data["code"] = assign_code(db, Vendor.code, "VEND", data.get("code"), "Vendor")
+    db_vendor = Vendor(**data)
     db.add(db_vendor)
     db.commit()
     db.refresh(db_vendor)

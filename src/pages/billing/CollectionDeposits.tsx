@@ -21,6 +21,7 @@ import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { NAVY_TEAL_SCOPE_CLASS } from "@/lib/navyTealTheme";
 import { cn } from "@/lib/utils";
+import { localDateString, dateOnly } from "@/lib/dates";
 
 interface CollectionDeposit {
   id: number;
@@ -604,9 +605,9 @@ function ReceiveRemainingCashDialog({
     enabled: open && !!selectedPersonId,
   });
 
-  const today = new Date().toISOString().split("T")[0];
+  const today = localDateString();
   const availableDeposits = (deposits || []).filter((dep: CollectionDeposit) => {
-    const depositDate = new Date(dep.deposit_date).toISOString().split("T")[0];
+    const depositDate = dateOnly(dep.deposit_date);
     return depositDate === today && dep.remaining_amount > 0 && !dep.rejected;
   });
   const selectedDeposit = availableDeposits.find((dep: CollectionDeposit) => dep.id.toString() === depositId);
@@ -969,7 +970,7 @@ export default function CollectionDeposits() {
   const [decisionBusy, setDecisionBusy] = useState(false);
   const [creating, setCreating] = useState(false);
   const [depositForm, setDepositForm] = useState({
-    deposit_date: new Date().toISOString().split("T")[0],
+    deposit_date: localDateString(),
     collection_person_id: "",
     deposit_method: "BRAC" as "BRAC" | "bKash" | "Nagad",
     deposit_amount: "",
@@ -984,6 +985,27 @@ export default function CollectionDeposits() {
     queryKey: ["employees"],
     queryFn: () => apiEndpoints.employees.getAll(),
   });
+
+  // The deposit covers all of the person's undeposited collections: the total comes from the server.
+  const undeposited = useQuery({
+    queryKey: ["billing-undeposited", depositForm.collection_person_id],
+    enabled: showAddDialog && Boolean(depositForm.collection_person_id),
+    queryFn: () => apiEndpoints.billing.deposits.undepositedSummary(Number(depositForm.collection_person_id)),
+  });
+  const undepositedAmount = undeposited.data ? Number(undeposited.data.undeposited_amount || 0) : null;
+
+  useEffect(() => {
+    if (undepositedAmount === null) return;
+    const total = undepositedAmount.toFixed(2);
+    setDepositForm((prev) => ({ ...prev, total_collection_amount: total, deposit_amount: total, remaining_amount: "0.00" }));
+  }, [undepositedAmount, depositForm.collection_person_id]);
+
+  const setDepositAmount = (value: string) => {
+    const total = Number(depositForm.total_collection_amount || 0);
+    const amount = Number(value);
+    const remaining = value === "" || Number.isNaN(amount) ? "" : Math.max(total - amount, 0).toFixed(2);
+    setDepositForm((prev) => ({ ...prev, deposit_amount: value, remaining_amount: remaining }));
+  };
 
   const { data: depositsData, isLoading, isFetching, isError, error, refetch } = useQuery({
     queryKey: ["billing-deposits", approvedFilter],
@@ -1016,6 +1038,24 @@ export default function CollectionDeposits() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (creating) return;
+    const total = Number(depositForm.total_collection_amount);
+    const amount = Number(depositForm.deposit_amount);
+    if (!depositForm.collection_person_id) {
+      toast({ title: "Select the collection person", variant: "destructive" });
+      return;
+    }
+    if (!(total > 0)) {
+      toast({ title: "Nothing to deposit", description: "This person has no collected cash waiting to be deposited.", variant: "destructive" });
+      return;
+    }
+    if (depositForm.deposit_amount === "" || Number.isNaN(amount) || amount < 0) {
+      toast({ title: "Invalid deposit amount", description: "Enter zero or more.", variant: "destructive" });
+      return;
+    }
+    if (amount > total + 0.0001) {
+      toast({ title: "Invalid deposit amount", description: `Cannot deposit more than the total collection (${formatMoney(total)}).`, variant: "destructive" });
+      return;
+    }
     try {
       setCreating(true);
       const depositData = {
@@ -1034,6 +1074,7 @@ export default function CollectionDeposits() {
       setShowAddDialog(false);
       resetForm();
       queryClient.invalidateQueries({ queryKey: ["billing-deposits"] });
+      queryClient.invalidateQueries({ queryKey: ["billing-undeposited"] });
       refetch();
     } catch (submitError: any) {
       console.error("Failed to create deposit", submitError);
@@ -1099,7 +1140,7 @@ export default function CollectionDeposits() {
 
   const resetForm = () => {
     setDepositForm({
-      deposit_date: new Date().toISOString().split("T")[0],
+      deposit_date: localDateString(),
       collection_person_id: "",
       deposit_method: "BRAC",
       deposit_amount: "",
@@ -1324,7 +1365,9 @@ export default function CollectionDeposits() {
                             <Label className={labelClass}>Collection Person {requiredMark}</Label>
                             <Select
                               value={depositForm.collection_person_id}
-                              onValueChange={(value) => setDepositForm({ ...depositForm, collection_person_id: value })}
+                              onValueChange={(value) =>
+                                setDepositForm({ ...depositForm, collection_person_id: value, total_collection_amount: "", deposit_amount: "", remaining_amount: "" })
+                              }
                               required
                             >
                               <SelectTrigger className={cn("w-full", fieldClass)}>
@@ -1386,19 +1429,28 @@ export default function CollectionDeposits() {
                               type="number"
                               step="0.01"
                               value={depositForm.total_collection_amount}
-                              onChange={(e) => setDepositForm({ ...depositForm, total_collection_amount: e.target.value })}
-                              placeholder="0.00"
+                              placeholder={undeposited.isFetching ? "Loading..." : "Select a person"}
+                              readOnly
                               required
                               className={fieldClass}
                             />
+                            <p className="text-[11px] text-[#64748B]">
+                              {undeposited.isError
+                                ? "Unable to load undeposited cash"
+                                : undeposited.data
+                                  ? `All undeposited cash (${undeposited.data.transaction_count} collection${undeposited.data.transaction_count === 1 ? "" : "s"})`
+                                  : "Filled from the person's undeposited collections"}
+                            </p>
                           </div>
                           <div className={fieldWrapClass}>
                             <Label className={labelClass}>Deposit Amount {requiredMark}</Label>
                             <Input
                               type="number"
                               step="0.01"
+                              min="0"
+                              max={depositForm.total_collection_amount || undefined}
                               value={depositForm.deposit_amount}
-                              onChange={(e) => setDepositForm({ ...depositForm, deposit_amount: e.target.value })}
+                              onChange={(e) => setDepositAmount(e.target.value)}
                               placeholder="0.00"
                               required
                               className={fieldClass}
@@ -1410,10 +1462,11 @@ export default function CollectionDeposits() {
                               type="number"
                               step="0.01"
                               value={depositForm.remaining_amount}
-                              onChange={(e) => setDepositForm({ ...depositForm, remaining_amount: e.target.value })}
                               placeholder="0.00"
+                              readOnly
                               className={fieldClass}
                             />
+                            <p className="text-[11px] text-[#64748B]">Total collection − deposit (cash still in hand)</p>
                           </div>
                         </div>
                       </section>

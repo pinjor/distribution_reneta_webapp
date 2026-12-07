@@ -48,7 +48,8 @@ class ApiClient {
     return headers;
   }
 
-  private async request(endpoint: string, options: RequestInit = {}): Promise<any> {
+  /** Send a request and throw a readable Error for any non-2xx response. Returns the raw Response. */
+  private async send(endpoint: string, options: RequestInit = {}): Promise<Response> {
     const url = `${this.baseUrl}${endpoint}`;
     const config: RequestInit = {
       ...options,
@@ -121,16 +122,48 @@ class ApiClient {
         console.error(`API Error [${response.status}]:`, errorDetails || message);
         throw error;
       }
-      const contentType = response.headers.get("Content-Type") || "";
-      if (contentType.includes("application/json")) {
-        return await response.json();
-      }
-      return await response.text();
+      return response;
     } catch (error: any) {
       console.error('API request failed:', error);
       
       throw error;
     }
+  }
+
+  private async request(endpoint: string, options: RequestInit = {}): Promise<any> {
+    const response = await this.send(endpoint, options);
+    const contentType = response.headers.get("Content-Type") || "";
+    if (contentType.includes("application/json")) {
+      return await response.json();
+    }
+    return await response.text();
+  }
+
+  /**
+   * Download a file (PDF, CSV) through the same auth and error handling as every other call,
+   * and save it with `filename` (the server's Content-Disposition name wins when present).
+   */
+  async download(
+    endpoint: string,
+    filename: string,
+    options: { method?: "GET" | "POST"; body?: any } = {},
+  ): Promise<void> {
+    const response = await this.send(endpoint, {
+      method: options.method || "GET",
+      ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+    });
+    const disposition = response.headers.get("Content-Disposition") || "";
+    const match = /filename*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
+    const name = match ? decodeURIComponent(match[1]) : filename;
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
   }
 
   async get(endpoint: string): Promise<any> {
@@ -303,6 +336,8 @@ export const apiEndpoints = {
     getById: (id: number | string) => api.get(`/orders/${id}`),
     create: (data: any) => api.post('/orders', data),
     update: (id: number | string, data: any) => api.put(`/orders/${id}`, data),
+    cancel: (id: number | string, reason: string) =>
+      api.post(`/orders/${id}/transition-status`, { event_code: 'CANCEL', reason }),
     submit: (id: number | string) => api.post(`/orders/${id}/submit`, {}),
     validate: (data: any) => api.post('/orders/validate', data),
     delete: (id: number | string) => api.delete(`/orders/${id}`),
@@ -356,8 +391,19 @@ export const apiEndpoints = {
       api.post(`/delivery-returns/${id}/verify`, data),
   },
 
+  // Sample/gift and export: stock out with no sale. Approve moves the stock (earliest expiry first).
+  stockOut: {
+    getAll: (deliveryType: "SAMPLE_GIFT" | "EXPORT", params?: Record<string, any>) =>
+      api.get(`/stock-out${buildQuery({ ...(params || {}), delivery_type: deliveryType })}`),
+    getById: (id: number | string) => api.get(`/stock-out/${id}`),
+    create: (data: any) => api.post('/stock-out', data),
+    approve: (id: number | string) => api.post(`/stock-out/${id}/approve`, {}),
+    deliver: (id: number | string) => api.post(`/stock-out/${id}/deliver`, {}),
+    cancel: (id: number | string, reason: string) => api.post(`/stock-out/${id}/cancel`, { reason }),
+  },
+
   orderDeliveries: {
-    getAll: (params?: Record<string, any>) => api.get(`/order-deliveries${buildQuery(params)}`),
+    getAll:(params?: Record<string, any>) => api.get(`/order-deliveries${buildQuery(params)}`),
     getById: (id: number | string) => api.get(`/order-deliveries/${id}`),
     create: (data: any) => api.post('/order-deliveries', data),
     createFromOrder: (orderId: number | string, params?: Record<string, any>) =>
@@ -473,6 +519,9 @@ export const apiEndpoints = {
       // The approver is the logged-in user (taken from the token by the backend).
       approve: (id: number) => api.post(`/billing/deposits/${id}/approve`, {}),
       reject: (id: number) => api.post(`/billing/deposits/${id}/reject`, {}),
+      // Cash this person collected that is not in any deposit yet (the deposit total must equal it).
+      undepositedSummary: (collectionPersonId: number) =>
+        api.get(`/billing/undeposited-summary${buildQuery({ collection_person_id: collectionPersonId })}`),
       receiveRemaining: (id: number, amount: number, notes?: string) =>
         api.post(`/billing/deposits/${id}/receive-remaining${buildQuery({ received_amount: amount, receipt_notes: notes })}`, {}),
     },
@@ -565,6 +614,8 @@ export const apiEndpoints = {
     get: (id: number) => api.get(`/reconciliation/${id}`),
     createFromAssignment: (loadingNumber: string) => api.post(`/reconciliation/create-from-assignment/${loadingNumber}`, {}),
     verify: (id: number) => api.post(`/reconciliation/${id}/verify`, {}),
+    resolveVariance: (id: number, varianceId: number, note: string) =>
+      api.post(`/reconciliation/${id}/variances/${varianceId}/resolve`, { note }),
     approve: (id: number) => api.post(`/reconciliation/${id}/approve`, {}),
     reject: (id: number, reason: string) => api.post(`/reconciliation/${id}/reject`, { reason }),
     dayEndStatus: (depotId?: number) => api.get(`/reconciliation/day-end-closing/status${depotId ? `?depot_id=${depotId}` : ''}`),
@@ -600,7 +651,8 @@ export const apiEndpoints = {
   platformReports: {
     registry: () => api.get('/reports/registry'),
     run: (reportId: string, params?: Record<string, any>) => api.get(`/reports/${reportId}${buildQuery(params)}`),
-    exportCsv: (reportId: string) => `${API_URL}/reports/${reportId}/export`,
+    exportCsv: (reportId: string, params?: Record<string, any>) =>
+      api.download(`/reports/${reportId}/export${buildQuery(params)}`, `${reportId}.csv`),
   },
 
   authPermissions: () => api.get('/auth/permissions'),

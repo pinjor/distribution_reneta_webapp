@@ -9,7 +9,7 @@ describe("ApiClient auth handling", () => {
     sessionStorage.clear();
     mockFetch.mockReset();
     delete (window as { location?: Location }).location;
-    window.location = { href: "", pathname: "/dashboard" } as Location;
+    (window as { location: unknown }).location = { href: "", pathname: "/dashboard" };
   });
 
   afterEach(() => {

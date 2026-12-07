@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { apiEndpoints } from "@/lib/api";
+import { api, apiEndpoints } from "@/lib/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { 
   ChevronDown, 
@@ -328,29 +328,10 @@ export default function AssignedOrderList() {
 
   const handleDownloadReport = async (loadingNumber: string) => {
     try {
-      const token = localStorage.getItem('token') || sessionStorage.getItem('token');
-      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost/api';
-      const response = await fetch(`${apiUrl}/orders/loading-report/${encodeURIComponent(loadingNumber)}`, {
-        method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Accept': 'application/pdf',
-        },
-      });
-      
-      if (!response.ok) {
-        throw new Error('Failed to generate report');
-      }
-      
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `Loading_Report_${loadingNumber}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
+      await api.download(
+        `/orders/loading-report/${encodeURIComponent(loadingNumber)}`,
+        `Loading_Report_${loadingNumber}.pdf`,
+      );
       
       toast({
         title: "Report downloaded",

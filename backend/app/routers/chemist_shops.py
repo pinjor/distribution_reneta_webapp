@@ -25,7 +25,7 @@ def generate_chemist_shop_code(db: Session) -> str:
 
 
 @router.get("/", response_model=List[ChemistShopSchema])
-def get_chemist_shops(skip: int = 0, limit: int = 100, include_inactive: bool = False, db: Session = Depends(get_db)):
+def get_chemist_shops(skip: int = 0, limit: int = 10000, include_inactive: bool = False, db: Session = Depends(get_db)):
     query = db.query(ChemistShop)
     if not include_inactive:
         query = query.filter(ChemistShop.is_active == True)

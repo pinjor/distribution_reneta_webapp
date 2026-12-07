@@ -1,82 +1,86 @@
+import { lazy, Suspense } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
-import { MainLayout } from "./components/layout/MainLayout";
+import { MainLayout, PrintLayout } from "./components/layout/MainLayout";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { AuthProvider } from "./contexts/AuthContext";
-import Dashboard from "./pages/Dashboard";
+import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import Login from "./pages/Login";
-import StockReceipt from "./pages/StockReceipt";
-import StockIssuance from "./pages/StockIssuance";
-import OrderEntry from "./pages/orders/OrderEntry";
-import OrderListPage from "./pages/orders/OrderListPage";
-import RouteWiseOrderList from "./pages/orders/RouteWiseOrderList";
-import AssignedOrderList from "./pages/orders/AssignedOrderList";
-import DistributionCockpit from "./pages/orders/DistributionCockpit";
-import ApprovalForCollection from "./pages/orders/ApprovalForCollection";
-import MISReport from "./pages/orders/MISReport";
-import CollectionDeposits from "./pages/billing/CollectionDeposits";
-import CollectionReports from "./pages/billing/CollectionReports";
-import RemainingCashList from "./pages/orders/RemainingCashList";
-import ReceiveFactory from "./pages/receive/ReceiveFactory";
-import ReceiveDepot from "./pages/receive/ReceiveDepot";
-import ReceiveReturn from "./pages/receive/ReceiveReturn";
-import ReceiveList from "./pages/receive/ReceiveList";
-import DeliveryReturns from "./pages/receive/DeliveryReturns";
-import ReceiveReport from "./pages/receive/ReceiveReport";
-import OrderDeliveryList from "./pages/orders/OrderDeliveryList";
-import OrderDeliveryDetail from "./pages/orders/OrderDeliveryDetail";
-import OrderTrackingPage from "./pages/orders/OrderTrackingPage";
-import PackingBoard from "./pages/orders/PackingBoard";
-import PackingReport from "./pages/orders/PackingReport";
-import PickingOrdersList from "./pages/orders/PickingOrdersList";
-import PickingOrderCreate from "./pages/orders/PickingOrderCreate";
-import PickingOrderDetail from "./pages/orders/PickingOrderDetail";
-import PickingOrderPrint from "./pages/orders/PickingOrderPrint";
-import VehicleLoading from "./pages/VehicleLoading";
-import StockMaintenance from "./pages/StockMaintenance";
-import StockAdjustment from "./pages/StockAdjustment";
-import NewAdjustment from "./pages/NewAdjustment";
-import AdjustmentRequest from "./pages/AdjustmentRequest";
-import Vehicles from "./pages/Vehicles";
-import Drivers from "./pages/Drivers";
-import RoutePlanning from "./pages/RoutePlanning";
-import Reconciliation from "./pages/Reconciliation";
-import Masters from "./pages/Masters";
-import DepotDeliveryList from "./pages/delivery/DepotDeliveryList";
-import DepotDeliveryForm from "./pages/delivery/DepotDeliveryForm";
-import DepotDeliveryDetail from "./pages/delivery/DepotDeliveryDetail";
-import SampleGiftDeliveryList from "./pages/delivery/SampleGiftDeliveryList";
-import SampleGiftDeliveryForm from "./pages/delivery/SampleGiftDeliveryForm";
-import SampleGiftDeliveryDetail from "./pages/delivery/SampleGiftDeliveryDetail";
-import ExportDeliveryList from "./pages/delivery/ExportDeliveryList";
-import ExportDeliveryForm from "./pages/delivery/ExportDeliveryForm";
-import ExportDeliveryDetail from "./pages/delivery/ExportDeliveryDetail";
-import Company from "./pages/settings/Company";
-import Depot from "./pages/settings/Depot";
-import Employees from "./pages/settings/Employees";
-import Customers from "./pages/settings/Customers";
-import Vendors from "./pages/settings/Vendors";
-import Products from "./pages/settings/Products";
-import ShippingPoints from "./pages/settings/ShippingPoints";
-import RouteShippingPoints from "./pages/settings/RouteShippingPoints";
-import UOM from "./pages/settings/UOM";
-import PrimaryPackaging from "./pages/settings/PrimaryPackaging";
-import PriceSetup from "./pages/settings/PriceSetup";
-import RoleMaster from "./pages/settings/RoleMaster";
-import ChemistShop from "./pages/settings/ChemistShop";
-import Doctor from "./pages/settings/Doctor";
-import NotFound from "./pages/NotFound";
-import VehicleManagement from "./pages/transport/VehicleManagement";
-import DriverManagement from "./pages/transport/DriverManagement";
-import TripAssignment from "./pages/transport/TripAssignment";
-import ExpenseManagement from "./pages/transport/ExpenseManagement";
-import TransportReports from "./pages/transport/TransportReports";
-import AuditLogsPage from "./pages/platform/AuditLogsPage";
-import ReportCenterPage from "./pages/platform/ReportCenterPage";
-import ProfilePage from "./pages/ProfilePage";
+
+// Pages load on demand (smaller first download); Login stays in the main bundle.
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const StockReceipt = lazy(() => import("./pages/StockReceipt"));
+const StockIssuance = lazy(() => import("./pages/StockIssuance"));
+const OrderEntry = lazy(() => import("./pages/orders/OrderEntry"));
+const OrderListPage = lazy(() => import("./pages/orders/OrderListPage"));
+const RouteWiseOrderList = lazy(() => import("./pages/orders/RouteWiseOrderList"));
+const AssignedOrderList = lazy(() => import("./pages/orders/AssignedOrderList"));
+const DistributionCockpit = lazy(() => import("./pages/orders/DistributionCockpit"));
+const ApprovalForCollection = lazy(() => import("./pages/orders/ApprovalForCollection"));
+const MISReport = lazy(() => import("./pages/orders/MISReport"));
+const CollectionDeposits = lazy(() => import("./pages/billing/CollectionDeposits"));
+const CollectionReports = lazy(() => import("./pages/billing/CollectionReports"));
+const RemainingCashList = lazy(() => import("./pages/orders/RemainingCashList"));
+const ReceiveFactory = lazy(() => import("./pages/receive/ReceiveFactory"));
+const ReceiveDepot = lazy(() => import("./pages/receive/ReceiveDepot"));
+const ReceiveReturn = lazy(() => import("./pages/receive/ReceiveReturn"));
+const ReceiveList = lazy(() => import("./pages/receive/ReceiveList"));
+const DeliveryReturns = lazy(() => import("./pages/receive/DeliveryReturns"));
+const ReceiveReport = lazy(() => import("./pages/receive/ReceiveReport"));
+const OrderDeliveryList = lazy(() => import("./pages/orders/OrderDeliveryList"));
+const OrderDeliveryDetail = lazy(() => import("./pages/orders/OrderDeliveryDetail"));
+const OrderTrackingPage = lazy(() => import("./pages/orders/OrderTrackingPage"));
+const PackingBoard = lazy(() => import("./pages/orders/PackingBoard"));
+const PackingReport = lazy(() => import("./pages/orders/PackingReport"));
+const PickingOrdersList = lazy(() => import("./pages/orders/PickingOrdersList"));
+const PickingOrderCreate = lazy(() => import("./pages/orders/PickingOrderCreate"));
+const PickingOrderDetail = lazy(() => import("./pages/orders/PickingOrderDetail"));
+const PickingOrderPrint = lazy(() => import("./pages/orders/PickingOrderPrint"));
+const VehicleLoading = lazy(() => import("./pages/VehicleLoading"));
+const StockMaintenance = lazy(() => import("./pages/StockMaintenance"));
+const StockAdjustment = lazy(() => import("./pages/StockAdjustment"));
+const NewAdjustment = lazy(() => import("./pages/NewAdjustment"));
+const AdjustmentRequest = lazy(() => import("./pages/AdjustmentRequest"));
+const Vehicles = lazy(() => import("./pages/Vehicles"));
+const Drivers = lazy(() => import("./pages/Drivers"));
+const RoutePlanning = lazy(() => import("./pages/RoutePlanning"));
+const Reconciliation = lazy(() => import("./pages/Reconciliation"));
+const Masters = lazy(() => import("./pages/Masters"));
+const DepotDeliveryList = lazy(() => import("./pages/delivery/DepotDeliveryList"));
+const DepotDeliveryForm = lazy(() => import("./pages/delivery/DepotDeliveryForm"));
+const DepotDeliveryDetail = lazy(() => import("./pages/delivery/DepotDeliveryDetail"));
+const SampleGiftDeliveryList = lazy(() => import("./pages/delivery/SampleGiftDeliveryList"));
+const SampleGiftDeliveryForm = lazy(() => import("./pages/delivery/SampleGiftDeliveryForm"));
+const SampleGiftDeliveryDetail = lazy(() => import("./pages/delivery/SampleGiftDeliveryDetail"));
+const ExportDeliveryList = lazy(() => import("./pages/delivery/ExportDeliveryList"));
+const ExportDeliveryForm = lazy(() => import("./pages/delivery/ExportDeliveryForm"));
+const ExportDeliveryDetail = lazy(() => import("./pages/delivery/ExportDeliveryDetail"));
+const Company = lazy(() => import("./pages/settings/Company"));
+const Depot = lazy(() => import("./pages/settings/Depot"));
+const Employees = lazy(() => import("./pages/settings/Employees"));
+const Customers = lazy(() => import("./pages/settings/Customers"));
+const Vendors = lazy(() => import("./pages/settings/Vendors"));
+const Products = lazy(() => import("./pages/settings/Products"));
+const ShippingPoints = lazy(() => import("./pages/settings/ShippingPoints"));
+const RouteShippingPoints = lazy(() => import("./pages/settings/RouteShippingPoints"));
+const UOM = lazy(() => import("./pages/settings/UOM"));
+const PrimaryPackaging = lazy(() => import("./pages/settings/PrimaryPackaging"));
+const PriceSetup = lazy(() => import("./pages/settings/PriceSetup"));
+const RoleMaster = lazy(() => import("./pages/settings/RoleMaster"));
+const ChemistShop = lazy(() => import("./pages/settings/ChemistShop"));
+const Doctor = lazy(() => import("./pages/settings/Doctor"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+const VehicleManagement = lazy(() => import("./pages/transport/VehicleManagement"));
+const DriverManagement = lazy(() => import("./pages/transport/DriverManagement"));
+const TripAssignment = lazy(() => import("./pages/transport/TripAssignment"));
+const ExpenseManagement = lazy(() => import("./pages/transport/ExpenseManagement"));
+const TransportReports = lazy(() => import("./pages/transport/TransportReports"));
+const AuditLogsPage = lazy(() => import("./pages/platform/AuditLogsPage"));
+const ReportCenterPage = lazy(() => import("./pages/platform/ReportCenterPage"));
+const ProfilePage = lazy(() => import("./pages/ProfilePage"));
 
 const queryClient = new QueryClient();
 
@@ -88,6 +92,13 @@ const App = () => (
           <Toaster />
           <Sonner />
           <BrowserRouter>
+            <Suspense
+              fallback={
+                <div className="flex min-h-screen items-center justify-center bg-background">
+                  <LoadingSpinner size="lg" />
+                </div>
+              }
+            >
             <Routes>
               <Route path="/login" element={<Login />} />
               {/* Accounts are created by an administrator (Master Data > Employees); no public sign-up. */}
@@ -108,11 +119,11 @@ const App = () => (
               <Route path="/orders/delivery/:id" element={<MainLayout><OrderDeliveryDetail /></MainLayout>} />
               <Route path="/orders/tracking" element={<MainLayout><OrderTrackingPage /></MainLayout>} />
               <Route path="/orders/picking" element={<MainLayout><PackingBoard /></MainLayout>} />
-              <Route path="/orders/picking/report" element={<MainLayout><PackingReport /></MainLayout>} />
+              <Route path="/orders/picking/report" element={<PrintLayout><PackingReport /></PrintLayout>}/>
               <Route path="/orders/loading-request" element={<MainLayout><PickingOrdersList /></MainLayout>} />
               <Route path="/orders/loading-request/new" element={<MainLayout><PickingOrderCreate /></MainLayout>} />
               <Route path="/orders/loading-request/:id" element={<MainLayout><PickingOrderDetail /></MainLayout>} />
-              <Route path="/orders/loading-request/:id/print" element={<MainLayout><PickingOrderPrint /></MainLayout>} />
+              <Route path="/orders/loading-request/:id/print" element={<PrintLayout><PickingOrderPrint /></PrintLayout>}/>
               <Route path="/orders/loading-list" element={<MainLayout><VehicleLoading /></MainLayout>} />
               <Route path="/delivery/depot" element={<MainLayout><DepotDeliveryList /></MainLayout>} />
               <Route path="/delivery/depot/new" element={<MainLayout><DepotDeliveryForm /></MainLayout>} />
@@ -128,7 +139,7 @@ const App = () => (
               <Route path="/receive/return" element={<MainLayout><ReceiveReturn /></MainLayout>} />
               <Route path="/receive/list" element={<MainLayout><ReceiveList /></MainLayout>} />
               <Route path="/receive/delivery-returns" element={<MainLayout><DeliveryReturns /></MainLayout>} />
-              <Route path="/receive/report/:id" element={<MainLayout><ReceiveReport /></MainLayout>} />
+              <Route path="/receive/report/:id" element={<PrintLayout><ReceiveReport /></PrintLayout>}/>
               <Route path="/warehouse/issuance/loading" element={<MainLayout><VehicleLoading /></MainLayout>} />
               <Route path="/warehouse/maintenance" element={<MainLayout><StockMaintenance /></MainLayout>} />
               <Route path="/warehouse/adjustment" element={<MainLayout><StockAdjustment /></MainLayout>} />
@@ -166,6 +177,7 @@ const App = () => (
               <Route path="/profile" element={<MainLayout><ProfilePage /></MainLayout>} />
               <Route path="*" element={<MainLayout><NotFound /></MainLayout>} />
             </Routes>
+            </Suspense>
           </BrowserRouter>
         </TooltipProvider>
       </ThemeProvider>

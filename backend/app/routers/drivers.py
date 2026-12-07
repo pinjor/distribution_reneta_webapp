@@ -4,11 +4,12 @@ from typing import List
 from app.database import get_db
 from app.models import Driver
 from app.schemas import DriverCreate, DriverUpdate, Driver as DriverSchema
+from app.services.master_code_service import assign_code
 
 router = APIRouter()
 
 @router.get("/", response_model=List[DriverSchema])
-def get_drivers(skip: int = 0, limit: int = 100, include_inactive: bool = False, db: Session = Depends(get_db)):
+def get_drivers(skip: int = 0, limit: int = 10000, include_inactive: bool = False, db: Session = Depends(get_db)):
     query = db.query(Driver)
     if not include_inactive:
         query = query.filter(Driver.is_active == True)
@@ -16,13 +17,12 @@ def get_drivers(skip: int = 0, limit: int = 100, include_inactive: bool = False,
 
 @router.post("/", response_model=DriverSchema)
 def create_driver(driver: DriverCreate, db: Session = Depends(get_db)):
-    existing = db.query(Driver).filter(Driver.driver_id == driver.driver_id).first()
-    if existing:
-        raise HTTPException(status_code=400, detail="Driver ID already exists")
-    existing_license = db.query(Driver).filter(Driver.license_number == driver.license_number).first()
+    data = driver.model_dump()
+    data["driver_id"] = assign_code(db, Driver.driver_id, "DRV", data.get("driver_id"), "Driver")
+    existing_license= db.query(Driver).filter(Driver.license_number == driver.license_number).first()
     if existing_license:
         raise HTTPException(status_code=400, detail="License number already exists")
-    db_driver = Driver(**driver.model_dump())
+    db_driver = Driver(**data)
     db.add(db_driver)
     db.commit()
     db.refresh(db_driver)

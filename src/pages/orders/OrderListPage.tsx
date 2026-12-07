@@ -22,9 +22,11 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { ChevronDown, ChevronRight, Pencil, ClipboardList, Truck, X, Package, Loader2, Trash2, FileBarChart, Store, UserRound } from "lucide-react";
+import { ChevronDown, ChevronRight, Pencil, ClipboardList, Truck, X, Package, Loader2, Trash2, FileBarChart, Store, UserRound, Ban } from "lucide-react";
+import { CancelOrdersDialog } from "@/components/orders/CancelOrdersDialog";
 import { FilterSelect, OrderPageShell, OrderPanel } from "@/components/orders/orderMgmtUi";
 import { NtDateField } from "@/components/theme/NtDateField";
+import { localDateString } from "@/lib/dates";
 
 interface ApiOrderItem {
   id: number;
@@ -95,6 +97,7 @@ export default function OrderListPage() {
   const [selectedOrders, setSelectedOrders] = useState<number[]>([]);
   const [validatingOrders, setValidatingOrders] = useState<Set<number>>(new Set());
   const [deletingOrderId, setDeletingOrderId] = useState<number | null>(null);
+  const [cancellingOrder, setCancellingOrder] = useState<{ id: number; label: string } | null>(null);
   const [loading, setLoading] = useState(false);
   
   // Filter states
@@ -154,8 +157,8 @@ export default function OrderListPage() {
           name: cust.name || '',
           code: cust.code || '',
         })));
-      } catch (error) {
-        console.error("Failed to load master data for filters", error);
+      } catch (error: any) {
+        toast({ title: "Unable to load PSO and customer filters", description: error?.message, variant: "destructive" });
       } finally {
         setLoadingMasterData(false);
       }
@@ -202,8 +205,8 @@ export default function OrderListPage() {
       if (filterDate) {
         const orderDate = new Date(order.delivery_date);
         const filterDateObj = new Date(filterDate);
-        const orderDateStr = orderDate.toISOString().split('T')[0];
-        const filterDateStr = filterDateObj.toISOString().split('T')[0];
+        const orderDateStr = localDateString(orderDate);
+        const filterDateStr = localDateString(filterDateObj);
         if (orderDateStr !== filterDateStr) {
           return false;
         }
@@ -750,6 +753,24 @@ export default function OrderListPage() {
                               </AlertDialogFooter>
                             </AlertDialogContent>
                           </AlertDialog>
+
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setCancellingOrder({ id: order.id, label: order.order_number || `order-${order.id}` });
+                                }}
+                                disabled={loading}
+                                className="text-destructive hover:text-destructive"
+                              >
+                                <Ban className="h-4 w-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Cancel order</TooltipContent>
+                          </Tooltip>
                         </TooltipProvider>
                         <Checkbox
                           checked={headerCheckboxState}
@@ -840,6 +861,15 @@ export default function OrderListPage() {
             </div>
           )}
       </OrderPanel>
+      <CancelOrdersDialog
+        open={Boolean(cancellingOrder)}
+        onOpenChange={(open) => !open && setCancellingOrder(null)}
+        orders={cancellingOrder ? [cancellingOrder] : []}
+        onCancelled={() => {
+          setSelectedOrders((prev) => prev.filter((id) => id !== cancellingOrder?.id));
+          loadOrders();
+        }}
+      />
     </OrderPageShell>
   );
 }

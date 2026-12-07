@@ -1,15 +1,19 @@
 import { Card } from "@/components/ui/card";
 import { CalendarClock, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { brandLabelClasses, brandMutedClasses } from "@/lib/brandTheme";
 
-const expiryData = [
-  { product: "Paracetamol 500mg", batch: "PCM2024-11", expiry: "2025-01-15", days: 7, severity: "error" as const },
-  { product: "Amoxicillin 250mg", batch: "AMX2024-08", expiry: "2025-01-20", days: 12, severity: "warning" as const },
-  { product: "Ibuprofen 400mg", batch: "IBU2024-09", expiry: "2025-01-25", days: 17, severity: "warning" as const },
-  { product: "Vitamin C 1000mg", batch: "VTC2024-12", expiry: "2025-02-01", days: 24, severity: "info" as const },
-];
+export interface ExpiryAlertItem {
+  product: string;
+  batch: string;
+  expiry: string;
+  days: number;
+}
+
+/** Expired or within 7 days: critical; within 30: warning; otherwise info. */
+const severityOf = (days: number): "error" | "warning" | "info" => (days <= 7 ? "error" : days <= 30 ? "warning" : "info");
 
 const SEVERITY = {
   error: {
@@ -29,7 +33,9 @@ const SEVERITY = {
   },
 };
 
-export function ExpiryAlerts() {
+export function ExpiryAlerts({ items = [] }: { items?: ExpiryAlertItem[] }) {
+  const navigate = useNavigate();
+  const expiryData = items.map((item) => ({ ...item, severity: severityOf(Number(item.days)) }));
   return (
     <Card className="h-auto overflow-hidden border border-border bg-card shadow-sm">
       <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3">
@@ -54,6 +60,7 @@ export function ExpiryAlerts() {
             brandLabelClasses,
             "hover:bg-nt-muted/60",
           )}
+          onClick={() => navigate("/platform/reports")}
         >
           View All
         </Button>
@@ -115,9 +122,9 @@ export function ExpiryAlerts() {
                       "text-sm font-medium tabular-nums leading-none",
                       brandLabelClasses,
                     )}
-                    title={`${item.days} days remaining`}
+                    title={item.days <= 0 ? "Expired" : `${item.days} days remaining`}
                   >
-                    {item.days}d
+                    {item.days <= 0 ? "Expired" : `${item.days}d`}
                   </span>
                   <span className="text-[10px] text-muted-foreground sm:hidden">remaining</span>
                 </div>

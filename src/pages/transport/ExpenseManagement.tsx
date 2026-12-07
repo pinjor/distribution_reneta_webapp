@@ -31,6 +31,7 @@ import { apiEndpoints } from "@/lib/api";
 import { ThemeScope } from "@/components/theme/ThemeScope";
 import { TripExpenseItem } from "./TripExpenseItem";
 import { cn } from "@/lib/utils";
+import { localDateString } from "@/lib/dates";
 
 const expenseSchema = z.object({
   trip_number: z.string().min(1, "Trip number is required"),
@@ -175,7 +176,7 @@ export default function ExpenseManagement() {
       expense_type: "",
       amount: 0,
       description: "",
-      expense_date: new Date().toISOString().split("T")[0],
+      expense_date: localDateString(),
     },
   });
 
@@ -329,7 +330,7 @@ export default function ExpenseManagement() {
       expense_type: "",
       amount: 0,
       description: "",
-      expense_date: new Date().toISOString().split("T")[0],
+      expense_date: localDateString(),
     });
     setAutoCalculatedAmount(null);
     setIsDialogOpen(true);

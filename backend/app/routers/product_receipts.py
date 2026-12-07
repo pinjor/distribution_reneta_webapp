@@ -10,14 +10,14 @@ from app import models, schemas
 from app.core.deps import require_auth
 from app.core.depot_scope import apply_depot_id_filter, ensure_depot_id_visible
 from app.models_platform import OrderBatchAllocation
+from app.services import numbering_service as numbering
 from app.services.stock_movement_service import StockMovementService
 
 router = APIRouter()
 
 
-def generate_receipt_number(prefix: str = "RCV") -> str:
-    stamp = datetime.utcnow()
-    return f"{prefix}-{stamp.strftime('%Y%m%d')}-{stamp.strftime('%H%M%S')}{stamp.microsecond // 1000:03d}"
+def generate_receipt_number(db: Session) -> str:
+    return numbering.next_receipt_number(db)
 
 
 def map_item_payload(item: schemas.ProductReceiptItemCreate, receipt: models.ProductReceipt) -> models.ProductReceiptItem:
@@ -69,7 +69,9 @@ def create_receipt(payload: schemas.ProductReceiptCreate, db: Session = Depends(
     if not payload.items:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Receipt requires at least one item")
 
-    receipt_number = payload.receipt_number or generate_receipt_number()
+    receipt_number = (payload.receipt_number or "").strip() or generate_receipt_number(db)
+    if db.query(models.ProductReceipt.id).filter(models.ProductReceipt.receipt_number == receipt_number).first():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Receipt number {receipt_number} already exists")
 
     receipt = models.ProductReceipt(
         receipt_number=receipt_number,

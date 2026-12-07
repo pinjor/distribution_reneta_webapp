@@ -167,8 +167,8 @@ export default function PriceSetup() {
 
   const createMutation = useMutation({
     mutationFn: (payload: Record<string, unknown>) => apiEndpoints.priceSetups.create(payload),
-    onSuccess: () => {
-      toast({ title: "Price Setup added", description: `New Price Setup created with code ${generatedCode}.` });
+    onSuccess: (created: any) => {
+      toast({ title: "Price Setup added", description: `New Price Setup created with code ${created?.code || generatedCode}.` });
       closeForm();
       queryClient.invalidateQueries({ queryKey: ["price-setups"] });
     },
@@ -351,7 +351,7 @@ export default function PriceSetup() {
         ),
     },
     {
-      key: "actions",
+      key: "id",
       label: "Actions",
       align: "right",
       headerClassName: "text-right",

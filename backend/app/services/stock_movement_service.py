@@ -219,6 +219,20 @@ class StockMovementService:
         return detail
 
     @staticmethod
+    def issue_available(
+        db: Session,
+        *,
+        product_id: int,
+        depot_id: int,
+        batch_no: str,
+        quantity,
+    ) -> ProductItemStockDetail:
+        """Stock out of available stock with no order (sample/gift, export): on hand, header issue, ledger."""
+        return StockMovementService.transfer_out(
+            db, product_id=product_id, depot_id=depot_id, batch_no=batch_no, quantity=quantity,
+        )
+
+    @staticmethod
     def transfer_in(
         db: Session,
         *,

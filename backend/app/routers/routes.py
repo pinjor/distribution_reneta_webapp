@@ -25,7 +25,7 @@ class RouteResponse(BaseModel):
 @router.get("/", response_model=List[RouteResponse])
 def get_routes(
     skip: int = 0,
-    limit: int = 100,
+    limit: int = 10000,
     db: Session = Depends(get_db),
     user: Employee = Depends(require_auth),
 ):

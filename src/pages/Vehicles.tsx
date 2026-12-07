@@ -402,7 +402,7 @@ export default function Vehicles() {
           <ActionIconButton
             label="Edit vehicle"
             onClick={() => handleEdit(row)}
-            disabled={createVehicle.isLoading || updateVehicle.isPending}
+            disabled={createVehicle.isPending || updateVehicle.isPending}
             className="text-[#475569] hover:bg-[#EAF2FC] hover:text-[#0C4DA1]"
           >
             <Pencil className="h-4 w-4" />
@@ -418,7 +418,7 @@ export default function Vehicles() {
     transition: { duration: reduceMotion ? 0 : 0.18 },
   };
 
-  const saving = createVehicle.isLoading || updateVehicle.isPending;
+  const saving = createVehicle.isPending || updateVehicle.isPending;
 
   return (
     <ThemeScope className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
@@ -670,7 +670,7 @@ export default function Vehicles() {
               Cancel
             </Button>
             <Button type="button" variant="ntPrimary" onClick={handleSubmit} disabled={saving}>
-              {isEdit ? (updateVehicle.isPending ? "Updating..." : "Update") : createVehicle.isLoading ? "Saving..." : "Save"}
+              {isEdit ? (updateVehicle.isPending ? "Updating..." : "Update") : createVehicle.isPending ? "Saving..." : "Save"}
             </Button>
           </DialogFooter>
         </DialogContent>

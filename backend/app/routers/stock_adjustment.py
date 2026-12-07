@@ -20,7 +20,7 @@ def generate_adjustment_number(db: Session) -> str:
 @router.get("/", response_model=List[StockAdjustmentSchema])
 def get_stock_adjustments(
     skip: int = 0,
-    limit: int = 100,
+    limit: int = 10000,
     db: Session = Depends(get_db),
     user: Employee = Depends(require_auth),
 ):

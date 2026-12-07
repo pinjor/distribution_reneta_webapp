@@ -57,6 +57,58 @@ const statusClass: Record<string, string> = {
   Cancelled: "bg-[#FEF2F2] text-[#DC2626] dark:bg-[#3B1212] dark:text-[#F87171]",
 };
 
+const escapeHtml = (value: unknown) =>
+  String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch] as string);
+
+/** Printable transfer challan (same print-window approach as the deposit receipt in CollectionDeposits). */
+function printTransferChallan(transfer: DepotTransfer) {
+  const rows = transfer.items
+    .map(
+      (item, index) => `<tr>
+        <td>${index + 1}</td>
+        <td>${escapeHtml(item.product_code || "")}</td>
+        <td>${escapeHtml(item.product_name || "")}</td>
+        <td>${escapeHtml(item.batch_number || "")}</td>
+        <td>${escapeHtml(item.expiry_date ? new Date(item.expiry_date).toLocaleDateString() : "")}</td>
+        <td class="num">${Number(item.quantity || 0).toLocaleString()}</td>
+        <td class="num">${(Number(item.quantity || 0) * Number(item.unit_price || 0)).toFixed(2)}</td>
+      </tr>`,
+    )
+    .join("");
+  const html = `<!DOCTYPE html><html><head><title>Transfer ${escapeHtml(transfer.transfer_number)}</title>
+    <style>
+      body { font-family: Arial, sans-serif; font-size: 12px; margin: 24px; color: #172B4D; }
+      h1 { font-size: 18px; margin: 0 0 4px; } h2 { font-size: 13px; margin: 0 0 16px; color: #64748B; }
+      .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 16px; margin-bottom: 16px; }
+      .label { color: #64748B; font-size: 11px; text-transform: uppercase; }
+      table { width: 100%; border-collapse: collapse; } th, td { border: 1px solid #CBD5E1; padding: 5px 6px; text-align: left; }
+      th { background: #F1F5F9; } .num { text-align: right; }
+      .sign { display: flex; justify-content: space-between; margin-top: 56px; }
+      .sign div { border-top: 1px solid #172B4D; padding-top: 4px; width: 28%; text-align: center; }
+    </style></head><body>
+    <h1>Depot Transfer Challan</h1><h2>${escapeHtml(transfer.transfer_number)} · ${escapeHtml(transfer.status)}</h2>
+    <div class="grid">
+      <div><div class="label">Transfer date</div>${escapeHtml(new Date(transfer.transfer_date).toLocaleDateString())}</div>
+      <div><div class="label">From depot</div>${escapeHtml(transfer.from_depot_name || "")}</div>
+      <div><div class="label">To depot</div>${escapeHtml(transfer.to_depot_name || "")}</div>
+      <div><div class="label">Vehicle</div>${escapeHtml(transfer.vehicle_registration || "")}</div>
+      <div><div class="label">Driver</div>${escapeHtml(transfer.driver_name || "")}</div>
+      <div><div class="label">Transfer note</div>${escapeHtml(transfer.transfer_note || "")}</div>
+    </div>
+    <table><thead><tr><th>SL</th><th>Code</th><th>Product</th><th>Batch</th><th>Expiry</th><th class="num">Qty</th><th class="num">Value</th></tr></thead>
+    <tbody>${rows}</tbody>
+    <tfoot><tr><th colspan="5">Total</th><th class="num">${Number(transfer.total_quantity).toLocaleString()}</th><th class="num">${Number(transfer.total_value).toFixed(2)}</th></tr></tfoot></table>
+    <div class="sign"><div>Issued by</div><div>Driver</div><div>Received by</div></div>
+    </body></html>`;
+  const printWindow = window.open("", "_blank");
+  if (printWindow) {
+    printWindow.document.write(html);
+    printWindow.document.close();
+    printWindow.focus();
+    setTimeout(() => printWindow.print(), 250);
+  }
+}
+
 export default function DepotDeliveryDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -270,7 +322,7 @@ export default function DepotDeliveryDetail() {
             description={`${transfer.total_items} item${transfer.total_items === 1 ? "" : "s"} · Qty ${Number(transfer.total_quantity).toLocaleString()}`}
             toolbarIcon={<Warehouse className="h-4 w-4" />}
             toolbarActions={
-              <Button type="button" variant="ntSecondary" className="!h-8">
+              <Button type="button" variant="ntSecondary" className="!h-8" onClick={() => printTransferChallan(transfer)}>
                 <Printer className="h-3.5 w-3.5" />
                 Print
               </Button>

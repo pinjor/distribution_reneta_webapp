@@ -609,6 +609,28 @@ class OrderItemBase(BaseModel):
 
 class OrderItemCreate(OrderItemBase):
     id: Optional[int] = None
+
+    # Input rules for new or edited lines (responses keep the base model, so old rows still load).
+    @field_validator("quantity")
+    @classmethod
+    def _quantity_positive(cls, value):
+        if value is None or value <= 0:
+            raise ValueError("Quantity must be greater than zero")
+        return value
+
+    @field_validator("free_goods", "trade_price", "unit_price")
+    @classmethod
+    def _not_negative(cls, value):
+        if value is not None and value < 0:
+            raise ValueError("Cannot be negative")
+        return value
+
+    @field_validator("discount_percent")
+    @classmethod
+    def _discount_range(cls, value):
+        if value is not None and (value < 0 or value > 100):
+            raise ValueError("Discount must be between 0 and 100 percent")
+        return value
     
     @validator('batch_number', pre=True, always=True)
     def validate_batch_number(cls, v):
@@ -1810,3 +1832,43 @@ class TransportReportResponse(BaseModel):
     trips_by_driver: List[dict]
     monthly_stats: List[dict]
     expenses_by_trip: List[dict] = []  # Expenses grouped by trip number
+
+# ---------------------------------------------------------------- sample/gift and export (stock out)
+class StockOutItemCreate(BaseModel):
+    product_id: int
+    quantity: Decimal = Field(..., gt=0)
+    batch_number: Optional[str] = None  # empty: chosen earliest-expiry first at approval
+    expiry_date: Optional[date] = None  # informational; the batch's own expiry is used
+    unit_price: Optional[Decimal] = Field(default=None, ge=0)
+    gift_type: Optional[str] = None
+    hsn_code: Optional[str] = None
+
+
+class StockOutCreate(BaseModel):
+    delivery_type: str  # SAMPLE_GIFT | EXPORT (also accepts sample_gift / export)
+    delivery_date: date
+    depot_id: Optional[int] = None  # admins choose; other users always use their own depot
+    delivery_number: Optional[str] = None  # ignored: numbers come from the server
+    recipient_name: Optional[str] = None
+    recipient_type: Optional[str] = None
+    recipient_address: Optional[str] = None
+    recipient_phone: Optional[str] = None
+    recipient_email: Optional[str] = None
+    gift_type: Optional[str] = None
+    occasion: Optional[str] = None
+    destination_country: Optional[str] = None
+    port_of_loading: Optional[str] = None
+    port_of_discharge: Optional[str] = None
+    shipping_line: Optional[str] = None
+    container_number: Optional[str] = None
+    bl_number: Optional[str] = None
+    invoice_number: Optional[str] = None
+    lc_number: Optional[str] = None
+    incoterms: Optional[str] = None
+    payment_terms: Optional[str] = None
+    remarks: Optional[str] = None
+    items: List[StockOutItemCreate]
+
+
+class StockOutCancelRequest(BaseModel):
+    reason: str

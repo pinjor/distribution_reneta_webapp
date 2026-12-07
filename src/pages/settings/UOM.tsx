@@ -103,8 +103,8 @@ export default function UOM() {
 
   const createMutation = useMutation({
     mutationFn: (payload: Record<string, unknown>) => apiEndpoints.uoms.create(payload),
-    onSuccess: () => {
-      toast({ title: "UOM added", description: `New UOM created with code ${generatedCode}.` });
+    onSuccess: (created: any) => {
+      toast({ title: "UOM added", description: `New UOM created with code ${created?.code || generatedCode}.` });
       closeForm();
       queryClient.invalidateQueries({ queryKey: ["uoms"] });
     },
@@ -240,7 +240,7 @@ export default function UOM() {
         ),
     },
     {
-      key: "actions",
+      key: "id",
       label: "Actions",
       align: "right",
       headerClassName: "text-right",

@@ -30,6 +30,7 @@ import { apiEndpoints } from "@/lib/api";
 import { ThemeScope } from "@/components/theme/ThemeScope";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { useTableSort } from "@/hooks/useTableSort";
+import { localDateString } from "@/lib/dates";
 
 const tripSchema = z.object({
   delivery_id: z.number().optional(),
@@ -42,6 +43,20 @@ const tripSchema = z.object({
 
 type TripFormData = z.infer<typeof tripSchema>;
 
+interface TripRecord {
+  id: number;
+  trip_number?: string | null;
+  trip_date?: string | null;
+  distance_km?: number | string | null;
+  estimated_fuel_cost?: number | null;
+  status?: string | null;
+  route_name?: string | null;
+  order?: { loading_number?: string } | null;
+  vehicle?: { registration_number?: string; vehicle_id?: string } | null;
+  driver?: { first_name?: string; last_name?: string } | null;
+  route?: { name?: string } | null;
+}
+
 export default function TripAssignment() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -53,17 +68,10 @@ export default function TripAssignment() {
 
   const { data: tripsData, isLoading, error: tripsError } = useQuery({
     queryKey: ["transport", "trips"],
-    queryFn: async () => {
-      const data = await apiEndpoints.transport.trips.getAll();
-      console.log("Trips data received:", data);
-      return data;
-    },
-    onError: (error: Error) => {
-      console.error("Error fetching trips:", error);
-    },
+    queryFn: () => apiEndpoints.transport.trips.getAll(),
   });
 
-  const trips = asList<Record<string, unknown>>(tripsData);
+  const trips = asList<TripRecord>(tripsData);
 
   const { data: vehiclesResponse = [] } = useQuery({
     queryKey: ["transport", "vehicles"],
@@ -91,7 +99,7 @@ export default function TripAssignment() {
       vehicle_id: undefined as unknown as number,
       driver_id: undefined as unknown as number,
       route_id: undefined as unknown as number,
-      trip_date: new Date().toISOString().split("T")[0],
+      trip_date: localDateString(),
       notes: "",
     },
   });
@@ -164,15 +172,8 @@ export default function TripAssignment() {
     });
   };
 
-  if (tripsError) {
-    console.error("Trips error:", tripsError);
-  }
-
   const tableRows = trips.map((trip) => {
-    const order = trip.order as { loading_number?: string } | undefined;
-    const vehicle = trip.vehicle as { registration_number?: string; vehicle_id?: string } | undefined;
-    const driver = trip.driver as { first_name?: string; last_name?: string } | undefined;
-    const route = trip.route as { name?: string } | undefined;
+    const { order, vehicle, driver, route } = trip;
     return {
       ...trip,
       loading_number: order?.loading_number || "-",

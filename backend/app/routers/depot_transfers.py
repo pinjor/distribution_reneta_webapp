@@ -184,7 +184,7 @@ def get_depot_transfers(
     from_depot_id: Optional[int] = Query(None, alias="from_depot_id"),
     to_depot_id: Optional[int] = Query(None, alias="to_depot_id"),
     skip: int = 0,
-    limit: int = 100,
+    limit: int = 10000,
     db: Session = Depends(get_db),
     user: Employee = Depends(require_auth),
 ):

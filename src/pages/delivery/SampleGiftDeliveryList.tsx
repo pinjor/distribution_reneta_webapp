@@ -84,21 +84,10 @@ export default function SampleGiftDeliveryList() {
   const fetchDeliveries = async () => {
     try {
       setLoading(true);
-      // In production, this would call a specific API endpoint for sample gift deliveries
-      // const result = await apiEndpoints.orderDeliveries.getSampleGiftDeliveries();
-      // For now, using mock data
-      const mockDeliveries: SampleGiftDelivery[] = [
-        { id: 1, delivery_number: "SG-2026-001", status: "Dispatched", delivery_date: "2026-04-15", recipient_name: "Dr. Mohammad Rahman", recipient_type: "Doctor", gift_type: "Product Samples", total_items: 5, total_quantity: 50 },
-        { id: 2, delivery_number: "SG-2026-002", status: "Prepared", delivery_date: "2026-04-14", recipient_name: "Green Pharmacy", recipient_type: "Chemist Shop", gift_type: "Promotional Items", total_items: 3, total_quantity: 30 },
-        { id: 3, delivery_number: "SG-2026-003", status: "Delivered", delivery_date: "2026-04-12", recipient_name: "Dr. Fatema Khatun", recipient_type: "Doctor", gift_type: "Vaccine Samples", total_items: 4, total_quantity: 40 },
-        { id: 4, delivery_number: "SG-2026-004", status: "Pending", delivery_date: "2026-04-16", recipient_name: "City Medical Store", recipient_type: "Chemist Shop", gift_type: "Product Samples", total_items: 6, total_quantity: 60 },
-        { id: 5, delivery_number: "SG-2026-005", status: "Draft", delivery_date: "2026-04-17", recipient_name: "Dr. Abdul Karim", recipient_type: "Doctor", gift_type: "Conference Kit", total_items: 2, total_quantity: 20 },
-        { id: 6, delivery_number: "SG-2026-006", status: "Dispatched", delivery_date: "2026-04-11", recipient_name: "Popular Pharmacy", recipient_type: "Chemist Shop", gift_type: "Promotional Items", total_items: 5, total_quantity: 45 },
-      ];
-      setDeliveries(mockDeliveries);
-    } catch (error) {
-      console.error("Failed to load sample gift deliveries", error);
-      toast({ title: "Unable to load sample gift deliveries", variant: "destructive" });
+      const result = await apiEndpoints.stockOut.getAll("SAMPLE_GIFT", { limit: 1000 });
+      setDeliveries(Array.isArray(result) ? result : result?.data || []);
+    } catch (error: any) {
+      toast({ title: "Unable to load sample gift deliveries", description: error?.message, variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -111,7 +100,7 @@ export default function SampleGiftDeliveryList() {
   const filteredDeliveries = deliveries.filter((delivery) => {
     const term = searchTerm.toLowerCase();
     return (
-      delivery.delivery_number.toLowerCase().includes(term) ||
+      (delivery.delivery_number || "").toLowerCase().includes(term) ||
       delivery.recipient_name?.toLowerCase().includes(term) ||
       delivery.recipient_type?.toLowerCase().includes(term) ||
       delivery.gift_type?.toLowerCase().includes(term)

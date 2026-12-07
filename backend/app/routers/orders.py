@@ -133,6 +133,7 @@ def list_orders(
     query = (
         db.query(models.Order)
         .filter(models.Order.validated == False)
+        .filter(or_(models.Order.delivery_status.is_(None), models.Order.delivery_status != Delivery.CANCELLED))
         .filter(models.Order.route_code.isnot(None))
         .filter(models.Order.route_code != "")
         .filter(exists().where(models.OrderItem.order_id == models.Order.id))

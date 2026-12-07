@@ -7,9 +7,13 @@ import { useToast } from "@/hooks/use-toast";
 import { ThemeScope } from "@/components/theme/ThemeScope";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { DeliveryStatusBadge } from "@/pages/delivery/DeliveryStatusBadge";
+import { apiEndpoints } from "@/lib/api";
+import { StockOutActions } from "@/components/delivery/StockOutActions";
 
 interface ExportDeliveryItem {
   product_name: string;
+  batch_number?: string | null;
+  expiry_date?: string | null;
   quantity: number;
   unit_value?: number;
 }
@@ -24,6 +28,11 @@ interface ExportDelivery {
   port_of_discharge?: string;
   shipping_line?: string;
   container_number?: string;
+  depot_name?: string;
+  invoice_number?: string;
+  lc_number?: string;
+  bl_number?: string;
+  cancel_reason?: string;
   items?: ExportDeliveryItem[];
 }
 
@@ -73,19 +82,20 @@ function printExportDelivery(delivery: ExportDelivery) {
     return false;
   }
 
-  const totalQuantity = delivery.items?.reduce((sum, item) => sum + item.quantity, 0) || 0;
-  const totalValue = delivery.items?.reduce((sum, item) => sum + item.quantity * (item.unit_value || 0), 0) || 0;
+  const totalQuantity = delivery.items?.reduce((sum, item) => sum + Number(item.quantity || 0), 0) || 0;
+  const totalValue = delivery.items?.reduce((sum, item) => sum + Number(item.quantity || 0) * Number(item.unit_value || 0), 0) || 0;
   const itemRows =
     !delivery.items || delivery.items.length === 0
-      ? `<tr><td colspan="5" class="center">No items</td></tr>`
+      ? `<tr><td colspan="6" class="center">No items</td></tr>`
       : delivery.items
           .map(
             (item, index) => `<tr>
               <td class="center">${index + 1}</td>
               <td>${escapeHtml(item.product_name || "—")}</td>
+              <td>${escapeHtml(item.batch_number || "—")}</td>
               <td class="right">${escapeHtml(Number(item.quantity || 0).toLocaleString())}</td>
               <td class="right">${escapeHtml(item.unit_value != null ? Number(item.unit_value).toLocaleString() : "—")}</td>
-              <td class="right">${escapeHtml((item.quantity * (item.unit_value || 0)).toLocaleString())}</td>
+              <td class="right">${escapeHtml((Number(item.quantity || 0) * Number(item.unit_value || 0)).toLocaleString())}</td>
             </tr>`,
           )
           .join("");
@@ -125,12 +135,13 @@ function printExportDelivery(delivery: ExportDelivery) {
         <p><strong>Port of Discharge:</strong> ${escapeHtml(delivery.port_of_discharge || "—")}</p>
         <p><strong>Shipping Line:</strong> ${escapeHtml(delivery.shipping_line || "—")}</p>
         <p><strong>Container:</strong> ${escapeHtml(delivery.container_number || "—")}</p>
+        <p><strong>Depot:</strong> ${escapeHtml(delivery.depot_name || "—")}</p>
         <p><strong>Total Value:</strong> ${escapeHtml(totalValue.toLocaleString())}</p>
       </div>
     </div>
     <table>
       <thead>
-        <tr><th>SL</th><th>Product Name</th><th>Quantity</th><th>Unit Value</th><th>Total Value</th></tr>
+        <tr><th>SL</th><th>Product Name</th><th>Batch</th><th>Quantity</th><th>Unit Value</th><th>Total Value</th></tr>
       </thead>
       <tbody>${itemRows}</tbody>
     </table>
@@ -169,26 +180,9 @@ export default function ExportDeliveryDetail() {
     const fetchDelivery = async () => {
       try {
         setLoading(true);
-        // Mock data
-        const mockDelivery: ExportDelivery = {
-          id: Number(id),
-          delivery_number: `EX-2025-${String(id).padStart(3, "0")}`,
-          status: "InTransit",
-          delivery_date: "2025-01-15",
-          destination_country: "USA",
-          port_of_loading: "Mumbai",
-          port_of_discharge: "Los Angeles",
-          shipping_line: "Maersk Line",
-          container_number: "MSKU1234567",
-          items: [
-            { product_name: "Paracetamol 500mg", quantity: 2000, unit_value: 25 },
-            { product_name: "Amoxicillin 250mg", quantity: 1500, unit_value: 30 },
-          ],
-        };
-        setDelivery(mockDelivery);
-      } catch (error) {
-        console.error("Failed to load export delivery", error);
-        toast({ title: "Unable to load delivery details", variant: "destructive" });
+        setDelivery(await apiEndpoints.stockOut.getById(String(id)));
+      } catch (error: any) {
+        toast({ title: "Unable to load delivery details", description: error?.message, variant: "destructive" });
       } finally {
         setLoading(false);
       }
@@ -234,12 +228,12 @@ export default function ExportDeliveryDetail() {
     );
   }
 
-  const totalQuantity = delivery.items?.reduce((sum, item) => sum + item.quantity, 0) || 0;
-  const totalValue = delivery.items?.reduce((sum, item) => sum + item.quantity * (item.unit_value || 0), 0) || 0;
+  const totalQuantity = delivery.items?.reduce((sum, item) => sum + Number(item.quantity || 0), 0) || 0;
+  const totalValue = delivery.items?.reduce((sum, item) => sum + Number(item.quantity || 0) * Number(item.unit_value || 0), 0) || 0;
   const itemRows: ItemRow[] = (delivery.items || []).map((item, index) => ({
     ...item,
     sl: index + 1,
-    line_value: item.quantity * (item.unit_value || 0),
+    line_value: Number(item.quantity || 0) * Number(item.unit_value || 0),
   }));
 
   const columns: DataTableColumn<ItemRow>[] = [
@@ -248,6 +242,17 @@ export default function ExportDeliveryDetail() {
       key: "product_name",
       label: "Product name",
       render: (val) => <span className="font-medium text-[#172B4D] dark:text-[#F1F5F9]">{String(val || "—")}</span>,
+    },
+    {
+      key: "batch_number",
+      label: "Batch",
+      render: (val) => (val ? <span className="font-mono text-[12px]">{String(val)}</span> : <span className="text-[#94A3B8]">On approval</span>),
+    },
+    {
+      key: "expiry_date",
+      label: "Expiry",
+      className: "whitespace-nowrap tabular-nums",
+      render: (val) => (val ? new Date(String(val)).toLocaleDateString() : "—"),
     },
     {
       key: "quantity",
@@ -306,6 +311,9 @@ export default function ExportDeliveryDetail() {
             {infoItem("Total items", String(delivery.items?.length || 0))}
             {infoItem("Total quantity", totalQuantity.toLocaleString())}
             {infoItem("Total value", totalValue.toLocaleString())}
+            {infoItem("Depot", delivery.depot_name || "—")}
+            {delivery.invoice_number ? infoItem("Invoice", delivery.invoice_number) : null}
+            {delivery.cancel_reason ? infoItem("Cancel reason", delivery.cancel_reason) : null}
           </div>
         </motion.div>
 
@@ -333,6 +341,7 @@ export default function ExportDeliveryDetail() {
           <Button type="button" variant="ntSecondary" onClick={() => navigate("/delivery/export")}>
             Back
           </Button>
+          <StockOutActions delivery={delivery} issuedStatus="Shipped" onChanged={setDelivery} />
         </div>
       </div>
     </ThemeScope>

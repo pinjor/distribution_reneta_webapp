@@ -8,7 +8,12 @@ from sqlalchemy.orm import Session
 
 from app.models import Order, OrderItem, Product, Customer, Depot
 from app.models_platform import AuditLog, IntegrationFailure, OrderValidationRun, PromotionUsageLog, SyncQueue
-from app.services.status_service import OPEN_COLLECTION_CODES, collection_code_of, collection_filter_values, collection_label
+from app.services.status_service import collection_code_of, collection_label
+from app.services.launch_reports import (
+    report_batch_stock, report_collections_by_person, report_daily_sales, report_delivery_performance,
+    report_failed_delivery, report_near_expiry, report_outstanding_by_customer, report_pending_collection,
+    report_product_sales, report_stock_out_tracking,
+)
 
 
 ReportHandler = Callable[[Session, Dict[str, Any]], Dict[str, Any]]
@@ -16,34 +21,6 @@ ReportHandler = Callable[[Session, Dict[str, Any]], Dict[str, Any]]
 
 def _filters(kwargs: Dict[str, Any]) -> Dict[str, Any]:
     return {k: v for k, v in kwargs.items() if v is not None}
-
-
-def report_daily_sales(db: Session, params: Dict[str, Any]) -> Dict[str, Any]:
-    depot_code = params.get("depot_code")
-    q = db.query(
-        Order.depot_code,
-        func.count(Order.id).label("order_count"),
-        func.sum(Order.collected_amount).label("collected"),
-    ).filter(Order.validated == True)
-    if depot_code:
-        q = q.filter(Order.depot_code == depot_code)
-    rows = q.group_by(Order.depot_code).all()
-    return {"report": "daily_sales_by_depot", "rows": [
-        {"depot_code": r.depot_code, "order_count": r.order_count, "collected": float(r.collected or 0)}
-        for r in rows
-    ]}
-
-
-def report_product_sales(db: Session, params: Dict[str, Any]) -> Dict[str, Any]:
-    rows = db.query(
-        OrderItem.product_code,
-        OrderItem.product_name,
-        func.sum(OrderItem.quantity).label("qty"),
-    ).group_by(OrderItem.product_code, OrderItem.product_name).limit(500).all()
-    return {"report": "product_wise_sales", "rows": [
-        {"product_code": r.product_code, "product_name": r.product_name, "quantity": float(r.qty or 0)}
-        for r in rows
-    ]}
 
 
 def report_unfulfilled_gap(db: Session, params: Dict[str, Any]) -> Dict[str, Any]:
@@ -61,34 +38,20 @@ def report_unfulfilled_gap(db: Session, params: Dict[str, Any]) -> Dict[str, Any
     ]}
 
 
-def report_batch_stock(db: Session, params: Dict[str, Any]) -> Dict[str, Any]:
-    from app.models import ProductItemStockDetail
-    rows = db.query(ProductItemStockDetail).limit(1000).all()
-    return {"report": "batch_wise_stock", "rows": [
-        {"batch_no": r.batch_no, "qty": float(r.available_quantity or 0), "expiry": str(r.expiry_date)}
-        for r in rows
-    ]}
-
-
-def report_near_expiry(db: Session, params: Dict[str, Any]) -> Dict[str, Any]:
-    from app.models import ProductItemStockDetail
-    threshold = date.today() + timedelta(days=90)
-    rows = db.query(ProductItemStockDetail).filter(
-        ProductItemStockDetail.expiry_date <= threshold,
-        ProductItemStockDetail.available_quantity > 0,
-    ).limit(500).all()
-    return {"report": "near_expiry_alert", "rows": [
-        {"batch_no": r.batch_no, "expiry": str(r.expiry_date), "qty": float(r.available_quantity or 0)}
-        for r in rows
-    ]}
-
-
 def report_collection_summary(db: Session, params: Dict[str, Any]) -> Dict[str, Any]:
-    rows = db.query(
+    from app.services.launch_reports import _date
+    q = db.query(
         Order.collection_status,
         func.count(Order.id),
         func.sum(Order.collected_amount),
-    ).group_by(Order.collection_status).all()
+    ).filter(Order.delivery_approved_at.isnot(None))
+    if params.get("depot_code"):
+        q = q.filter(Order.depot_code == params["depot_code"])
+    if _date(params.get("date_from")):
+        q = q.filter(Order.delivery_date >= _date(params.get("date_from")))
+    if _date(params.get("date_to")):
+        q = q.filter(Order.delivery_date <= _date(params.get("date_to")))
+    rows = q.group_by(Order.collection_status).all()
     # Merge legacy spellings into the canonical statuses before reporting.
     merged: Dict[str, Dict[str, Any]] = {}
     for status_value, count, amount in rows:
@@ -98,16 +61,6 @@ def report_collection_summary(db: Session, params: Dict[str, Any]) -> Dict[str, 
         entry["amount"] += Decimal(str(amount or 0))
     return {"report": "collection_summary", "rows": [
         {**e, "amount": float(e["amount"])} for e in merged.values()
-    ]}
-
-
-def report_pending_collection(db: Session, params: Dict[str, Any]) -> Dict[str, Any]:
-    orders = db.query(Order).filter(
-        Order.collection_status.in_(collection_filter_values(*OPEN_COLLECTION_CODES))
-    ).limit(500).all()
-    return {"report": "pending_collection", "rows": [
-        {"memo": o.memo_number, "customer": o.customer_name, "pending": float(o.pending_amount or 0)}
-        for o in orders
     ]}
 
 
@@ -158,20 +111,24 @@ def report_zero_discrepancy_day_end(db: Session, params: Dict[str, Any]) -> Dict
 
 
 def _placeholder(report_id: str, name: str) -> ReportHandler:
+    """Not built yet. Hidden from the Report Center list (see visible_reports)."""
     def handler(db: Session, params: Dict[str, Any]) -> Dict[str, Any]:
         return {
             "report": report_id,
             "name": name,
             "rows": [],
             "data_ready": True,
-            "message": "Schema ready; awaiting transaction population for full analytics",
+            "message": "This report is not available yet",
         }
+    handler.is_placeholder = True  # type: ignore[attr-defined]
     return handler
 
 
 REPORT_REGISTRY: Dict[str, Dict[str, Any]] = {
     "daily_sales_by_depot": {"name": "Daily Sales Summary by Depot/Region", "handler": report_daily_sales, "category": "sales"},
     "product_wise_sales": {"name": "Product-wise Sales Analysis", "handler": report_product_sales, "category": "sales"},
+    "outstanding_by_customer": {"name": "Outstanding by Customer", "handler": report_outstanding_by_customer, "category": "finance"},
+    "collections_by_person": {"name": "Collections by Collection Person", "handler": report_collections_by_person, "category": "finance"},
     "target_vs_achievement": {"name": "Target vs Achievement", "handler": _placeholder("target_vs_achievement", "Target vs Achievement"), "category": "sales"},
     "order_source_analysis": {"name": "Order Source Analysis", "handler": _placeholder("order_source_analysis", "Order Source Analysis"), "category": "sales"},
     "bonus_scheme_utilization": {"name": "Bonus & Scheme Utilization", "handler": report_promotion_utilization, "category": "sales"},
@@ -191,9 +148,9 @@ REPORT_REGISTRY: Dict[str, Dict[str, Any]] = {
     "stock_valuation": {"name": "Stock Valuation", "handler": _placeholder("stock_valuation", "Stock Valuation"), "category": "inventory"},
     "warehouse_space_utilization": {"name": "Warehouse Space Utilization", "handler": _placeholder("warehouse_space_utilization", "Warehouse Space Utilization"), "category": "inventory"},
     "dex_activity_log": {"name": "DEX Activity Log", "handler": report_audit_trail, "category": "field"},
-    "failed_delivery": {"name": "Failed Delivery Report", "handler": _placeholder("failed_delivery", "Failed Delivery Report"), "category": "field"},
+    "failed_delivery": {"name": "Failed Delivery Report", "handler": report_failed_delivery, "category": "field"},
     "productivity_per_route": {"name": "Productivity per Route", "handler": _placeholder("productivity_per_route", "Productivity per Route"), "category": "field"},
-    "delivery_success_rate": {"name": "Delivery Success Rate", "handler": _placeholder("delivery_success_rate", "Delivery Success Rate"), "category": "field"},
+    "delivery_success_rate": {"name": "Delivery Success Rate", "handler": report_delivery_performance, "category": "field"},
     "reason_code_analysis": {"name": "Reason-Code Analysis", "handler": _placeholder("reason_code_analysis", "Reason-Code Analysis"), "category": "field"},
     "amended_delivery": {"name": "Amended Delivery Report", "handler": _placeholder("amended_delivery", "Amended Delivery Report"), "category": "field"},
     "postponed_delivery_schedule": {"name": "Postponed Delivery Schedule", "handler": _placeholder("postponed_delivery_schedule", "Postponed Delivery Schedule"), "category": "field"},
@@ -217,7 +174,7 @@ REPORT_REGISTRY: Dict[str, Dict[str, Any]] = {
     "user_audit_trail": {"name": "User Audit Trail", "handler": report_audit_trail, "category": "logistics"},
     "barcode_scan_success": {"name": "Barcode Scan Success Report", "handler": _placeholder("barcode_scan_success", "Barcode Scan Success Report"), "category": "logistics"},
     "route_merge_split_log": {"name": "Route Merging/Splitting Log", "handler": _placeholder("route_merge_split_log", "Route Merging/Splitting Log"), "category": "logistics"},
-    "commercial_sample_tracking": {"name": "Commercial Sample Tracking", "handler": _placeholder("commercial_sample_tracking", "Commercial Sample Tracking"), "category": "logistics"},
+    "commercial_sample_tracking": {"name": "Sample/Gift and Export Issues", "handler": report_stock_out_tracking, "category": "logistics"},
     "labor_productivity": {"name": "Labor Productivity Report", "handler": _placeholder("labor_productivity", "Labor Productivity Report"), "category": "logistics"},
     "hardware_health": {"name": "Hardware Health Report", "handler": _placeholder("hardware_health", "Hardware Health Report"), "category": "logistics"},
     "sync_failure": {"name": "Sync Failure Report", "handler": report_sync_failures, "category": "logistics"},
@@ -236,6 +193,23 @@ REPORT_REGISTRY: Dict[str, Dict[str, Any]] = {
     "route_profitability": {"name": "Route-wise Profitability Report", "handler": _placeholder("route_profitability", "Route-wise Profitability Report"), "category": "cost"},
     "high_cost_route_alert": {"name": "High-Cost Route Exception Alert", "handler": _placeholder("high_cost_route_alert", "High-Cost Route Exception Alert"), "category": "cost"},
 }
+
+
+# Launch set (docs/PRD.md): date and depot filtered, depot-scoped for non-admins. The other
+# entries stay registered for later but are neither listed nor runnable from the Report Center.
+LAUNCH_REPORTS = (
+    "daily_sales_by_depot", "product_wise_sales", "outstanding_by_customer", "pending_collection",
+    "collections_by_person", "collection_summary", "batch_wise_stock", "near_expiry_alert",
+    "delivery_success_rate", "failed_delivery", "commercial_sample_tracking",
+)
+
+
+def visible_reports() -> Dict[str, Dict[str, Any]]:
+    """The launch reports, in the registry's order."""
+    return {
+        rid: meta for rid, meta in REPORT_REGISTRY.items()
+        if rid in LAUNCH_REPORTS and not getattr(meta["handler"], "is_placeholder", False)
+    }
 
 
 def run_report(db: Session, report_id: str, params: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:

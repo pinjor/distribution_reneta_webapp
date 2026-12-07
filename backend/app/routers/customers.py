@@ -4,6 +4,7 @@ from typing import List
 from app.database import get_db
 from app.models import Customer
 from app.schemas import CustomerCreate, Customer as CustomerSchema
+from app.services.master_code_service import assign_code
 
 router = APIRouter()
 
@@ -46,7 +47,7 @@ def generate_customer_code(db: Session) -> str:
     return code
 
 @router.get("/", response_model=List[CustomerSchema])
-def get_customers(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
+def get_customers(skip: int = 0, limit: int = 10000, db: Session = Depends(get_db)):
     customers = db.query(Customer).offset(skip).limit(limit).all()
     return customers
 
@@ -61,13 +62,8 @@ def get_customer_by_code(code: str, db: Session = Depends(get_db)):
 def create_customer(customer: CustomerCreate, db: Session = Depends(get_db)):
     customer_data = customer.model_dump()
     
-    # Auto-generate code if not provided
-    if not customer_data.get("code"):
-        customer_data["code"] = generate_customer_code(db)
-    else:
-        # Check if provided code already exists
-        if db.query(Customer).filter(Customer.code == customer_data["code"]).first():
-            raise HTTPException(status_code=400, detail=f"Customer with code {customer_data['code']} already exists")
+    # Empty or taken auto code (CUST-NNNN): the next free one. A typed custom code must be unique.
+    customer_data["code"] = assign_code(db, Customer.code, "CUST", customer_data.get("code"), "Customer")
 
     if not customer_data.get("sold_to_party"):
         customer_data["sold_to_party"] = customer_data.get("address")

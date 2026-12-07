@@ -39,7 +39,7 @@ def generate_uom_code(db: Session) -> str:
     return code
 
 @router.get("/", response_model=List[UOMSchema])
-def get_uoms(skip: int = 0, limit: int = 100, include_inactive: bool = False, db: Session = Depends(get_db)):
+def get_uoms(skip: int = 0, limit: int = 10000, include_inactive: bool = False, db: Session = Depends(get_db)):
     query = db.query(UOM)
     if not include_inactive:
         query = query.filter(UOM.is_active == True)

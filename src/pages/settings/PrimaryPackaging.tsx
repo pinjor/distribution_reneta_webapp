@@ -104,8 +104,8 @@ export default function PrimaryPackaging() {
 
   const createMutation = useMutation({
     mutationFn: (payload: Record<string, unknown>) => apiEndpoints.primaryPackagings.create(payload),
-    onSuccess: () => {
-      toast({ title: "Primary Packaging added", description: `New Primary Packaging created with code ${generatedCode}.` });
+    onSuccess: (created: any) => {
+      toast({ title: "Primary Packaging added", description: `New Primary Packaging created with code ${created?.code || generatedCode}.` });
       closeForm();
       queryClient.invalidateQueries({ queryKey: ["primary-packagings"] });
     },
@@ -241,7 +241,7 @@ export default function PrimaryPackaging() {
         ),
     },
     {
-      key: "actions",
+      key: "id",
       label: "Actions",
       align: "right",
       headerClassName: "text-right",

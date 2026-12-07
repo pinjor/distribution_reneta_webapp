@@ -25,7 +25,7 @@ def list_audit_logs(
     date_from: Optional[datetime] = None,
     date_to: Optional[datetime] = None,
     skip: int = Query(0, ge=0),
-    limit: int = Query(100, ge=1, le=500),
+    limit: int = Query(100, ge=1, le=5000),
 ):
     q = db.query(AuditLog)
     if (user.role or "").lower() != "admin" and user.depot_id:

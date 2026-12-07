@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { NAVY_TEAL_SCOPE_CLASS } from "@/lib/navyTealTheme";
 import { cn } from "@/lib/utils";
+import { localDateString } from "@/lib/dates";
 
 interface DeliveryItem {
   key: string;
@@ -69,7 +70,7 @@ export default function DepotDeliveryForm() {
 
   const [form, setForm] = useState({
     transferNumber: "",
-    transferDate: new Date().toISOString().split("T")[0],
+    transferDate: localDateString(),
     fromDepotId: "",
     toDepotId: "",
     vehicleId: "",
@@ -100,15 +101,6 @@ export default function DepotDeliveryForm() {
       setVehicles(vehiclesData);
       const driversData = Array.isArray(driversRes) ? driversRes : driversRes?.data || [];
       setDrivers(driversData);
-
-      console.log("Loaded data:", {
-        depots: depots.length,
-        products: allProducts.length,
-        vehicles: vehiclesData.length,
-        drivers: driversData.length,
-      });
-      console.log("Drivers response:", driversRes);
-      console.log("Drivers data:", driversData);
     } catch (error) {
       console.error("Failed to load master data", error);
       toast({ title: "Unable to load master data", variant: "destructive" });
@@ -457,7 +449,6 @@ export default function DepotDeliveryForm() {
                     <Select
                       value={form.vehicleId || undefined}
                       onValueChange={(value) => {
-                        console.log("Vehicle selected:", value);
                         setForm((prev) => ({ ...prev, vehicleId: value }));
                       }}
                       disabled={loading || vehicles.length === 0}
@@ -494,7 +485,6 @@ export default function DepotDeliveryForm() {
                     <Select
                       value={form.driverId || undefined}
                       onValueChange={(value) => {
-                        console.log("Driver selected:", value);
                         setForm((prev) => ({ ...prev, driverId: value }));
                       }}
                       disabled={loading}
@@ -625,7 +615,6 @@ export default function DepotDeliveryForm() {
                 <Select
                   value={itemDraft.productId || undefined}
                   onValueChange={(value) => {
-                    console.log("Product selected:", value);
                     setItemDraft((prev) => ({
                       ...prev,
                       productId: value,

@@ -6,13 +6,14 @@ from app.models import Depot, Employee
 from app.schemas import DepotCreate, DepotUpdate, Depot as DepotSchema
 from app.core.deps import require_auth
 from app.core.depot_scope import apply_depot_self_filter
+from app.services.master_code_service import assign_code
 
 router = APIRouter()
 
 @router.get("/", response_model=List[DepotSchema])
 def get_depots(
     skip: int = 0,
-    limit: int = 100,
+    limit: int = 10000,
     db: Session = Depends(get_db),
     user: Employee = Depends(require_auth),
 ):
@@ -29,7 +30,9 @@ def get_depot(depot_id: int, db: Session = Depends(get_db)):
 
 @router.post("/", response_model=DepotSchema)
 def create_depot(depot: DepotCreate, db: Session = Depends(get_db)):
-    db_depot = Depot(**depot.model_dump())
+    data = depot.model_dump()
+    data["code"] = assign_code(db, Depot.code, "DEPOT", data.get("code"), "Depot")
+    db_depot = Depot(**data)
     db.add(db_depot)
     db.commit()
     db.refresh(db_depot)

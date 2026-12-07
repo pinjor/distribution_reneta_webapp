@@ -93,20 +93,24 @@ Moved to later phases:
 
 Notes:
 - A customer return of delivered goods brings stock back but does not yet reduce what the customer owes (credit note). Phase 5 receivables will add the credit note.
-- Product receipt numbers are still timestamp-based (unique key protects them); move to `numbering_service` with the Phase 4 server-generated codes.
+- ~~Product receipt numbers are still timestamp-based~~ (done in Phase 4: RCV-YYYYMMDD-NNNN)
 
 ## Phase 4: Web completion
-- [ ] WEB-01 Sample/Gift + Export backend + screens connected
-- [ ] WEB-10 remaining fake handlers wired; superseded screens hidden from menu (WEB-17)
-- [ ] WEB-02 fake fallbacks removed
-- [ ] WEB-03/15 server search and paging (pickers, settings, audit, trips, expenses)
-- [ ] WEB-04 server-generated codes
-- [ ] WEB-07/08/09/12 form validation, confirm dialogs, busy states
-- [ ] DATA-22 local-date helper everywhere
-- [ ] WEB-05/06/13 downloads, CSV export, print layout
-- [ ] WEB-11/14/18 TypeScript zero errors (enforced in build), cleanup, code-splitting
-- [ ] FLOW-07 launch reports implemented; placeholders hidden
-- [ ] WEB-16 dashboard widgets from API
+- [x] WEB-01 Sample/Gift + Export: `stock_out_deliveries` (migration `0006`), `/api/stock-out` (list, create, approve, deliver, cancel). Approve issues stock earliest expiry first (named batch honoured, expired/short-shelf-life refused) through `StockMovementService`; no cash. Status Pending → Dispatched (sample) / Shipped (export) → Delivered; Cancelled (reason, Pending only). Numbers SG-/EX-YYYYMMDD-NNNN. List/Form/Detail pages on real data with Approve / Mark Delivered / Cancel
+- [x] WEB-10 fake handlers wired (cycle count, receive confirm, challan print, report export, stock issuance filter, adjustment mock seed removed); superseded screens hidden from menu (WEB-17), code kept
+- [x] WEB-02 `masterData.ts` fallbacks removed; errors shown as toasts
+- [x] WEB-03/15 list endpoints default to 10,000 rows (was 100, which hid records in pickers and settings); audit logs page in 500-row pages with "Load more" up to 5,000. True server-side search can follow if the real data outgrows this
+- [x] WEB-04 server-generated codes (companies, depots, vendors, customers, employees, drivers) via `master_code_service`: a taken auto code moves to the next free one, a typed duplicate is refused. Product receipt numbers now RCV-YYYYMMDD-NNNN from `numbering_service`
+- [x] WEB-07/08/09/12 order line rules (qty > 0, discount 0–100, no negatives) in API and OrderEntry (edit-to-0 bug fixed); confirm dialogs; Cancel order dialog; deposit form fills total from undeposited cash and computes remaining; Reconciliation review dialog with variance resolve + Verify
+- [x] DATA-22 `localDateString()` replaces `toISOString().split("T")[0]`
+- [x] WEB-05/06/13 one authenticated download helper (no localhost fallbacks); Report Center CSV export with date range and depot filters; print pages render outside the main layout
+- [x] WEB-11/14/18 TypeScript 0 errors and `tsc` enforced in `npm run build`; debug logs removed; routes code-split (main chunk 636 kB, was ~2.1 MB)
+- [x] FLOW-07 11 launch reports (`launch_reports.py`): daily sales by depot, product sales, collections by person, outstanding by customer, pending collection, batch stock, near-expiry, delivery performance, failed delivery, sample/gift and export issues, collection summary. Placeholders hidden from the list and return 404
+- [x] WEB-16 dashboard stock by depot, expiry alerts and notifications (expiry, returns to verify, deposits to approve, stock-out to approve) from `/api/dashboard`
+- [x] Tests: `tests/test_stock_out.py`, `tests/test_phase4_web.py`; full suite 115 passed; tsc 0, vitest 15 passed, build OK; lifecycle-check 25/25
+
+Notes:
+- To confirm with owner: free goods on a short delivery (currently paid goods are delivered first, free goods last); the launch report list (PRD §8).
 
 ## Phase 5: New backend capabilities
 - [ ] Excel/CSV import with validate → preview → commit (products, prices, customers/chemists, routes/stops, employees, opening stock)

@@ -13,7 +13,7 @@ router = APIRouter()
 @router.get("/")
 def get_invoices(
     skip: int = 0,
-    limit: int = 100,
+    limit: int = 10000,
     db: Session = Depends(get_db),
     user: Employee = Depends(require_auth),
 ):

@@ -41,21 +41,32 @@ function actionTone(action?: string) {
   return "bg-[#F8FAFC] text-[#475569] dark:bg-[#1B283B] dark:text-[#A9B8CC]";
 }
 
+const PAGE_SIZE = 500;
+const MAX_ROWS = 5000;
+
 export default function AuditLogsPage() {
   const reduceMotion = useReducedMotion();
   const [entityType, setEntityType] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
+  // Newest first; "Load more" fetches older records (server maximum 5000 per request).
+  const [limit, setLimit] = useState(PAGE_SIZE);
+
+  useEffect(() => {
+    setLimit(PAGE_SIZE);
+  }, [entityType]);
 
   useEffect(() => {
     document.title = "Audit Logs | Renata";
   }, []);
 
   const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
-    queryKey: ["audit-logs", entityType],
+    queryKey: ["audit-logs", entityType, limit],
+    placeholderData: (previous) => previous,
     queryFn: async () => {
-      const result = (await apiEndpoints.auditLogs.list(
-        entityType ? { entity_type: entityType } : undefined,
-      )) as AuditLogListResponse | AuditLog[];
+      const result = (await apiEndpoints.auditLogs.list({
+        ...(entityType ? { entity_type: entityType } : {}),
+        limit,
+      })) as AuditLogListResponse | AuditLog[];
       if (Array.isArray(result)) {
         return { total: result.length, items: result };
       }
@@ -153,10 +164,23 @@ export default function AuditLogsPage() {
               />
             }
             toolbarActions={
-              <Button type="button" variant="ntSecondary" className="!h-8" onClick={() => refetch()} disabled={isFetching}>
-                {isFetching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-                Refresh
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                {items.length < total && limit < MAX_ROWS ? (
+                  <Button
+                    type="button"
+                    variant="ntSecondary"
+                    className="!h-8"
+                    onClick={() => setLimit((value) => Math.min(value + PAGE_SIZE, MAX_ROWS))}
+                    disabled={isFetching}
+                  >
+                    Load more ({items.length} of {total})
+                  </Button>
+                ) : null}
+                <Button type="button" variant="ntSecondary" className="!h-8" onClick={() => refetch()} disabled={isFetching}>
+                  {isFetching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                  Refresh
+                </Button>
+              </div>
             }
             data={filtered}
             columns={columns}

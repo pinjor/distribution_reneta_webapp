@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.deps import require_permission
 from app.database import get_db
 from app.models import Employee
-from app.services.report_registry import REPORT_REGISTRY, run_report
+from app.services.report_registry import run_report, visible_reports
 
 router = APIRouter()
 
@@ -19,7 +19,7 @@ router = APIRouter()
 def list_reports(user: Employee = Depends(require_permission("reports.read"))):
     return [
         {"id": rid, "name": meta["name"], "category": meta["category"]}
-        for rid, meta in REPORT_REGISTRY.items()
+        for rid, meta in visible_reports().items()
     ]
 
 
@@ -44,6 +44,8 @@ def get_report(
     db: Session = Depends(get_db),
     user: Employee = Depends(require_permission("reports.read")),
 ):
+    if report_id not in visible_reports():
+        raise HTTPException(status_code=404, detail=f"Unknown report: {report_id}")
     params = _report_params(db, user, depot_code=depot_code, order_id=order_id, date_from=date_from, date_to=date_to)
     try:
         return run_report(db, report_id, params)
@@ -61,6 +63,8 @@ def export_report_csv(
     db: Session = Depends(get_db),
     user: Employee = Depends(require_permission("reports.export")),
 ):
+    if report_id not in visible_reports():
+        raise HTTPException(status_code=404, detail=f"Unknown report: {report_id}")
     params = _report_params(db, user, depot_code=depot_code, order_id=order_id, date_from=date_from, date_to=date_to)
     try:
         data = run_report(db, report_id, params)

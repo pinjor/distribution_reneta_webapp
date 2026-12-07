@@ -25,7 +25,7 @@ def generate_doctor_code(db: Session) -> str:
 
 
 @router.get("/", response_model=List[DoctorSchema])
-def get_doctors(skip: int = 0, limit: int = 100, include_inactive: bool = False, db: Session = Depends(get_db)):
+def get_doctors(skip: int = 0, limit: int = 10000, include_inactive: bool = False, db: Session = Depends(get_db)):
     query = db.query(Doctor)
     if not include_inactive:
         query = query.filter(Doctor.is_active == True)

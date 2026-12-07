@@ -9,6 +9,7 @@ from app.core.deps import require_auth
 from app.core.depot_scope import apply_depot_id_filter, is_admin
 from app.core.permissions import ASSIGNABLE_ROLES
 from app.services.audit_service import AuditService
+from app.services.master_code_service import assign_code
 
 router = APIRouter()
 
@@ -70,7 +71,7 @@ def list_login_roles(user: Employee = Depends(require_auth)):
 @router.get("/", response_model=List[EmployeeSchema])
 def get_employees(
     skip: int = 0,
-    limit: int = 100,
+    limit: int = 10000,
     db: Session = Depends(get_db),
     user: Employee = Depends(require_auth),
 ):
@@ -91,8 +92,7 @@ def create_employee(employee: EmployeeCreate, db: Session = Depends(get_db), use
     if data["role"] == "admin" and not is_admin(user):
         raise HTTPException(status_code=403, detail="Only an administrator can create another administrator")
     _check_unique_contacts(db, data["email"], data["phone"])
-    if db.query(Employee).filter(Employee.employee_id == data["employee_id"]).first():
-        raise HTTPException(status_code=400, detail="Employee ID already exists")
+    data["employee_id"] = assign_code(db, Employee.employee_id, "EMP", data.get("employee_id"), "Employee")
     if data.get("is_blocked") is None:
         data["is_blocked"] = False
 

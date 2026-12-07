@@ -10,6 +10,32 @@ interface MainLayoutProps {
   children: React.ReactNode;
 }
 
+/** Same login guard as MainLayout, without the sidebar and header, so printed pages show only the document. */
+export function PrintLayout({ children }: MainLayoutProps) {
+  const { isAuthenticated, isLoading } = useAuth();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated) {
+      navigate("/login", { replace: true });
+    }
+  }, [isAuthenticated, isLoading, navigate]);
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <LoadingSpinner size="lg" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return null;
+  }
+
+  return <div className="min-h-screen bg-background p-6 print:bg-white print:p-0">{children}</div>;
+}
+
 export function MainLayout({ children }: MainLayoutProps) {
   const { isAuthenticated, isLoading } = useAuth();
   const navigate = useNavigate();

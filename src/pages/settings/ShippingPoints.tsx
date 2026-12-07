@@ -272,7 +272,7 @@ export default function ShippingPoints() {
         ),
     },
     {
-      key: "actions",
+      key: "id",
       label: "Actions",
       align: "right",
       headerClassName: "text-right",

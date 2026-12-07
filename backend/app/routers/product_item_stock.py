@@ -24,7 +24,7 @@ router = APIRouter()
 @router.get("/", response_model=List[ProductItemStockSchema])
 def get_product_item_stock(
     skip: int = 0,
-    limit: int = 100,
+    limit: int = 10000,
     product_id: Optional[int] = Query(None),
     depot_id: Optional[int] = Query(None),
     db: Session = Depends(get_db),

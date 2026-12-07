@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
+  Eye,
   FileText,
   GitCompare,
   ListFilter,
@@ -118,6 +119,261 @@ function InfoRow({ label, value }: { label: string; value: ReactNode }) {
       <p className="text-[11px] text-[#64748B] dark:text-[#A9B8CC]">{label}</p>
       <p className="mt-0.5 truncate text-[13px] font-medium text-[#172B4D] dark:text-[#F1F5F9]">{value}</p>
     </div>
+  );
+}
+
+interface ReconLine {
+  id: number;
+  invoice_no?: string | null;
+  delivered_value?: number | string | null;
+  collected_value?: number | string | null;
+  adjustment_value?: number | string | null;
+  variance_amount?: number | string | null;
+  collection_status?: string | null;
+  delivery_status?: string | null;
+}
+
+interface ReconVariance {
+  id: number;
+  variance_type: string;
+  variance_amount?: number | string | null;
+  reason?: string | null;
+  resolution_status?: string | null;
+}
+
+/** Review one run: memo lines, variances (resolve each with a note) and Verify (sends it for approval). */
+function ReviewDialog({
+  runId,
+  onOpenChange,
+  onChanged,
+}: {
+  runId: number | null;
+  onOpenChange: (open: boolean) => void;
+  onChanged: () => void;
+}) {
+  const { toast } = useToast();
+  const [notes, setNotes] = useState<Record<number, string>>({});
+
+  const detail = useQuery({
+    queryKey: ["reconciliation-detail", runId],
+    enabled: runId !== null,
+    queryFn: async () => {
+      const res = await apiEndpoints.reconciliation.get(runId as number);
+      return res as { run: ReconciliationRun; lines: ReconLine[]; variances: ReconVariance[] };
+    },
+  });
+
+  useEffect(() => {
+    if (runId !== null) setNotes({});
+  }, [runId]);
+
+  const resolveMutation = useMutation({
+    mutationFn: ({ varianceId, note }: { varianceId: number; note: string }) =>
+      apiEndpoints.reconciliation.resolveVariance(runId as number, varianceId, note),
+    onSuccess: () => {
+      toast({ title: "Variance resolved" });
+      detail.refetch();
+      onChanged();
+    },
+    onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const verifyMutation = useMutation({
+    mutationFn: () => apiEndpoints.reconciliation.verify(runId as number),
+    onSuccess: () => {
+      toast({ title: "Reconciliation verified", description: "It is now waiting for approval." });
+      onChanged();
+      onOpenChange(false);
+    },
+    onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const run = detail.data?.run || null;
+  const lines = detail.data?.lines || [];
+  const variances = detail.data?.variances || [];
+  const status = run ? statusValue(run) : "";
+  const canVerify = ["DRAFT", "PENDING_VERIFICATION", "REJECTED"].includes(status);
+  const openVariances = variances.filter((v) => (v.resolution_status || "OPEN") === "OPEN");
+  const busy = resolveMutation.isPending || verifyMutation.isPending;
+
+  return (
+    <Dialog open={runId !== null} onOpenChange={(next) => !busy && onOpenChange(next)}>
+      <DialogContent
+        className={cn(
+          NAVY_TEAL_SCOPE_CLASS,
+          "flex max-h-[85vh] w-[calc(100%-1.5rem)] max-w-[760px] flex-col gap-0 overflow-hidden rounded-[20px] border border-[#E3EAF3] p-0 shadow-[0_24px_48px_rgba(15,23,42,0.16)] dark:border-[#2C3B50] dark:bg-[#151F30]",
+        )}
+      >
+        <div className="shrink-0 border-b border-[#E3EAF3] px-5 py-4 dark:border-[#2C3B50]">
+          <DialogHeader className="space-y-0 text-left">
+            <div className="flex items-start gap-3 pr-6">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
+                <Scale className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <DialogTitle className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+                  Review {run?.reconciliation_no || "reconciliation"}
+                </DialogTitle>
+                <DialogDescription className="mt-1 text-sm leading-relaxed text-[#64748B] dark:text-[#A9B8CC]">
+                  Loading {run?.loading_number || "—"} · {statusLabel(status)}
+                </DialogDescription>
+              </div>
+            </div>
+          </DialogHeader>
+        </div>
+
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          {detail.isLoading ? (
+            <div className="flex items-center gap-2 text-sm text-[#64748B]">
+              <Loader2 className="h-4 w-4 animate-spin" /> Loading...
+            </div>
+          ) : detail.isError ? (
+            <p className="text-sm text-[#B91C1C]">{(detail.error as Error)?.message || "Unable to load reconciliation"}</p>
+          ) : run ? (
+            <>
+              <div className="grid grid-cols-2 gap-3 rounded-xl border border-[#E3EAF3] bg-[#F8FBFF] p-3 sm:grid-cols-4 dark:border-[#2C3B50] dark:bg-[#1B283B]">
+                <InfoRow label="Delivered" value={formatMoney(money(run.total_delivered_value))} />
+                <InfoRow label="Collected" value={formatMoney(money(run.total_collection_value))} />
+                <InfoRow label="Cash in hand" value={formatMoney(money(run.cash_in_hand))} />
+                <InfoRow
+                  label="Variance"
+                  value={
+                    <span className={Math.abs(money(run.variance_amount)) > 0.01 ? "text-[#B91C1C]" : "text-[#15803D]"}>
+                      {formatMoney(money(run.variance_amount))}
+                    </span>
+                  }
+                />
+              </div>
+
+              <div>
+                <p className="mb-2 text-[13px] font-semibold text-[#172B4D] dark:text-[#F1F5F9]">Memos ({lines.length})</p>
+                <div className="overflow-x-auto rounded-xl border border-[#E3EAF3] dark:border-[#2C3B50]">
+                  <table className="w-full text-[12px]">
+                    <thead className="bg-[#F8FAFC] text-left text-[#64748B] dark:bg-[#1B283B]">
+                      <tr>
+                        <th className="px-3 py-2 font-semibold">Memo</th>
+                        <th className="px-3 py-2 text-right font-semibold">Delivered</th>
+                        <th className="px-3 py-2 text-right font-semibold">Collected</th>
+                        <th className="px-3 py-2 text-right font-semibold">Receivable</th>
+                        <th className="px-3 py-2 text-right font-semibold">Variance</th>
+                        <th className="px-3 py-2 font-semibold">Collection</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {lines.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="px-3 py-3 text-center text-[#64748B]">No memos</td>
+                        </tr>
+                      ) : (
+                        lines.map((line) => (
+                          <tr key={line.id} className="border-t border-[#E3EAF3] dark:border-[#2C3B50]">
+                            <td className="px-3 py-2 font-mono">{line.invoice_no || "—"}</td>
+                            <td className="px-3 py-2 text-right tabular-nums">{formatMoney(money(line.delivered_value))}</td>
+                            <td className="px-3 py-2 text-right tabular-nums">{formatMoney(money(line.collected_value))}</td>
+                            <td className="px-3 py-2 text-right tabular-nums">{formatMoney(money(line.adjustment_value))}</td>
+                            <td
+                              className={cn(
+                                "px-3 py-2 text-right tabular-nums",
+                                Math.abs(money(line.variance_amount)) > 0.01 ? "font-semibold text-[#B91C1C]" : "text-[#15803D]",
+                              )}
+                            >
+                              {formatMoney(money(line.variance_amount))}
+                            </td>
+                            <td className="px-3 py-2">{line.collection_status || "—"}</td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div>
+                <p className="mb-2 text-[13px] font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+                  Variances ({openVariances.length} open)
+                </p>
+                {variances.length === 0 ? (
+                  <p className="text-[13px] text-[#15803D]">No variance. Collections cover the delivered value.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {variances.map((variance) => {
+                      const open = (variance.resolution_status || "OPEN") === "OPEN";
+                      const note = notes[variance.id] || "";
+                      return (
+                        <div
+                          key={variance.id}
+                          className="rounded-xl border border-[#E3EAF3] p-3 dark:border-[#2C3B50]"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[13px] font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+                              {variance.variance_type.replace(/_/g, " ")} · {formatMoney(money(variance.variance_amount))}
+                            </span>
+                            <span
+                              className={cn(
+                                "inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                                open
+                                  ? "bg-[#FEF2F2] text-[#B91C1C] dark:bg-[#3B1212] dark:text-[#FCA5A5]"
+                                  : "bg-[#ECFDF5] text-[#15803D] dark:bg-[#052E1C] dark:text-[#4ADE80]",
+                              )}
+                            >
+                              {open ? "Open" : "Resolved"}
+                            </span>
+                          </div>
+                          {variance.reason ? (
+                            <p className="mt-1 whitespace-pre-line text-[12px] text-[#64748B] dark:text-[#A9B8CC]">{variance.reason}</p>
+                          ) : null}
+                          {open && status !== "APPROVED" ? (
+                            <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-start">
+                              <Textarea
+                                value={note}
+                                onChange={(event) => setNotes((prev) => ({ ...prev, [variance.id]: event.target.value }))}
+                                placeholder="How was this variance explained or settled?"
+                                rows={2}
+                                className="min-h-[56px] flex-1 rounded-lg border border-[#CBD5E1] text-[13px] shadow-none focus-visible:border-[#0C4DA1] focus-visible:ring-2 focus-visible:ring-[#0C4DA1]/20 dark:border-[#2C3B50] dark:bg-[#151F30]"
+                                disabled={busy}
+                              />
+                              <Button
+                                type="button"
+                                variant="ntSecondary"
+                                className="!h-8"
+                                disabled={busy || !note.trim()}
+                                onClick={() => resolveMutation.mutate({ varianceId: variance.id, note: note.trim() })}
+                              >
+                                {resolveMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+                                Resolve
+                              </Button>
+                            </div>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </>
+          ) : null}
+        </div>
+
+        <DialogFooter className="shrink-0 gap-2 border-t border-[#E3EAF3] bg-[#F8FAFC] px-5 py-3 dark:border-[#2C3B50] dark:bg-[#1B283B] sm:space-x-0">
+          <Button type="button" variant="ntSecondary" disabled={busy} className="!h-9" onClick={() => onOpenChange(false)}>
+            Close
+          </Button>
+          {canVerify ? (
+            <Button
+              type="button"
+              variant="ntPrimary"
+              className="!h-9"
+              disabled={busy || openVariances.length > 0}
+              title={openVariances.length > 0 ? "Resolve every open variance first" : undefined}
+              onClick={() => verifyMutation.mutate()}
+            >
+              {verifyMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldAlert className="h-4 w-4" />}
+              {verifyMutation.isPending ? "Verifying..." : "Verify"}
+            </Button>
+          ) : null}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -280,6 +536,7 @@ export default function Reconciliation() {
   const [loadingNumber, setLoadingNumber] = useState("");
   const [decision, setDecision] = useState<{ type: "approve" | "reject"; run: ReconciliationRun } | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+  const [reviewRunId, setReviewRunId] = useState<number | null>(null);
 
   useEffect(() => {
     document.title = "Post-Delivery Reconciliation | Renata";
@@ -427,9 +684,17 @@ export default function Reconciliation() {
       label: "Actions",
       align: "right",
       headerClassName: "text-right",
-      render: (_val, row) =>
-        isRejected(row) ? null : (
+      render: (_val, row) => (
         <div className="flex justify-end gap-0.5">
+          <ActionIconButton
+            label="Review and verify"
+            disabled={decisionBusy}
+            onClick={() => setReviewRunId(row.id)}
+            className="text-[#475569] hover:bg-[#EAF2FC] hover:text-[#0C4DA1]"
+          >
+            <Eye className="h-4 w-4" />
+          </ActionIconButton>
+          {statusValue(row) === "PENDING_APPROVAL" ? (
           <ActionIconButton
             label="Approve reconciliation"
             disabled={decisionBusy}
@@ -442,6 +707,8 @@ export default function Reconciliation() {
               <CheckCircle2 className="h-4 w-4" />
             )}
           </ActionIconButton>
+          ) : null}
+          {isRejected(row) ? null : (
           <ActionIconButton
             label="Reject reconciliation"
             disabled={decisionBusy}
@@ -457,8 +724,9 @@ export default function Reconciliation() {
               <XCircle className="h-4 w-4" />
             )}
           </ActionIconButton>
+          )}
         </div>
-        ),
+      ),
     },
   ];
 
@@ -599,6 +867,14 @@ export default function Reconciliation() {
           />
         </motion.div>
       </div>
+
+      <ReviewDialog
+        runId={reviewRunId}
+        onOpenChange={(open) => {
+          if (!open) setReviewRunId(null);
+        }}
+        onChanged={() => queryClient.invalidateQueries({ queryKey: ["reconciliation-pending"] })}
+      />
 
       <DecisionDialog
         open={Boolean(decision)}

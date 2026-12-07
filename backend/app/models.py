@@ -895,6 +895,80 @@ class DepotTransferItem(Base):
     product = relationship("Product")
 
 
+class StockOutDelivery(Base):
+    """Stock that leaves a depot without a sale: samples/gifts and exports (no cash, no customer due).
+
+    Pending (created) -> approved: stock is issued batch-wise through the stock ledger and the
+    status becomes Dispatched (sample/gift) or Shipped (export) -> Delivered. Only a Pending
+    document can be cancelled; it never moved stock.
+    """
+    __tablename__ = "stock_out_deliveries"
+
+    id = Column(Integer, primary_key=True, index=True)
+    delivery_type = Column(String(20), nullable=False, index=True)  # SAMPLE_GIFT | EXPORT
+    delivery_number = Column(String(50), unique=True, nullable=False)
+    delivery_date = Column(Date, nullable=False)
+    depot_id = Column(Integer, ForeignKey("depots.id"), nullable=False, index=True)
+    status = Column(String(30), nullable=False, default="Pending", index=True)
+    # Sample / gift recipient
+    recipient_name = Column(String(255))
+    recipient_type = Column(String(100))
+    recipient_address = Column(Text)
+    recipient_phone = Column(String(50))
+    recipient_email = Column(String(255))
+    gift_type = Column(String(100))
+    occasion = Column(String(255))
+    # Export shipment
+    destination_country = Column(String(100))
+    port_of_loading = Column(String(100))
+    port_of_discharge = Column(String(100))
+    shipping_line = Column(String(100))
+    container_number = Column(String(100))
+    bl_number = Column(String(100))
+    invoice_number = Column(String(100))
+    lc_number = Column(String(100))
+    incoterms = Column(String(50))
+    payment_terms = Column(String(255))
+    remarks = Column(Text)
+    cancel_reason = Column(Text)
+    created_by = Column(Integer, ForeignKey("employees.id"), nullable=True)
+    approved_by = Column(Integer, ForeignKey("employees.id"), nullable=True)
+    approved_at = Column(DateTime, nullable=True)
+    delivered_by = Column(Integer, ForeignKey("employees.id"), nullable=True)
+    delivered_at = Column(DateTime, nullable=True)
+    cancelled_by = Column(Integer, ForeignKey("employees.id"), nullable=True)
+    cancelled_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    depot = relationship("Depot")
+    creator = relationship("Employee", foreign_keys=[created_by])
+    approver = relationship("Employee", foreign_keys=[approved_by])
+    items = relationship(
+        "StockOutDeliveryItem", back_populates="delivery", cascade="all, delete-orphan",
+        order_by="StockOutDeliveryItem.id",
+    )
+
+
+class StockOutDeliveryItem(Base):
+    __tablename__ = "stock_out_delivery_items"
+
+    id = Column(Integer, primary_key=True, index=True)
+    delivery_id = Column(Integer, ForeignKey("stock_out_deliveries.id", ondelete="CASCADE"), nullable=False, index=True)
+    product_id = Column(Integer, ForeignKey("products.id"), nullable=False)
+    # Empty until approval when the line did not name a batch (then filled earliest-expiry first).
+    batch_number = Column(String(100))
+    expiry_date = Column(Date)
+    quantity = Column(Numeric(12, 2), nullable=False)
+    unit_price = Column(Numeric(12, 2), default=0)
+    gift_type = Column(String(100))
+    hsn_code = Column(String(50))
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    delivery = relationship("StockOutDelivery", back_populates="items")
+    product = relationship("Product")
+
+
 class CollectionTypeEnum(str, enum.Enum):
     FULLY_COLLECTED = "Fully Collected"
     PARTIAL_COLLECTION = "Partial Collection"

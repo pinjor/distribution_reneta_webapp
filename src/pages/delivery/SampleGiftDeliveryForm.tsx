@@ -11,6 +11,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useToast } from "@/hooks/use-toast";
 import { apiEndpoints } from "@/lib/api";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { localDateString } from "@/lib/dates";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface GiftItem {
   key: string;
@@ -30,11 +32,14 @@ export default function SampleGiftDeliveryForm() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [products, setProducts] = useState<any[]>([]);
+  const [depots, setDepots] = useState<Array<{ id: number; name: string }>>([]);
+  const [depotId, setDepotId] = useState("");
   const [items, setItems] = useState<GiftItem[]>([]);
+  const { user } = useAuth();
 
   const [form, setForm] = useState({
     deliveryNumber: "",
-    deliveryDate: new Date().toISOString().split("T")[0],
+    deliveryDate: localDateString(),
     recipientName: "",
     recipientType: "",
     recipientAddress: "",
@@ -53,7 +58,22 @@ export default function SampleGiftDeliveryForm() {
 
   useEffect(() => {
     fetchProducts();
+    fetchDepots();
   }, []);
+
+  // Stock leaves the user's own depot; admins pick one (the server only lists depots the user may use).
+  const fetchDepots = async () => {
+    try {
+      const res = await apiEndpoints.depots.getAll();
+      const list = (Array.isArray(res) ? res : res?.data || []).map((d: any) => ({ id: Number(d.id), name: d.name }));
+      setDepots(list);
+      const own = list.find((d: { id: number }) => d.id === Number(user?.depot_id));
+      if (own) setDepotId(String(own.id));
+      else if (list.length === 1) setDepotId(String(list[0].id));
+    } catch (error: any) {
+      toast({ title: "Unable to load depots", description: error?.message, variant: "destructive" });
+    }
+  };
 
   const fetchProducts = async () => {
     try {
@@ -74,7 +94,7 @@ export default function SampleGiftDeliveryForm() {
     }
   };
 
-  const selectedProduct = products.find((p) => p.id === itemDraft.productId);
+  const selectedProduct = products.find((p) => String(p.id) === itemDraft.productId);
 
   const handleAddItem = () => {
     if (!itemDraft.productId) {
@@ -86,14 +106,18 @@ export default function SampleGiftDeliveryForm() {
       return;
     }
 
-    const product = selectedProduct!;
+    const product = selectedProduct;
+    if (!product) {
+      toast({ title: "Select a product", variant: "destructive" });
+      return;
+    }
     setItems((prev) => [
       ...prev,
       {
         key: createKey(),
         productId: itemDraft.productId,
         productName: product.name,
-        oldCode: product.oldCode,
+        oldCode: product.old_code || product.oldCode,
         newCode: product.newCode || product.code,
         quantity: itemDraft.quantity,
         giftType: itemDraft.giftType || form.giftType,
@@ -113,7 +137,8 @@ export default function SampleGiftDeliveryForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.recipientName || !form.recipientType) {
+    if (saving) return;
+    if (!form.recipientName || !form.recipientType || !depotId) {
       toast({ title: "Please fill all required fields", variant: "destructive" });
       return;
     }
@@ -125,9 +150,9 @@ export default function SampleGiftDeliveryForm() {
     try {
       setSaving(true);
       const payload = {
-        delivery_type: "sample_gift",
-        delivery_number: form.deliveryNumber || `SG-${Date.now()}`,
+        delivery_type: "SAMPLE_GIFT",
         delivery_date: form.deliveryDate,
+        depot_id: Number(depotId),
         recipient_name: form.recipientName,
         recipient_type: form.recipientType,
         recipient_address: form.recipientAddress,
@@ -143,10 +168,13 @@ export default function SampleGiftDeliveryForm() {
         })),
       };
 
-      await apiEndpoints.orderDeliveries.create(payload);
-      
-      toast({ title: "Sample gift delivery created successfully" });
-      navigate("/delivery/sample-gift");
+      const created = await apiEndpoints.stockOut.create(payload);
+
+      toast({
+        title: "Sample gift delivery created successfully",
+        description: `${created?.delivery_number || ""} is pending approval. Stock leaves the depot when it is approved.`,
+      });
+      navigate(created?.id ? `/delivery/sample-gift/${created.id}` : "/delivery/sample-gift");
     } catch (error: any) {
       console.error("Failed to create sample gift delivery", error);
       toast({ title: "Unable to create delivery", description: error?.message, variant: "destructive" });
@@ -190,8 +218,8 @@ export default function SampleGiftDeliveryForm() {
                   <Input
                     id="deliveryNumber"
                     value={form.deliveryNumber}
-                    onChange={(e) => setForm((prev) => ({ ...prev, deliveryNumber: e.target.value }))}
-                    placeholder="Auto-generated if left empty"
+                    placeholder="Generated when saved"
+                    disabled
                   />
                 </div>
                 <div className="space-y-2">
@@ -203,6 +231,21 @@ export default function SampleGiftDeliveryForm() {
                     onChange={(e) => setForm((prev) => ({ ...prev, deliveryDate: e.target.value }))}
                     required
                   />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="depot">Depot *</Label>
+                  <Select value={depotId} onValueChange={setDepotId} disabled={depots.length <= 1}>
+                    <SelectTrigger id="depot">
+                      <SelectValue placeholder="Select depot" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {depots.map((depot) => (
+                        <SelectItem key={depot.id} value={String(depot.id)}>
+                          {depot.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="recipientName">Recipient Name *</Label>
@@ -317,7 +360,7 @@ export default function SampleGiftDeliveryForm() {
                       ) : (
                         products.map((product) => (
                           <SelectItem key={product.id} value={String(product.id)}>
-                            {product.oldCode || ""} / {product.newCode || product.code || ""} — {product.name}
+                            {product.old_code || product.oldCode || ""} / {product.newCode || product.code || ""} — {product.name}
                           </SelectItem>
                         ))
                       )}

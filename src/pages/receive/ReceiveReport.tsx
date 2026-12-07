@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { apiEndpoints } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -38,6 +38,7 @@ interface ReceiptReport {
 export default function ReceiveReport() {
   const { id } = useParams();
   const { toast } = useToast();
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [receipt, setReceipt] = useState<ReceiptReport | null>(null);
 
@@ -84,9 +85,14 @@ export default function ReceiveReport() {
         icon={FileText}
         variant="blue"
         actions={(
-          <Button onClick={handlePrint} className="hidden print:hidden md:inline-flex">
-            Print
-          </Button>
+          <div className="flex gap-2 print:hidden">
+            <Button variant="secondary" onClick={() => navigate(-1)}>
+              Back
+            </Button>
+            <Button onClick={handlePrint} className="hidden md:inline-flex">
+              Print
+            </Button>
+          </div>
         )}
       />
 

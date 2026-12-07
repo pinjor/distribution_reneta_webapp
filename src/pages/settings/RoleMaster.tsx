@@ -157,8 +157,8 @@ export default function RoleMaster() {
 
   const createMutation = useMutation({
     mutationFn: (payload: Record<string, unknown>) => apiEndpoints.roleMasters.create(payload),
-    onSuccess: () => {
-      toast({ title: "Role Master added", description: `New Role Master created with code ${generatedCode}.` });
+    onSuccess: (created: any) => {
+      toast({ title: "Role Master added", description: `New Role Master created with code ${created?.code || generatedCode}.` });
       closeForm();
       queryClient.invalidateQueries({ queryKey: ["role-masters"] });
     },
@@ -353,7 +353,7 @@ export default function RoleMaster() {
         ),
     },
     {
-      key: "actions",
+      key: "id",
       label: "Actions",
       align: "right",
       headerClassName: "text-right",

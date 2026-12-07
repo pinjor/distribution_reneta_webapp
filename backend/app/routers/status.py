@@ -56,6 +56,8 @@ def transition_order_status(
         )
     if event in OUTCOME_EVENTS and order.delivery_approved_at:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Delivery is already approved")
+    if event == "CANCEL" and not (payload.reason or "").strip():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="A reason is required to cancel an order")
     if event in OUTCOME_EVENTS and not order.loading_number:
         # A postponed memo leaves its loading; it needs a new loading before a new outcome.
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Order is not on a loading")

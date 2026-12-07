@@ -7,8 +7,12 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrig
 import { ThemeScope } from "@/components/theme/ThemeScope";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { apiEndpoints } from "@/lib/api";
+import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { asList, fieldClass, KpiCard, selectItemClass, selectPanelClass } from "@/components/transport/transportUi";
+import { DateRangeField } from "@/components/transport/DateRangeField";
+import { useAuth } from "@/contexts/AuthContext";
+import { localDateString } from "@/lib/dates";
 
 type ReportRegistryItem = {
   id: string;
@@ -46,10 +50,32 @@ export default function ReportCenterPage() {
   const reduceMotion = useReducedMotion();
   const [selectedReport, setSelectedReport] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
+  // Business dates (delivery / collection date). Default: this month so far.
+  const [dateFrom, setDateFrom] = useState(() => localDateString().slice(0, 8) + "01");
+  const [dateTo, setDateTo] = useState(() => localDateString());
+  const [depotCode, setDepotCode] = useState("all");
+  const { user } = useAuth();
+  const isAdmin = (user?.role || "").toLowerCase() === "admin";
 
   useEffect(() => {
     document.title = "Report Center | Renata";
   }, []);
+
+  // Non-admins always get their own depot (the server enforces it); admins can pick one.
+  const { data: depots } = useQuery({
+    queryKey: ["depots"],
+    enabled: isAdmin,
+    queryFn: async () => asList<{ id: number; code: string; name: string }>(await apiEndpoints.depots.getAll()),
+  });
+
+  const reportParams = useMemo(
+    () => ({
+      date_from: dateFrom || undefined,
+      date_to: dateTo || undefined,
+      depot_code: isAdmin && depotCode !== "all" ? depotCode : undefined,
+    }),
+    [dateFrom, dateTo, depotCode, isAdmin],
+  );
 
   const { data: registry, isLoading: registryLoading } = useQuery({
     queryKey: ["report-registry"],
@@ -75,8 +101,8 @@ export default function ReportCenterPage() {
   }, [reports]);
 
   const { data: reportData, refetch, isFetching, isError, error } = useQuery({
-    queryKey: ["report-run", selectedReport],
-    queryFn: () => apiEndpoints.platformReports.run(selectedReport) as Promise<ReportRunResult>,
+    queryKey: ["report-run", selectedReport, reportParams],
+    queryFn: () => apiEndpoints.platformReports.run(selectedReport, reportParams) as Promise<ReportRunResult>,
     enabled: !!selectedReport,
   });
 
@@ -110,9 +136,19 @@ export default function ReportCenterPage() {
     );
   }, [rows, columnKeys, searchTerm]);
 
-  const handleExport = () => {
-    if (!selectedReport) return;
-    window.open(apiEndpoints.platformReports.exportCsv(selectedReport), "_blank");
+  const [exporting, setExporting] = useState(false);
+  const { toast } = useToast();
+
+  const handleExport = async () => {
+    if (!selectedReport || exporting) return;
+    setExporting(true);
+    try {
+      await apiEndpoints.platformReports.exportCsv(selectedReport, reportParams);
+    } catch (exportError: any) {
+      toast({ title: "Export failed", description: exportError?.message || "Please try again later.", variant: "destructive" });
+    } finally {
+      setExporting(false);
+    }
   };
 
   const reportTitle =
@@ -156,6 +192,7 @@ export default function ReportCenterPage() {
               placeholder: "Search results...",
             }}
             toolbarFilters={
+              <div className="flex flex-wrap items-end gap-2">
               <Select value={selectedReport} onValueChange={setSelectedReport}>
                 <SelectTrigger className={cn("h-9 w-[280px]", fieldClass)} aria-label="Select report">
                   <SelectValue placeholder="Select report" />
@@ -175,6 +212,32 @@ export default function ReportCenterPage() {
                   ))}
                 </SelectContent>
               </Select>
+              <DateRangeField
+                startDate={dateFrom}
+                endDate={dateTo}
+                onChange={(start, end) => {
+                  setDateFrom(start);
+                  setDateTo(end);
+                }}
+              />
+              {isAdmin ? (
+                <Select value={depotCode} onValueChange={setDepotCode}>
+                  <SelectTrigger className={cn("h-9 w-[200px]", fieldClass)} aria-label="Depot">
+                    <SelectValue placeholder="All depots" />
+                  </SelectTrigger>
+                  <SelectContent className={selectPanelClass}>
+                    <SelectItem value="all" className={selectItemClass}>
+                      All depots
+                    </SelectItem>
+                    {(depots || []).map((depot) => (
+                      <SelectItem key={depot.id} value={depot.code} className={selectItemClass}>
+                        {depot.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : null}
+              </div>
             }
             toolbarActions={
               <div className="flex flex-wrap items-center gap-2">
@@ -193,7 +256,7 @@ export default function ReportCenterPage() {
                   variant="ntSecondary"
                   className="!h-8"
                   onClick={handleExport}
-                  disabled={!selectedReport}
+                  disabled={!selectedReport || exporting}
                 >
                   <Download className="h-3.5 w-3.5" />
                   Export CSV
@@ -205,7 +268,7 @@ export default function ReportCenterPage() {
             loading={registryLoading || (Boolean(selectedReport) && isFetching && !reportData)}
             error={isError ? (error instanceof Error ? error.message : "Unable to run report") : undefined}
             getRowId={(row) => row.__rowId}
-            resetPageKey={`${selectedReport}|${searchTerm}|${filteredRows.length}`}
+            resetPageKey={`${selectedReport}|${dateFrom}|${dateTo}|${depotCode}|${searchTerm}|${filteredRows.length}`}
             emptyMessage={emptyMessage}
           />
         </motion.div>

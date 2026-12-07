@@ -21,6 +21,7 @@ interface OrderDeliverySummary {
   sold_to_party?: string;
   warehouse_no?: string;
   vehicle_info?: string;
+  driver_name?: string;
   order_id: number;
   items: Array<{
     id: number;

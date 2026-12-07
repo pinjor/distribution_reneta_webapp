@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { apiEndpoints } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
 import { ThemeScope } from "@/components/theme/ThemeScope";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -21,6 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { NAVY_TEAL_SCOPE_CLASS } from "@/lib/navyTealTheme";
 import { cn } from "@/lib/utils";
+import { localDateString } from "@/lib/dates";
 
 interface ExportItem {
   key: string;
@@ -62,11 +64,14 @@ export default function ExportDeliveryForm() {
   const [logisticsOpen, setLogisticsOpen] = useState(false);
   const [itemModalOpen, setItemModalOpen] = useState(false);
   const [products, setProducts] = useState<any[]>([]);
+  const [depots, setDepots] = useState<Array<{ id: number; name: string }>>([]);
+  const [depotId, setDepotId] = useState("");
   const [items, setItems] = useState<ExportItem[]>([]);
+  const { user } = useAuth();
 
   const [form, setForm] = useState({
     deliveryNumber: "",
-    deliveryDate: new Date().toISOString().split("T")[0],
+    deliveryDate: localDateString(),
     destinationCountry: "",
     portOfLoading: "",
     portOfDischarge: "",
@@ -84,7 +89,22 @@ export default function ExportDeliveryForm() {
 
   useEffect(() => {
     fetchProducts();
+    fetchDepots();
   }, []);
+
+  // Stock leaves the user's own depot; admins pick one (the server only lists depots the user may use).
+  const fetchDepots = async () => {
+    try {
+      const res = await apiEndpoints.depots.getAll();
+      const list = (Array.isArray(res) ? res : res?.data || []).map((d: any) => ({ id: Number(d.id), name: d.name }));
+      setDepots(list);
+      const own = list.find((d: { id: number }) => d.id === Number(user?.depot_id));
+      if (own) setDepotId(String(own.id));
+      else if (list.length === 1) setDepotId(String(list[0].id));
+    } catch (error: any) {
+      toast({ title: "Unable to load depots", description: error?.message, variant: "destructive" });
+    }
+  };
 
   const fetchProducts = async () => {
     try {
@@ -99,14 +119,8 @@ export default function ExportDeliveryForm() {
       });
 
       setProducts(exportProducts);
-
-      if (exportProducts.length === 0) {
-        console.warn("No export products found. Total products:", allProducts.length);
-        console.log("Sample product:", allProducts[0]);
-      }
-    } catch (error) {
-      console.error("Failed to load products", error);
-      toast({ title: "Unable to load products", variant: "destructive" });
+    } catch (error: any) {
+      toast({ title: "Unable to load products", description: error?.message, variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -136,9 +150,9 @@ export default function ExportDeliveryForm() {
         key: createKey(),
         productId: itemDraft.productId,
         productName: product.name,
-        oldCode: product.oldCode,
+        oldCode: product.old_code || product.oldCode,
         newCode: product.newCode || product.code,
-        batchNumber: itemDraft.batchNumber,
+        batchNumber: itemDraft.batchNumber.trim(),
         expiryDate: itemDraft.expiryDate,
         quantity: itemDraft.quantity,
         unitPrice: itemDraft.unitPrice || "0",
@@ -163,7 +177,8 @@ export default function ExportDeliveryForm() {
   };
 
   const handleSubmit = async () => {
-    if (!form.destinationCountry || !form.portOfLoading || !form.portOfDischarge) {
+    if (saving) return;
+    if (!form.destinationCountry || !form.portOfLoading || !form.portOfDischarge || !depotId) {
       toast({ title: "Please fill all required fields", variant: "destructive" });
       return;
     }
@@ -175,9 +190,9 @@ export default function ExportDeliveryForm() {
     try {
       setSaving(true);
       const payload = {
-        delivery_type: "export",
-        delivery_number: form.deliveryNumber || `EX-${Date.now()}`,
+        delivery_type: "EXPORT",
         delivery_date: form.deliveryDate,
+        depot_id: Number(depotId),
         destination_country: form.destinationCountry,
         port_of_loading: form.portOfLoading,
         port_of_discharge: form.portOfDischarge,
@@ -191,20 +206,22 @@ export default function ExportDeliveryForm() {
         remarks: form.remarks,
         items: items.map((item) => ({
           product_id: parseInt(item.productId),
-          batch_number: item.batchNumber,
-          expiry_date: item.expiryDate,
+          batch_number: item.batchNumber || null,
+          expiry_date: item.expiryDate || null,
           quantity: parseFloat(item.quantity),
           unit_price: parseFloat(item.unitPrice || "0"),
           hsn_code: item.hsnCode,
         })),
       };
 
-      await apiEndpoints.orderDeliveries.create(payload);
+      const created = await apiEndpoints.stockOut.create(payload);
 
-      toast({ title: "Export delivery created successfully" });
-      navigate("/delivery/export");
+      toast({
+        title: "Export delivery created successfully",
+        description: `${created?.delivery_number || ""} is pending approval. Stock leaves the depot when it is approved.`,
+      });
+      navigate(created?.id ? `/delivery/export/${created.id}` : "/delivery/export");
     } catch (error: any) {
-      console.error("Failed to create export delivery", error);
       toast({ title: "Unable to create delivery", description: error?.message, variant: "destructive" });
     } finally {
       setSaving(false);
@@ -362,13 +379,19 @@ export default function ExportDeliveryForm() {
               <div className="border-t border-[#E3EAF3] pt-3 dark:border-[#2C3B50]">
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
                   <div className={fieldWrapClass}>
-                    <Label className={labelClass}>Delivery Number</Label>
-                    <Input
-                      value={form.deliveryNumber}
-                      onChange={(e) => setForm((prev) => ({ ...prev, deliveryNumber: e.target.value }))}
-                      placeholder="Auto-generated if left empty"
-                      className={fieldClass}
-                    />
+                    <Label className={labelClass}>Depot</Label>
+                    <Select value={depotId} onValueChange={setDepotId} disabled={depots.length <= 1}>
+                      <SelectTrigger className={fieldClass}>
+                        <SelectValue placeholder="Select depot" />
+                      </SelectTrigger>
+                      <SelectContent className={selectPanelClass}>
+                        {depots.map((depot) => (
+                          <SelectItem key={depot.id} value={String(depot.id)} className={selectItemClass}>
+                            {depot.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                   <div className={fieldWrapClass}>
                     <Label className={labelClass}>Shipping Line</Label>
@@ -570,7 +593,7 @@ export default function ExportDeliveryForm() {
                 <Input
                   value={itemDraft.batchNumber}
                   onChange={(e) => setItemDraft((prev) => ({ ...prev, batchNumber: e.target.value }))}
-                  placeholder="Enter batch"
+                  placeholder="Blank: earliest expiry first"
                   className={cn("w-full", fieldClass)}
                 />
               </div>
