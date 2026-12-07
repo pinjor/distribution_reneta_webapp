@@ -22,6 +22,8 @@ Permission codes live in `backend/app/core/permissions.py`. Target matrix for v1
 | Transport (vehicles, trips, expenses) | RW | RW | – | – | RW | – | R | – |
 | Reports | R + export | R + export | R | R | R | R + export | R + export | own |
 | Audit log | R | R | – | – | – | R | R | – |
+| Performance targets | RW | RW | R | R | R | R | R | own |
+| Delivery tracking map | R | R | – | – | R | – | R | sends own position |
 
 - **FR-SEC-1:** Only an admin can create users and assign role, depot, phone and password. There is no public signup.
 - **FR-SEC-2:** Every endpoint enforces the matrix. Non-admins see only their depot's data.
@@ -48,7 +50,7 @@ Permission codes live in `backend/app/core/permissions.py`. Target matrix for v1
 - **FR-COL-1:** A collection transaction records order, amount > 0, mode (cash/credit), date and collector (the authenticated user). The order's collected amount is the sum of its transactions, which cannot exceed the amount due.
 - **FR-COL-2:** Credit mode leaves the unpaid balance as a receivable. Its due date is the date the delivery person agreed (app), otherwise delivery approval date + customer payment days (0 = due on delivery).
 - **FR-AR-1:** Receivables (Billing → Receivables) list per customer: open memos, outstanding, overdue (past due date), on credit, open credit notes and net owed. Limited to the user's depot (admins see all).
-- **FR-AR-2:** Approving a customer return (Stock Return Receive) creates a credit note (CN-YYYYMMDD-NNNN) for the paid goods returned (returned goods come off the free part first). Open credit notes reduce what the customer owes; they are not cash. Billing approvers mark a note adjusted with a note saying how it was settled (refund or later memo).
+- **FR-AR-2:** Approving a customer return (Stock Return Receive) creates a credit note (CN-YYYYMMDD-NNNN) for the paid goods returned (returned goods come off the free part first). A credit note is never cash. It is set against the customer's open memos automatically, oldest note first and oldest memo first, when it is created and again whenever a later delivery of that customer is approved. Each amount set is recorded per memo (`credit_note_applications`) and lowers that memo's cash due (`pricing_service.cash_due`); a memo fully covered by notes counts as collected. A fully used note becomes ADJUSTED. Billing approvers can close the rest of a note by hand with a reason (for example a cash refund).
 - **FR-COL-3:** Postponed records a promised date and leaves the amount due.
 - **FR-COL-4:** Collection approval records approver and time.
 - **FR-DEP-1:** A deposit records method (BRAC, bKash, Nagad, Rocket), amount, transaction number, date and an optional slip (image/PDF upload, signed-in viewing only). It is linked to the collection transactions it covers, and the amount must equal the linked transactions' sum minus remaining cash in hand.
@@ -75,7 +77,13 @@ Permission codes live in `backend/app/core/permissions.py`. Target matrix for v1
 - **FR-APP-4:** Wallet (server-computed): cash in hand = undeposited approved collections + cash in field reports awaiting approval + deposit remainders to hand in; deposits pending/approved; credit outstanding on my memos.
 - **FR-APP-5:** Route progress shows today's stops in route order with real statuses.
 - **FR-APP-6:** Chemist list/create/edit with photo. Credit chemists list with outstanding and overdue.
+- **FR-APP-8:** While the app is open and signed in it sends the phone's position about every 2 minutes (`POST /mobile/me/location`), only if location is already allowed. No background tracking. Check-in and the field report also record a position.
+- **FR-APP-9:** Performance Analysis shows my targets against actuals for a month or a date range (`GET /mobile/me/performance`).
 - **FR-APP-7:** Every action shows loading and error states. With no connection the app shows a clear message and lets the user retry. Nothing is silently lost.
+
+### Targets and tracking (web)
+- **FR-TGT-1:** Transport → Delivery Targets sets a monthly target per delivery person: deliveries, collections and amount collected. Collections cannot exceed deliveries. Actuals: deliveries = memos approved in the period as delivered or partly delivered; collections = those fully collected; amount = collection transactions recorded by the person in the period. A target for part of a month is pro-rated by days. Non-admins see their depot only.
+- **FR-TRK-1:** Transport → Delivery Tracking shows each delivery person's last position today on a map (online if seen in the last 10 minutes), memos today and done, and a day's trail with check-in and delivery stops. Positions closer than 45 s apart are dropped. Non-admins see their depot only.
 
 ## 8. Business rules
 - **BR-PRICE:** line = round(paid qty × unit_price × (1 − disc/100), 2), where paid qty = ordered qty excluding free goods; memo = Σ lines. Decimal only. One implementation (`pricing_service.py`) used by orders, mobile, invoice PDF, reconciliation and reports.

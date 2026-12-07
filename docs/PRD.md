@@ -50,13 +50,14 @@ One system of record for depot distribution. Every order is tracked from entry t
 - **Master data:** company, depots, employees, customers, chemist shops, doctors, products, UOM, packaging, prices, routes and stops, shipping points. **Bulk Excel/CSV import** for initial load.
 - **Mobile:** credit chemists (dues), cold-chain exception list, warehouse return of undelivered goods, wallet, deposit with photo, route progress, chemist create/edit, profile and password.
 - **Audit log** of all writes, logins and status changes.
+- **Credit notes** from customer returns are set against the customer's open memos automatically.
+- **Delivery targets:** monthly targets per delivery person against actuals (web and app).
+- **Delivery tracking map:** last known position and day trail of delivery staff, from the app while it is open (no background tracking).
 
 ## 6. Out of scope for v1
 - Oracle ERP, Field Force, SMS, Power BI and other integrations (adapters stay in sandbox).
 - Offline mode in the mobile app; it is online-only with clear errors.
 - iOS app.
-- Live GPS tracking map.
-- Performance targets (deferrable; owner to confirm).
 
 ## 7. Business rules (summary; detail in `SRS.md`)
 - **Pricing:** line amount = (qty − free goods) × unit price × (1 − discount%). Free goods are shown but not charged. No VAT is added on the memo. Amounts are Decimal, 2 dp.

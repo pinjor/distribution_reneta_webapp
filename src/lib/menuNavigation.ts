@@ -37,6 +37,7 @@ import {
   Shield,
   PackageSearch,
   TrendingUp,
+  Target,
   Undo2,
 } from "lucide-react";
 
@@ -115,6 +116,8 @@ export const SIDEBAR_MENU = [
       { title: "Trip Assignment", icon: Route, path: "/transport/trips", description: "Assign trips and routes" },
       { title: "Expenses", icon: FileText, path: "/transport/expenses", description: "Track transport expenses" },
       { title: "Reports & Analytics", icon: TrendingUp, path: "/transport/reports", description: "Transport performance reports" },
+      { title: "Delivery Tracking", icon: MapPinned, path: "/transport/tracking", description: "Where delivery persons are and the shops they visited" },
+      { title: "Delivery Targets", icon: Target, path: "/transport/targets", description: "Monthly targets per delivery person against actuals" },
     ],
   },
   {
@@ -174,6 +177,8 @@ const MENU_PERMISSIONS: Record<string, string[]> = {
   "/orders/collection-approval": ["billing.approve"],
   "/delivery": ["inventory.read"],
   "/transport": ["transport.read"],
+  "/transport/tracking": ["transport.read", "delivery.approve"],
+  "/transport/targets": ["reports.read", "performance.write"],
   "/billing": ["billing.read"],
   "/billing/receivables": ["billing.read", "orders.read"],
   "/distribution/reconciliation": ["reconciliation.read"],

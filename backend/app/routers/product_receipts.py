@@ -286,9 +286,12 @@ def approve_receipt(
         if market_return is not None:
             # The customer no longer owes for paid goods they sent back (receivables).
             order, returned_before = market_return
-            receivable_service.create_return_credit_note(
+            note = receivable_service.create_return_credit_note(
                 db, receipt=receipt, order=order, postings=postings, returned_before=returned_before, user=user,
             )
+            if note is not None:
+                # Set it against what the customer still owes, oldest memo first.
+                receivable_service.apply_credit_notes(db, note.customer_code, user)
         receipt.status = models.ProductReceiptStatus.APPROVED
         db.commit()
     except HTTPException:

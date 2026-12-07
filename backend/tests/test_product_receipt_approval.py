@@ -1,5 +1,8 @@
 """Product receipt approval endpoint tests. SQLite session only."""
 from decimal import Decimal
+import os
+
+import pytest
 
 from app.models import Depot, Product, ProductItemStock, ProductItemStockDetail, ProductReceipt, StockLedger
 
@@ -126,6 +129,7 @@ def test_unknown_product_does_not_approve(client, db_session, auth_headers):
     assert db_session.query(ProductItemStockDetail).count() == 0
 
 
+@pytest.mark.skipif(bool(os.environ.get("TEST_DATABASE_URL")), reason="Postgres foreign keys make a missing depot/product impossible to store")
 def test_invalid_depot_quantity_and_batch(client, db_session, auth_headers):
     depot, product, _other = _masters(db_session)
     missing_depot = _create(

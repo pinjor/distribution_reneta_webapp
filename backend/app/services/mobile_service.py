@@ -34,6 +34,7 @@ from app.models import (
 )
 from app.models_platform import OrderStatusHistory, ReturnVerification
 from app.services import collection_service
+from app.services import tracking_service
 from app.services import deposit_service
 from app.services import pricing_service as pricing
 from app.services import receivable_service as receivables
@@ -147,17 +148,20 @@ def _reported_quantities(order: Order) -> Optional[dict]:
 def memo_amounts(order: Order) -> dict:
     """Money on a memo as the app shows it: approved figures once the depot approved, else the field report."""
     total = pricing.order_amount(order)
+    credit_note = ZERO
     if order.delivery_approved_at:
         delivered = pricing.due_amount(order)
         collected = pricing.to_decimal(order.collected_amount)
+        credit_note = pricing.to_decimal(order.credit_note_amount)
     else:
         reported = _reported_quantities(order)
         delivered = pricing.amount_for_delivered(order, reported) if reported is not None else None
         collected = pricing.to_decimal(order.field_collected_amount) if order.field_reported_at else ZERO
-    balance = (delivered - collected) if delivered is not None else total - collected
+    balance = (delivered - credit_note - collected) if delivered is not None else total - collected
     return {
         "total_amount": pricing.money(total),
         "delivered_amount": pricing.money(delivered) if delivered is not None else None,
+        "credit_note_amount": pricing.money(credit_note),
         "collected_amount": pricing.money(collected),
         "balance_due": pricing.money(max(balance, ZERO)),
     }
@@ -261,6 +265,7 @@ def check_in(db: Session, user: Employee, order: Order, latitude: Optional[float
     order.checked_in_at = datetime.utcnow()
     order.check_in_latitude = latitude
     order.check_in_longitude = longitude
+    tracking_service.record_location(db, user, latitude, longitude, source="check_in", order_id=order.id)
 
 
 def _report_quantities(order: Order, outcome: str, lines: list) -> dict:
@@ -353,6 +358,7 @@ def report_delivery(
     order.field_collected_amount = collected
     order.field_payment_mode = mode
     order.credit_due_date = credit_due_date
+    tracking_service.record_location(db, user, latitude, longitude, source="delivery", order_id=order.id)
 
 
 def apply_field_collection(db: Session, order: Order, user: Employee) -> Optional[str]:
@@ -366,7 +372,7 @@ def apply_field_collection(db: Session, order: Order, user: Employee) -> Optiona
     credit = order.field_payment_mode == "credit"
     if reported <= 0 and not credit:
         return None
-    due = pricing.due_amount(order)
+    due = pricing.cash_due(order)
     amount = min(reported, due)
     collection_service.set_collected_total(
         db, order, amount, user,
@@ -417,7 +423,7 @@ def collect_later(
     amount = pricing.money(pricing.to_decimal(amount))
     if amount < 0 or (amount == 0 and credit_due_date is None):
         raise _bad("Amount must be more than 0")
-    outstanding = pricing.money(pricing.due_amount(order) - pricing.to_decimal(order.collected_amount))
+    outstanding = pricing.money(pricing.cash_due(order) - pricing.to_decimal(order.collected_amount))
     if amount > outstanding:
         raise _bad(f"Amount cannot be more than the balance due ({outstanding})")
     if credit_due_date is not None:

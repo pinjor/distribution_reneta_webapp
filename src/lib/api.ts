@@ -368,7 +368,6 @@ export const apiEndpoints = {
     assignRouteWise: (data: any) => api.post('/orders/route-wise/assign', data),
     validateRouteWise: (data: any) => api.post('/orders/route-wise/validate', data),
     getAssigned: (params?: Record<string, any>) => api.get(`/orders/assigned${buildQuery(params)}`),
-    updateAssignedStatus: (id: number, data: any) => api.put(`/orders/assigned/${id}/status`, data),
     createAssignedFromBarcodes: (data: { memo_numbers: string[]; employee_id: number; vehicle_id: number }) => 
       api.post('/orders/assigned/from-barcodes', data),
     approveDelivery: (data: {
@@ -671,6 +670,18 @@ export const apiEndpoints = {
     customerMemos: (customerCode: string) => api.get(`/receivables/customers/${encodeURIComponent(customerCode)}/memos`),
     creditNotes: (params?: Record<string, any>) => api.get(`/receivables/credit-notes${buildQuery(params)}`),
     adjustCreditNote: (id: number, note: string) => api.post(`/receivables/credit-notes/${id}/adjust`, { note }),
+  },
+
+  performance: {
+    // Delivery persons' monthly targets with actuals for the month (month = "YYYY-MM").
+    targets: (params?: Record<string, any>) => api.get(`/performance/targets${buildQuery(params)}`),
+    saveTarget: (data: Record<string, any>) => api.put("/performance/targets", data),
+  },
+
+  tracking: {
+    // Last position of each delivery person today, and one person's trail for a day.
+    live: (params?: Record<string, any>) => api.get(`/tracking/live${buildQuery(params)}`),
+    trail: (employeeId: number, params?: Record<string, any>) => api.get(`/tracking/trail/${employeeId}${buildQuery(params)}`),
   },
 
   imports: {

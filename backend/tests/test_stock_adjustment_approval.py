@@ -1,6 +1,9 @@
 """Stock adjustment approval endpoint tests. SQLite session only."""
 from datetime import date
 from decimal import Decimal
+import os
+
+import pytest
 
 from app.models import (
     Depot,
@@ -227,6 +230,7 @@ def test_repeat_and_invalid_status_do_not_post(client, db_session, auth_headers)
     assert Decimal(str(detail.quantity)) == Decimal("102")
 
 
+@pytest.mark.skipif(bool(os.environ.get("TEST_DATABASE_URL")), reason="Postgres foreign keys make a missing depot/product impossible to store")
 def test_missing_adjustment_product_depot_batch_and_quantity(client, db_session, auth_headers):
     missing = _approve(client, auth_headers, 99999)
     assert missing.status_code == 404

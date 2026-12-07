@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 import logging
 import uuid
 import redis.asyncio as redis
+from sqlalchemy.exc import IntegrityError
 
 from app.database import engine, Base
 from app.core.deps import enforce_route_policy, require_auth
@@ -32,6 +33,7 @@ from app.routers import (
     dashboard, invoices, depot_transfers, billing, mobile, transport,
     audit_logs, validation, status as status_router, promotions, reconciliation,
     integrations, devices, sync, refunds, reports, delivery_returns, stock_out, receivables, files, imports,
+    performance, tracking,
 )
 
 # Every business route: authenticated user + central RBAC policy (app/core/route_policies.py)
@@ -65,6 +67,10 @@ async def lifespan(app: FastAPI):
                 db.add(Permission(code=code, name=name, module=module))
         OrderValidationService.ensure_default_rules(db)
         db.commit()
+    except IntegrityError:
+        # Several API workers start together in production; another worker seeded the same rows.
+        db.rollback()
+        logger.info("Permissions and rules already seeded by another worker")
     finally:
         db.close()
     yield
@@ -75,7 +81,11 @@ app = FastAPI(
     title="Swift Distribution Hub API",
     description="API for Warehouse Distribution System",
     version="2.0.0",
-    lifespan=lifespan
+    lifespan=lifespan,
+    # The API reference pages are for development only.
+    docs_url=None if get_settings().is_production else "/docs",
+    redoc_url=None if get_settings().is_production else "/redoc",
+    openapi_url=None if get_settings().is_production else "/openapi.json",
 )
 
 _settings = get_settings()
@@ -182,6 +192,8 @@ app.include_router(invoices.router, prefix="/api/invoices", tags=["Invoices"], d
 app.include_router(depot_transfers.router, prefix="/api", tags=["Depot Transfers"], dependencies=PROTECTED)
 app.include_router(billing.router, prefix="/api/billing", tags=["Billing"], dependencies=PROTECTED)
 app.include_router(receivables.router, prefix="/api/receivables", tags=["Receivables"], dependencies=PROTECTED)
+app.include_router(performance.router, prefix="/api/performance", tags=["Performance Targets"], dependencies=PROTECTED)
+app.include_router(tracking.router, prefix="/api/tracking", tags=["Delivery Tracking"], dependencies=PROTECTED)
 app.include_router(files.router, prefix="/api/files", tags=["Files"], dependencies=PROTECTED)
 app.include_router(imports.router, prefix="/api/imports", tags=["Data Import"], dependencies=PROTECTED)
 app.include_router(mobile.router, prefix="/api/mobile", tags=["Mobile App"], dependencies=PROTECTED)

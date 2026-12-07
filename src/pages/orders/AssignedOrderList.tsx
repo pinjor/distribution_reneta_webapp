@@ -371,25 +371,6 @@ export default function AssignedOrderList() {
     }
   };
 
-  const handleStatusUpdate = async (orderId: number, newStatus: AssignedOrder["status"]) => {
-    try {
-      // This endpoint will be implemented in the backend
-      await apiEndpoints.orders.updateAssignedStatus(orderId, { status: newStatus });
-      toast({
-        title: "Status updated",
-        description: `Order status updated to ${newStatus}.`,
-      });
-      refetchOrders();
-    } catch (error: any) {
-      console.error("Failed to update status", error);
-      toast({
-        title: "Update failed",
-        description: error?.message || "Please try again later.",
-        variant: "destructive",
-      });
-    }
-  };
-
   const handleApproveClick = (group: LoadingGroup) => {
     // Check if all orders are fully delivered
     const allFullyDelivered = group.orders.every(

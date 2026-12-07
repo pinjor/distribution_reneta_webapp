@@ -15,6 +15,8 @@ from app.models import (
     Order,
     Product,
     ProductItemStockDetail,
+    ProductReceipt,
+    ReceiptSourceEnum,
     StockLedger,
 )
 from app.services import receivable_service, stock_consistency_service
@@ -242,7 +244,11 @@ def test_customer_return_creates_credit_note_for_paid_goods_only(db_session, adm
     item.free_goods = Decimal("2")
     item.delivered_quantity = Decimal("10")
     db_session.commit()
-    receipt = type("R", (), {"id": 991, "receipt_number": "RCV-1"})()
+    # Real receipt rows: Postgres checks the credit note foreign key.
+    receipt = ProductReceipt(receipt_number="RCV-1", source_type=ReceiptSourceEnum.RETURN)
+    receipt2 = ProductReceipt(receipt_number="RCV-2", source_type=ReceiptSourceEnum.RETURN)
+    db_session.add_all([receipt, receipt2])
+    db_session.flush()
 
     # 3 back: the 2 free goods first, then 1 paid unit -> credit 10.
     note = receivable_service.create_return_credit_note(
@@ -250,7 +256,6 @@ def test_customer_return_creates_credit_note_for_paid_goods_only(db_session, adm
         returned_before={}, user=admin_user,
     )
     assert note.amount == Decimal("10.00") and note.status == "OPEN"
-    receipt2 = type("R", (), {"id": 992, "receipt_number": "RCV-2"})()
     note2 = receivable_service.create_return_credit_note(
         db_session, receipt=receipt2, order=order, postings=[(product.id, 1, "B", Decimal("2"), None)],
         returned_before={(product.id, "B"): Decimal("3")}, user=admin_user,

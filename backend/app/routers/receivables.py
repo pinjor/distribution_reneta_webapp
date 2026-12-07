@@ -76,6 +76,8 @@ def _credit_note_out(note: CustomerCreditNote) -> dict:
         "memo_number": note.memo_number,
         "receipt_id": note.receipt_id,
         "amount": note.amount,
+        "applied_amount": receivables.pricing.money(receivables.pricing.to_decimal(note.applied_amount)),
+        "remaining_amount": receivables.note_remaining(note),
         "status": note.status,
         "reason": note.reason,
         "created_at": note.created_at,
@@ -115,7 +117,10 @@ def adjust_credit_note(
     db: Session = Depends(get_db),
     user: Employee = Depends(require_auth),
 ):
-    """Close an open credit note once it has been settled (refunded, or adjusted on a later memo)."""
+    """Close the rest of an open credit note by hand (e.g. refunded in cash).
+
+    Credit notes are set against the customer's memos automatically; this is for what is left over.
+    """
     note_text = (payload.note or "").strip()
     if not note_text:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Say how the credit note was settled")

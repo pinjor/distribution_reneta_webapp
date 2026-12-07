@@ -868,10 +868,6 @@ class AssignedOrderResponse(BaseModel):
         from_attributes = True
 
 
-class AssignedOrderStatusUpdate(BaseModel):
-    status: str
-
-
 # Stock Adjustment schemas
 class StockAdjustmentItemBase(BaseModel):
     product_id: int
@@ -1889,6 +1885,12 @@ class MobileAcceptRequest(BaseModel):
 class MobileCheckInRequest(BaseModel):
     latitude: Optional[float] = Field(None, ge=-90, le=90)
     longitude: Optional[float] = Field(None, ge=-180, le=180)
+
+
+class MobileLocationPing(BaseModel):
+    latitude: float = Field(..., ge=-90, le=90)
+    longitude: float = Field(..., ge=-180, le=180)
+    accuracy: Optional[float] = Field(None, ge=0, le=100000)
 
 
 class MobileDeliveryLine(BaseModel):

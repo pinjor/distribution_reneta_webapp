@@ -2,6 +2,8 @@
 Mobile App API Endpoints
 Handles memo assignment, acceptance, and status tracking for mobile users
 """
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy import func
@@ -20,6 +22,8 @@ from app.services import pricing_service as pricing
 def _sees_all_memos(user: models.Employee) -> bool:
     """Depot staff with order access see every assigned memo; delivery staff only their own."""
     return "orders.read" in permissions_for_role(user.role or "user")
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["Mobile"])
 
@@ -104,13 +108,10 @@ def get_assigned_memos(
         return result
     
     except Exception as e:
-        import traceback
-        error_msg = f"Error fetching assigned memos: {str(e)}"
-        print(error_msg)
-        print(traceback.format_exc())
+        logger.exception("Mobile (older endpoint): error fetching assigned memos")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=error_msg
+            detail="Something went wrong on the server. Please try again."
         )
 
 
@@ -180,13 +181,10 @@ def accept_memo(
         raise
     except Exception as e:
         db.rollback()
-        import traceback
-        error_msg = f"Error accepting memo: {str(e)}"
-        print(error_msg)
-        print(traceback.format_exc())
+        logger.exception("Mobile (older endpoint): error accepting memo")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=error_msg
+            detail="Something went wrong on the server. Please try again."
         )
 
 
@@ -248,13 +246,10 @@ def get_loading_number_status(
     except HTTPException:
         raise
     except Exception as e:
-        import traceback
-        error_msg = f"Error getting loading number status: {str(e)}"
-        print(error_msg)
-        print(traceback.format_exc())
+        logger.exception("Mobile (older endpoint): error getting loading number status")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=error_msg
+            detail="Something went wrong on the server. Please try again."
         )
 
 
@@ -321,13 +316,10 @@ def get_my_accepted_memos(
         return result
     
     except Exception as e:
-        import traceback
-        error_msg = f"Error fetching accepted memos: {str(e)}"
-        print(error_msg)
-        print(traceback.format_exc())
+        logger.exception("Mobile (older endpoint): error fetching accepted memos")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=error_msg
+            detail="Something went wrong on the server. Please try again."
         )
 
 
@@ -343,6 +335,8 @@ from app.models import Customer, DepositMethodEnum  # noqa: E402
 from app.routers.auth import build_user_profile  # noqa: E402
 from app.services import master_code_service  # noqa: E402
 from app.services import mobile_service as svc  # noqa: E402
+from app.services import performance_service as performance  # noqa: E402
+from app.services import tracking_service as tracking  # noqa: E402
 from app.services import receivable_service as receivables  # noqa: E402
 from app.services import upload_service  # noqa: E402
 from app.services import deposit_service  # noqa: E402
@@ -544,6 +538,35 @@ def mobile_my_activity(
     user: models.Employee = Depends(require_auth),
 ):
     return {"data": svc.my_activity(db, user, limit)}
+
+
+@router.post("/me/location")
+def mobile_location(
+    payload: schemas.MobileLocationPing,
+    db: Session = Depends(get_db),
+    user: models.Employee = Depends(require_auth),
+):
+    """Position sent by the app while it is open (about every 2 minutes); shown on the web tracking map."""
+    row = tracking.record_location(db, user, payload.latitude, payload.longitude, source="app", accuracy=payload.accuracy)
+    db.commit()
+    return {"recorded": row is not None}
+
+
+@router.get("/me/performance")
+def mobile_my_performance(
+    month: Optional[str] = Query(None, description="YYYY-MM (default: this month)"),
+    start: Optional[_date] = None,
+    end: Optional[_date] = None,
+    db: Session = Depends(get_db),
+    user: models.Employee = Depends(require_auth),
+):
+    """My targets against actuals: a month, or a date range (targets pro-rated by days)."""
+    if start or end:
+        if not (start and end):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Give both start and end dates")
+        return performance.summary(db, user.id, start, end)
+    first = performance.parse_month(month, business_today())
+    return performance.summary(db, user.id, first, performance.month_end(first))
 
 
 @router.get("/me/credit-chemists")

@@ -16,6 +16,9 @@ from decimal import Decimal
 from app.services import pricing_service
 from typing import Any, Optional
 import io
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 def number_to_words(num: Decimal) -> str:
@@ -172,9 +175,7 @@ def generate_invoice_report(
                 y_pos = (self.height - barcode.height) / 2
                 barcode.drawOn(self.canv, x_pos, y_pos)
             except Exception as e:
-                print(f"Error drawing barcode: {e}")
-                import traceback
-                traceback.print_exc()
+                logger.exception("Error drawing barcode")
                 # Draw text as fallback
                 self.canv.setFont("Helvetica", 8)
                 self.canv.drawRightString(self.width, self.height / 2, f"Memo: {self.barcode_value}")
@@ -190,7 +191,7 @@ def generate_invoice_report(
             # Create barcode flowable - smaller size for top header
             barcode_flowable = BarcodeFlowable(barcode_value, 50*mm, 18*mm)
         except Exception as e:
-            print(f"Error creating barcode flowable: {e}")
+            logger.exception("Error creating barcode flowable")
     
     # Header table: Company name on left, Barcode on right
     header_table_data = []

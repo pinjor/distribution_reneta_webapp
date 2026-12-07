@@ -287,9 +287,27 @@ async function main() {
     back ? `${back.status} ${back.return_quantity}` : errText(rets));
   const forbidden = await call('GET', '/orders');
   record('35b delivery role cannot open web order lists', forbidden.status === 403, `status ${forbidden.status}`);
+  // The app sends its position while open (may be skipped if one was sent under a minute ago).
+  const ping = await call('POST', '/mobile/me/location', { latitude: 23.8103, longitude: 90.4125, accuracy: 15 });
+  record('35c app position accepted', ping.status === 200, ping.status === 200 ? (ping.data.recorded ? 'recorded' : 'skipped (sent recently)') : errText(ping));
+  const perfMine = await call('GET', '/mobile/me/performance');
+  record('35d app performance (target vs actual)', perfMine.status === 200 && Number.isInteger(perfMine.data?.actual_deliveries),
+    perfMine.status === 200 ? `delivered ${perfMine.data.actual_deliveries} of ${perfMine.data.target_deliveries}` : errText(perfMine));
   token = adminToken;
   const recv = await call('GET', '/receivables/customers');
   record('36 receivables by customer', recv.status === 200 && Array.isArray(recv.data?.data), recv.status === 200 ? `${recv.data.data.length} customer(s)` : errText(recv));
+  const map = await call('GET', '/tracking/live');
+  const onMap = list(map.data).find((r) => r.employee_id === da.id);
+  record('36b tracking map shows the delivery person', map.status === 200 && Boolean(onMap?.position),
+    onMap?.position ? `${onMap.position.source} ${onMap.online ? 'online' : 'offline'}` : errText(map));
+  const month = new Date().toISOString().slice(0, 7);
+  const target = await call('PUT', '/performance/targets', {
+    employee_id: da.id, month, target_deliveries: 40, target_collections: 30, target_amount: '50000',
+  });
+  const targets = await call('GET', `/performance/targets?month=${month}`);
+  const targetRow = list(targets.data).find((r) => r.employee_id === da.id);
+  record('36c delivery target saved and listed with actuals', target.status === 200 && targetRow?.target_deliveries === 40,
+    targetRow ? `target 40, delivered ${targetRow.actual_deliveries}` : errText(target.status === 200 ? targets : target));
 
   const consistency = await call('GET', '/stock/maintenance/consistency-check');
   record('37 stock consistency check', consistency.status === 200 && consistency.data?.ok === true,

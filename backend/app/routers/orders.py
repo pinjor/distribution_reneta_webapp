@@ -25,6 +25,7 @@ from app.services.stock_reservation_service import StockReservationService
 from app.services import pricing_service as pricing
 from app.services import collection_service
 from app.services import mobile_service
+from app.services import receivable_service
 from app.services import status_service as st
 from app.services.status_service import Collection, Delivery, StatusTransitionService
 
@@ -181,7 +182,7 @@ def get_remaining_cash_list(
             employee = order.assigned_employee
             vehicle = order.assigned_vehicle_rel
             
-            total_amount = pricing.due_amount(order)
+            total_amount = pricing.cash_due(order)
 
             collected = order.collected_amount or Decimal('0')
             code = st.collection_code(order)
@@ -265,7 +266,7 @@ def get_collection_approval_list(
             employee = order.assigned_employee
             vehicle = order.assigned_vehicle_rel
             
-            total_amount = pricing.due_amount(order)
+            total_amount = pricing.cash_due(order)
             
             collected = order.collected_amount or Decimal('0')
             pending = total_amount - collected
@@ -1816,9 +1817,9 @@ def assign_route_wise_orders(
         
         # Create trip even if route or driver is missing (with defaults)
         if not route:
-            print(f"Warning: Route not found for route_code: {route_code}")
+            logger.warning("Route not found for route_code %s", route_code)
         if not driver:
-            print(f"Warning: No driver found for employee_id: {payload.employee_id}")
+            logger.warning("No driver found for employee_id %s", payload.employee_id)
         
         # Only create trip if we have both route and driver
         if route and driver:
@@ -2021,9 +2022,9 @@ def create_assigned_order_list_from_barcodes(
         
         # Create trip even if route or driver is missing (with defaults)
         if not route:
-            print(f"Warning: Route not found for route_code: {route_code}")
+            logger.warning("Route not found for route_code %s", route_code)
         if not driver:
-            print(f"Warning: No driver found for employee_id: {payload.employee_id}")
+            logger.warning("No driver found for employee_id %s", payload.employee_id)
         
         # Only create trip if we have both route and driver
         if route and driver:
@@ -2487,7 +2488,7 @@ def get_money_receipt_report(loading_number: str, db: Session = Depends(get_db),
     # Add order rows
     for order in orders:
         # Calculate order total amount
-        order_total = pricing.due_amount(order)
+        order_total = pricing.cash_due(order)
         
         memo_no = (order.memo_number or order.order_number or str(order.id))[:15]
         collected = order.collected_amount or Decimal("0")
@@ -2579,45 +2580,9 @@ def get_money_receipt_report(loading_number: str, db: Session = Depends(get_db),
     )
 
 
-@router.put("/assigned/{order_id}/status", status_code=status.HTTP_200_OK)
-def update_assigned_order_status(
-    order_id: int,
-    status_update: schemas.AssignedOrderStatusUpdate,
-    db: Session = Depends(get_db),
-    user: Employee = Depends(require_auth),
-):
-    """Update assigned order status"""
-    order = db.query(models.Order).filter(models.Order.id == order_id).first()
-    if not order:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
-    
-    if not order.assigned_to or not order.assigned_vehicle:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Order is not assigned")
-    
-    # Update status based on the new status
-    # In a real system, you'd have a delivery_status field or separate delivery table
-    if status_update.status == "Delivered":
-        # Mark as delivered - you might want to add a delivered_at field
-        pass
-    elif status_update.status == "Out for Delivery":
-        order.loaded = True
-        if not order.loaded_at:
-            from datetime import datetime
-            order.loaded_at = datetime.utcnow()
-    
-    db.commit()
-    
-    return {
-        "message": f"Order {order_id} status updated to {status_update.status}",
-        "order_id": order_id,
-        "status": status_update.status,
-    }
-
-
-
 def _order_amount(order: models.Order) -> Decimal:
     """Amount due for an approved delivery (delivered goods only; free goods not charged). See pricing_service."""
-    return pricing.due_amount(order)
+    return pricing.cash_due(order)
 
 
 def _approve_collection(db: Session, order: models.Order, user: Employee) -> None:
@@ -2795,6 +2760,7 @@ def approve_delivery(
 
         orders_moved, postponed, not_delivered = [], [], []
         warnings: list[str] = []
+        credit_customers: set[str] = set()
         returns_pending = 0
         approved_at = datetime.utcnow()
         for order, approval_memo, memo_number, quantities, event in plan:
@@ -2838,12 +2804,16 @@ def approve_delivery(
                     reason=reason or "Delivery approved",
                 )
                 # Nothing is collected yet: the value of the delivered goods is due.
-                order.pending_amount = pricing.due_amount(order)
+                order.pending_amount = pricing.cash_due(order)
                 # Cash the delivery person took at the door (delivery app), and credit terms.
                 warning = mobile_service.apply_field_collection(db, order, user)
                 if warning:
                     warnings.append(warning)
                 orders_moved.append(memo_number)
+                credit_customers.add(order.customer_code)
+        # Open credit notes of these customers are set against what they still owe (not cash).
+        for customer_code in sorted(c for c in credit_customers if c):
+            receivable_service.apply_credit_notes(db, customer_code, user)
         db.commit()
     except HTTPException:
         db.rollback()
@@ -3157,7 +3127,7 @@ def mark_partial_collection(
         raise HTTPException(status_code=400, detail="Delivery must be approved before recording a collection")
     
     # Calculate total amount
-    total_amount = pricing.due_amount(order)
+    total_amount = pricing.cash_due(order)
     
     collected = Decimal(str(collected_amount)) if collected_amount is not None else (order.collected_amount or Decimal('0'))
     if collected <= 0 or collected >= total_amount:
@@ -3172,7 +3142,7 @@ def mark_partial_collection(
     db.refresh(order)
     
     # Calculate total amount
-    total_amount = pricing.due_amount(order)
+    total_amount = pricing.cash_due(order)
     
     return {
         "id": order.id,
@@ -3214,7 +3184,7 @@ def mark_postponed_collection(
         raise HTTPException(status_code=400, detail="Delivery must be approved before recording a collection")
     
     # Calculate total amount
-    total_amount = pricing.due_amount(order)
+    total_amount = pricing.cash_due(order)
     
     if (order.collected_amount or Decimal('0')) > 0:
         raise HTTPException(status_code=400, detail="Money was already collected for this memo; it cannot be postponed")
@@ -3225,7 +3195,7 @@ def mark_postponed_collection(
     db.refresh(order)
     
     # Calculate total amount
-    total_amount = pricing.due_amount(order)
+    total_amount = pricing.cash_due(order)
     
     return {
         "id": order.id,

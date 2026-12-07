@@ -80,6 +80,8 @@ const DriverManagement = lazy(() => import("./pages/transport/DriverManagement")
 const TripAssignment = lazy(() => import("./pages/transport/TripAssignment"));
 const ExpenseManagement = lazy(() => import("./pages/transport/ExpenseManagement"));
 const TransportReports = lazy(() => import("./pages/transport/TransportReports"));
+const DeliveryTracking = lazy(() => import("./pages/transport/DeliveryTracking"));
+const DeliveryTargets = lazy(() => import("./pages/transport/DeliveryTargets"));
 const AuditLogsPage = lazy(() => import("./pages/platform/AuditLogsPage"));
 const ReportCenterPage = lazy(() => import("./pages/platform/ReportCenterPage"));
 const ProfilePage = lazy(() => import("./pages/ProfilePage"));
@@ -178,6 +180,8 @@ const App = () => (
               <Route path="/transport/trips" element={<MainLayout><TripAssignment /></MainLayout>} />
               <Route path="/transport/expenses" element={<MainLayout><ExpenseManagement /></MainLayout>} />
               <Route path="/transport/reports" element={<MainLayout><TransportReports /></MainLayout>} />
+              <Route path="/transport/tracking" element={<MainLayout><DeliveryTracking /></MainLayout>} />
+              <Route path="/transport/targets" element={<MainLayout><DeliveryTargets /></MainLayout>} />
               <Route path="/profile" element={<MainLayout><ProfilePage /></MainLayout>} />
               <Route path="*" element={<MainLayout><NotFound /></MainLayout>} />
             </Routes>

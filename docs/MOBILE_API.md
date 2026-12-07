@@ -53,7 +53,8 @@ The API that the LogiCollect Pro Android app uses. The code is in `backend/app/r
 - **Money:**
   - `total_amount`: memo value
   - `delivered_amount`: the approved value once approved, otherwise the value of the field report (null if there is no report)
-  - `collected_amount`, `balance_due`
+  - `credit_note_amount`: credit notes set against this memo (not cash)
+  - `collected_amount`, `balance_due` (= delivered − credit notes − collected)
 - **Items:**
   - `has_cold_chain`: true if any item is cold chain
   - `items[]`: `id` (order item id), `product_code`, `product_name`, `pack_size`, `unit`, `quantity` (paid), `free_goods`, `total_quantity` (paid + free), `unit_price`, `discount_percent`, `net_unit_price`, `line_amount`, `reported_delivered_quantity`, `delivered_quantity` (approved), `cold_chain`
@@ -145,6 +146,12 @@ Mapping to the app's enums:
 | GET | `/mobile/me/returns` | `{data: [...]}`, goods that did not reach the customer. Fields: order_id, memo_number, customer_name, order_item_id, product_code, product_name, unit, ordered/delivered/return quantity, net_unit_price, `return_value` (the money value of the returned goods: paid goods count as delivered first, so returned free goods are worth 0), status, reference, reason, verified_at. Status is `TO_HAND_IN` (reported, not yet approved), `WAITING_CHECK` (the depot is counting them) or `VERIFIED`. |
 | GET | `/mobile/me/activity[?limit=]` | `{data: [...]}`, my recent status changes, newest first. Fields: order_id, memo_number, customer_name, event, delivery_status (the status this change moved to), current_delivery_status, collection_status, reason, at, plus the memo's money now: total_amount, delivered_amount, collected_amount, balance_due. |
 | GET | `/mobile/me/credit-chemists` | `{data: [...]}`, customers of my memos who still owe. Fields: outstanding, overdue_amount, credit_amount, next_due_date, credit_note_balance, and `memos[]` with due dates. |
+
+## Position and performance
+| Method | Path | Body | Result |
+|---|---|---|---|
+| POST | `/mobile/me/location` | `{latitude, longitude, accuracy?}` | `{recorded}`. For the depot's tracking map. Send about every 2 minutes while the app is open; a position less than 45 s after the last one is not stored (`recorded: false`). Check-in and the field report already record a position. |
+| GET | `/mobile/me/performance[?month=YYYY-MM]` or `?start=&end=` | – | `{start, end, has_target, target_deliveries, target_collections, target_amount, actual_deliveries, actual_collections, actual_amount}`. Default is the current month. Targets are pro-rated for part of a month; a range is at most 366 days. |
 
 The **exception list** (cold-chain items) needs no endpoint. It is built from `items[].cold_chain` of my memos.
 

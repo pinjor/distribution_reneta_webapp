@@ -124,6 +124,15 @@ def due_amount(order: Any) -> Decimal:
     )
 
 
+def cash_due(order: Any) -> Decimal:
+    """Money owed for this memo: the delivered value less customer credit notes applied to it.
+
+    Use this for collections, balances and cash checks; use [due_amount] for sales value.
+    """
+    applied = to_decimal(getattr(order, "credit_note_amount", None))
+    return max(due_amount(order) - applied, ZERO)
+
+
 def order_quantity(order: Any) -> Decimal:
     """Total physical quantity (paid + free) for loading/packing lists."""
     return sum((total_quantity_of(item) for item in billable_items(getattr(order, "items", None) or [])), ZERO)

@@ -6,6 +6,7 @@ from typing import List, Optional
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 import io
+import logging
 from haversine import haversine, Unit
 
 from app.database import get_db
@@ -24,6 +25,8 @@ from app.schemas import (
     TransportExpenseCreate, TransportExpenseUpdate, TransportExpense as TransportExpenseSchema,
     TripAssignmentRequest, TripAssignmentResponse, TransportReportRequest, TransportReportResponse
 )
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -359,11 +362,11 @@ def backfill_trips_from_orders(db: Session = Depends(get_db)):
                 created_count += 1
             else:
                 error_count += 1
-                print(f"Skipping order {order.id}: route={route is not None}, driver={driver is not None}")
+                logger.warning("Skipping order %s: route=%s, driver=%s", order.id, route is not None, driver is not None)
         
         except Exception as e:
             error_count += 1
-            print(f"Error creating trip for order {order.id}: {str(e)}")
+            logger.exception("Error creating trip for order %s", order.id)
             db.rollback()
             continue
     

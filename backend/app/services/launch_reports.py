@@ -178,7 +178,7 @@ def _open_memos(db: Session, params: Dict[str, Any]):
     collected = _collected_by_order(db, [o.id for o in orders])
     memos = []
     for order in orders:
-        due = pricing.due_amount(order)
+        due = pricing.cash_due(order)
         paid = collected.get(order.id, ZERO)
         if due - paid > Decimal("0.005"):
             memos.append((order, due, paid))

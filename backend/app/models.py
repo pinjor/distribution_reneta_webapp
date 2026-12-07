@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, Text, Numeric, Date, DateTime, ForeignKey, Enum
+from sqlalchemy import Column, Integer, String, Boolean, Text, Numeric, Date, DateTime, ForeignKey, Enum, UniqueConstraint, Index
 from sqlalchemy.orm import relationship
 from datetime import datetime
 import enum
@@ -563,6 +563,8 @@ class Order(Base):
     field_collected_amount = Column(Numeric(15, 2), nullable=True)  # cash taken at the door
     field_payment_mode = Column(String(10), nullable=True)  # cash, credit
     credit_due_date = Column(Date, nullable=True)  # when an unpaid (credit) balance must be paid
+    # Customer credit notes applied to this memo (not cash): the money still owed is due - this - collected.
+    credit_note_amount = Column(Numeric(15, 2), nullable=True, default=0)
     delivery_rejected = Column(Boolean, default=False)
     delivery_rejected_at = Column(DateTime, nullable=True)
     delivery_rejected_reason = Column(Text, nullable=True)
@@ -931,10 +933,57 @@ class CustomerCreditNote(Base):
     memo_number = Column(String(50))
     receipt_id = Column(Integer, ForeignKey("product_receipts.id"), nullable=True, unique=True)
     amount = Column(Numeric(15, 2), nullable=False)
-    status = Column(String(20), nullable=False, default="OPEN")  # OPEN, ADJUSTED
+    # Part of the amount already set against the customer's memos (credit_note_applications).
+    applied_amount = Column(Numeric(15, 2), nullable=False, default=0)
+    status = Column(String(20), nullable=False, default="OPEN")  # OPEN, ADJUSTED (fully applied or closed by hand)
     reason = Column(Text)
     created_by = Column(Integer, ForeignKey("employees.id"), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class CreditNoteApplication(Base):
+    """Part of a credit note set against one of the customer's open memos (reduces what is owed, not cash)."""
+    __tablename__ = "credit_note_applications"
+
+    id = Column(Integer, primary_key=True, index=True)
+    credit_note_id = Column(Integer, ForeignKey("customer_credit_notes.id"), nullable=False, index=True)
+    order_id = Column(Integer, ForeignKey("orders.id"), nullable=False, index=True)
+    amount = Column(Numeric(15, 2), nullable=False)
+    applied_at = Column(DateTime, default=datetime.utcnow)
+    applied_by = Column(Integer, ForeignKey("employees.id"), nullable=True)
+
+
+class PerformanceTarget(Base):
+    """A delivery person's monthly targets (memos delivered, memos fully collected, money collected)."""
+    __tablename__ = "performance_targets"
+    __table_args__ = (UniqueConstraint("employee_id", "month", name="uq_performance_targets_employee_month"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    employee_id = Column(Integer, ForeignKey("employees.id"), nullable=False, index=True)
+    month = Column(Date, nullable=False)  # first day of the month
+    target_deliveries = Column(Integer, nullable=False, default=0)
+    target_collections = Column(Integer, nullable=False, default=0)
+    target_amount = Column(Numeric(15, 2), nullable=False, default=0)
+    notes = Column(Text)
+    created_by = Column(Integer, ForeignKey("employees.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_by = Column(Integer, ForeignKey("employees.id"), nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class DeliveryLocation(Base):
+    """Where a delivery person was: sent by the app while it is open, and at check-in and delivery report."""
+    __tablename__ = "delivery_locations"
+    __table_args__ = (Index("ix_delivery_locations_employee_time", "employee_id", "recorded_at"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    employee_id = Column(Integer, ForeignKey("employees.id"), nullable=False)
+    latitude = Column(Numeric(10, 7), nullable=False)
+    longitude = Column(Numeric(10, 7), nullable=False)
+    accuracy_m = Column(Numeric(8, 1), nullable=True)
+    source = Column(String(20), nullable=False, default="app")  # app, check_in, delivery
+    order_id = Column(Integer, ForeignKey("orders.id"), nullable=True)
+    recorded_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
 
 class StockOutDelivery(Base):

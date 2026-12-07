@@ -46,8 +46,9 @@ LEGACY_COLLECTION_TYPE = {
 
 
 def amount_due(order: Order) -> Decimal:
-    """What the customer owes for the goods delivered on this memo (free goods are not charged)."""
-    return pricing.due_amount(order)
+    """What the customer owes in money for this memo: delivered goods (free goods not charged)
+    less credit notes applied to it."""
+    return pricing.cash_due(order)
 
 
 def deposited_amount(db: Session, order_id: int) -> Decimal:
@@ -113,7 +114,10 @@ def set_collected_total(
     baseline = recorded if recorded != 0 else previous
     delta = new_total - baseline
 
-    if credit and new_total < due:
+    settled_by_credit_note = due <= 0 and pricing.to_decimal(order.credit_note_amount) > 0
+    if settled_by_credit_note:
+        code = Collection.COLLECTED  # credit notes cover the whole memo
+    elif credit and new_total < due:
         code = Collection.CREDIT
     else:
         code = collection_from_amounts(due, new_total, postponed=postponed)

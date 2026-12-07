@@ -64,6 +64,8 @@ interface CreditNote {
   customer_name: string | null;
   memo_number: string | null;
   amount: number;
+  applied_amount: number;
+  remaining_amount: number;
   status: string;
   reason: string | null;
 }
@@ -213,7 +215,7 @@ export default function Receivables() {
   const adjustMutation = useMutation({
     mutationFn: ({ id, note }: { id: number; note: string }) => apiEndpoints.receivables.adjustCreditNote(id, note),
     onSuccess: () => {
-      toast({ title: "Credit note adjusted", description: "It no longer reduces what the customer owes." });
+      toast({ title: "Credit note closed", description: "The rest no longer reduces what the customer owes." });
       setAdjusting(null);
       queryClient.invalidateQueries({ queryKey: ["credit-notes"] });
       queryClient.invalidateQueries({ queryKey: ["receivables"] });
@@ -346,6 +348,20 @@ export default function Receivables() {
       render: (val) => formatMoney(Number(val)),
     },
     {
+      key: "applied_amount",
+      label: "Set Against Memos",
+      align: "right",
+      className: "tabular-nums",
+      render: (val) => formatMoney(Number(val)),
+    },
+    {
+      key: "remaining_amount",
+      label: "Remaining",
+      align: "right",
+      className: "tabular-nums font-medium",
+      render: (val, row) => formatMoney(row.status === "OPEN" ? Number(val) : 0),
+    },
+    {
       key: "status",
       label: "Status",
       render: (val) => (
@@ -361,7 +377,7 @@ export default function Receivables() {
         row.status === "OPEN" && canAdjust ? (
           <div className="flex justify-end" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
             <ActionIconButton
-              label="Mark adjusted"
+              label="Close the rest"
               onClick={() => {
                 setAdjustNote("");
                 setAdjusting(row);
@@ -445,7 +461,7 @@ export default function Receivables() {
           <DataTable
             className="min-h-0 min-w-0 flex-1 overflow-hidden"
             title="Credit Notes"
-            description="Value of delivered goods customers returned (Stock Return Receive). Open notes reduce what they owe."
+            description="Value of delivered goods customers returned (Stock Return Receive). Set against the customer's unpaid memos automatically, oldest first; any rest is used on their next delivery."
             toolbarIcon={<ReceiptText className="h-4 w-4" />}
             search={{ value: noteSearch, onChange: setNoteSearch, placeholder: "Search credit note, customer or memo..." }}
             data={notes}
@@ -464,10 +480,11 @@ export default function Receivables() {
       <AlertDialog open={adjusting !== null} onOpenChange={(open) => !open && !adjustMutation.isPending && setAdjusting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Mark {adjusting?.credit_note_number} adjusted</AlertDialogTitle>
+            <AlertDialogTitle>Close the rest of {adjusting?.credit_note_number}</AlertDialogTitle>
             <AlertDialogDescription>
-              {formatMoney(adjusting?.amount)} for {adjusting?.customer_name || adjusting?.customer_code}. Once adjusted it no longer
-              reduces what the customer owes. This cannot be undone.
+              {formatMoney(adjusting?.remaining_amount)} of {formatMoney(adjusting?.amount)} for {adjusting?.customer_name || adjusting?.customer_code} is
+              not yet set against a memo. Credit notes are set against the customer's unpaid memos automatically; close the rest
+              only if it was settled another way (e.g. refunded in cash). This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="space-y-1.5">
@@ -478,7 +495,7 @@ export default function Receivables() {
               id="cn-note"
               value={adjustNote}
               onChange={(event) => setAdjustNote(event.target.value)}
-              placeholder="e.g. Refunded in cash, or adjusted on memo 26000123"
+              placeholder="e.g. Refunded in cash"
               className="min-h-[72px] rounded-lg border-[#CBD5E1] text-[13px] shadow-none dark:border-[#2C3B50] dark:bg-[#151F30]"
               disabled={adjustMutation.isPending}
             />
@@ -493,7 +510,7 @@ export default function Receivables() {
               }}
             >
               {adjustMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              Mark adjusted
+              Close the rest
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

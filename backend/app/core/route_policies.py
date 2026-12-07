@@ -109,7 +109,6 @@ _add("POST", "/api/orders/route-wise/assign", _p("orders.assign"))
 _add("POST", "/api/orders/assigned/from-barcodes", _p("orders.assign"))
 _add("GET", "/api/orders/loading-report/{loading_number}", ORD_R)
 _add("GET", "/api/orders/money-receipt/{loading_number}", _p("orders.read", "billing.read"))
-_add("PUT", "/api/orders/assigned/{order_id}/status", _p("orders.status"))
 _add("POST", "/api/orders/assigned/approve-delivery", _p("delivery.approve"))
 _add("POST", "/api/orders/assigned/reject-delivery", _p("delivery.approve"))
 _add("POST", "/api/orders/remaining-cash/collect/{loading_number}", BILL_W)
@@ -235,8 +234,15 @@ for _m, _path in (("GET", "/api/mobile/assigned-memos"), ("POST", "/api/mobile/a
                   ("GET", "/api/mobile/me/route"), ("GET", "/api/mobile/me/returns"), ("GET", "/api/mobile/me/activity"),
                   ("GET", "/api/mobile/me/credit-chemists"), ("GET", "/api/mobile/chemists"),
                   ("POST", "/api/mobile/chemists"), ("PUT", "/api/mobile/chemists/{customer_id}"),
-                  ("POST", "/api/mobile/chemists/{customer_id}/active")):
+                  ("POST", "/api/mobile/chemists/{customer_id}/active"),
+                  ("POST", "/api/mobile/me/location"), ("GET", "/api/mobile/me/performance")):
     _add(_m, _path, _p("mobile.access"))
+
+# ------------------------------------------------- performance targets, tracking map
+_add("GET", "/api/performance/targets", _p("reports.read", "performance.write"))
+_add("PUT", "/api/performance/targets", _p("performance.write"))
+_add("GET", "/api/tracking/live", _p("transport.read", "delivery.approve"))
+_add("GET", "/api/tracking/trail/{employee_id}", _p("transport.read", "delivery.approve"))
 
 # --------------------------------------------------------------- transport
 _crud("/api/transport/vehicles", "{vehicle_id}", TR_W, read=TR_R)

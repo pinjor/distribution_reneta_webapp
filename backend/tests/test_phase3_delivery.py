@@ -130,7 +130,7 @@ def test_postponed_memo_redelivered_on_a_new_loading(client, db_session, auth_he
     order.loaded = True
     order.loading_number = "LD-2"
     order.assigned_to = 1
-    order.assigned_vehicle = 1
+    # same van as the first loading (a real vehicle row: Postgres checks the foreign key)
     db_session.commit()
     response = _approve(client, auth_headers, "LD-2", "10000001", 10, 0)
     assert response.status_code == 200, response.text

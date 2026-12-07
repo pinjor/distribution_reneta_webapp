@@ -6,7 +6,10 @@
 - Its due date is the credit due date the delivery person agreed, otherwise the delivery
   approval date + the customer's payment days (0 = due on delivery).
 - A credit note is the value of delivered goods a customer returned (Stock Return Receive).
-  Open credit notes reduce what the customer owes; they are not cash and never reach a deposit.
+  It is set against the customer's open memos automatically, oldest first ([apply_credit_notes]):
+  when the note is created and whenever a delivery for that customer is approved. An applied
+  amount lowers the memo's money owed (orders.credit_note_amount, pricing_service.cash_due); it is
+  not cash, so it never reaches a wallet, a deposit or the cash reconciliation.
 
 Callers own the transaction (this service flushes, never commits).
 """
@@ -21,7 +24,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Query, Session, selectinload
 
 from app.core.business_date import business_today
-from app.models import Customer, CustomerCreditNote, Employee, Order, Product
+from app.models import CreditNoteApplication, Customer, CustomerCreditNote, Employee, Order, Product
 from app.services import numbering_service as numbering
 from app.services import pricing_service as pricing
 from app.services.status_service import OPEN_COLLECTION_CODES, collection_code, collection_filter_values
@@ -61,7 +64,7 @@ def memo_rows(db: Session, orders: Iterable[Order], today: Optional[date] = None
     }
     rows = []
     for order in orders:
-        due = pricing.due_amount(order)
+        due = pricing.cash_due(order)
         paid = pricing.to_decimal(order.collected_amount)
         outstanding = pricing.money(due - paid)
         if outstanding <= ZERO:
@@ -77,7 +80,8 @@ def memo_rows(db: Session, orders: Iterable[Order], today: Optional[date] = None
             "route_code": order.route_code,
             "delivery_date": order.delivery_date,
             "due_date": due_on,
-            "delivered_value": pricing.money(due),
+            "delivered_value": pricing.money(pricing.due_amount(order)),
+            "credit_note_applied": pricing.money(pricing.to_decimal(order.credit_note_amount)),
             "collected": pricing.money(paid),
             "outstanding": outstanding,
             "overdue_days": overdue_days,
@@ -88,7 +92,8 @@ def memo_rows(db: Session, orders: Iterable[Order], today: Optional[date] = None
 
 
 def credit_note_balances(db: Session, customer_codes: Optional[Iterable[str]] = None) -> dict[str, Decimal]:
-    query = db.query(CustomerCreditNote.customer_code, func.coalesce(func.sum(CustomerCreditNote.amount), 0)).filter(
+    remaining = CustomerCreditNote.amount - func.coalesce(CustomerCreditNote.applied_amount, 0)
+    query = db.query(CustomerCreditNote.customer_code, func.coalesce(func.sum(remaining), 0)).filter(
         CustomerCreditNote.status == CN_OPEN,
     )
     if customer_codes is not None:
@@ -227,6 +232,75 @@ def create_return_credit_note(
     db.add(note)
     db.flush()
     return note
+
+
+def note_remaining(note: CustomerCreditNote) -> Decimal:
+    """Part of a credit note not yet set against a memo."""
+    return pricing.money(pricing.to_decimal(note.amount) - pricing.to_decimal(note.applied_amount))
+
+
+def apply_credit_notes(db: Session, customer_code: Optional[str], user: Optional[Employee]) -> Decimal:
+    """Set the customer's open credit notes against their open memos, oldest first on both sides.
+
+    A memo takes at most what it still owes in money, so cash already collected is never touched.
+    A note that is used up becomes ADJUSTED. Returns the total applied.
+    """
+    from app.services import collection_service
+    from app.services.status_service import Collection
+
+    if not customer_code:
+        return ZERO
+    db.flush()  # see memos approved earlier in this transaction (sessions may not autoflush)
+    notes = (
+        db.query(CustomerCreditNote)
+        .filter(CustomerCreditNote.customer_code == customer_code, CustomerCreditNote.status == CN_OPEN)
+        .order_by(CustomerCreditNote.credit_note_date, CustomerCreditNote.id)
+        .with_for_update()
+        .all()
+    )
+    notes = [n for n in notes if note_remaining(n) > ZERO]
+    if not notes:
+        return ZERO
+    memos = (
+        open_memo_query(db)
+        .filter(Order.customer_code == customer_code)
+        .order_by(Order.delivery_approved_at, Order.id)
+        .with_for_update()
+        .all()
+    )
+    applied_total = ZERO
+    for memo in memos:
+        code = collection_code(memo)
+        if code not in OPEN_COLLECTION_CODES:
+            continue
+        owed = pricing.money(pricing.cash_due(memo) - pricing.to_decimal(memo.collected_amount))
+        applied_here = ZERO
+        while owed > ZERO and notes:
+            note = notes[0]
+            take = min(note_remaining(note), owed)
+            db.add(CreditNoteApplication(
+                credit_note_id=note.id, order_id=memo.id, amount=take, applied_by=user.id if user else None,
+            ))
+            note.applied_amount = pricing.money(pricing.to_decimal(note.applied_amount) + take)
+            if note_remaining(note) <= ZERO:
+                note.status = CN_ADJUSTED
+                notes.pop(0)
+            owed -= take
+            applied_here += take
+        if applied_here > ZERO:
+            memo.credit_note_amount = pricing.money(pricing.to_decimal(memo.credit_note_amount) + applied_here)
+            applied_total += applied_here
+            # The status follows the new amount owed (fully settled memos become COLLECTED).
+            collection_service.set_collected_total(
+                db, memo, pricing.to_decimal(memo.collected_amount), user,
+                credit=code == Collection.CREDIT,
+                postponed=code == Collection.POSTPONED,
+                reason="Credit note applied",
+            )
+        if not notes:
+            break
+    db.flush()
+    return applied_total
 
 
 def customer_filter(query: Query, search: Optional[str]) -> Query:
