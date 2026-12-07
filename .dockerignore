@@ -12,3 +12,10 @@ dist
 .idea
 coverage
 .nyc_output
+
+# Not needed to build the web image
+backend
+docs
+backups
+.env.prod
+scripts

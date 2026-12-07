@@ -36,3 +36,7 @@ swift_backup.dump
 
 # Uploaded files (deposit slips, photos)
 backend/uploads/
+
+# Production secrets and backups (server only)
+.env.prod
+backups/

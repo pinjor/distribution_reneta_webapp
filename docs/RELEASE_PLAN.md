@@ -21,14 +21,14 @@ Approved 2026-12-06. Finding IDs refer to `AUDIT_REPORT.md`. Tick each item when
 | Pricing | (qty − free goods) × unit price × (1 − discount%); free goods not charged; no VAT |
 | Sample/Gift & Export | Build properly |
 | Old duplicate/fake screens | Hide from menu; keep code |
-| App extras | Credit dues, cold-chain list, warehouse return at launch; performance targets deferrable (owner to confirm) |
+| App extras | Credit dues, cold-chain list, warehouse return at launch; performance targets built on owner request (2026-12-07) |
 
 ## Client dependencies (chase now)
 - [ ] Domain name for HTTPS
 - [ ] Real data spreadsheets: products, prices, customers/chemists, routes, staff, opening stock
 - [ ] Deposit methods actually used (BRAC / bKash / Nagad / Rocket?)
 - [ ] Launch report list
-- [ ] Owner confirmation on performance targets
+- [x] Owner confirmation on performance targets (requested 2026-12-07, with automatic credit notes and a tracking map)
 
 ---
 
@@ -119,7 +119,7 @@ Notes:
 - [x] Depot approval uses the field report: the review dialog shows the app's report and pre-fills quantities; approval records the reported cash under the delivery person (capped at the approved value, with a warning) and keeps the credit due date. A postponed memo's report is cleared when it leaves the loading
 - [x] Uploads (`upload_service.py`, `/api/files`): content-checked JPG/PNG/WEBP/PDF, 5 MB, random names, signed-in viewing only. Web deposit form uploads the slip (was a typed URL); deposits list and approval dialog have "View slip"
 - [x] Deposit logic moved to `deposit_service.py` (web and app share it). Migration `0007` (field report columns, chemist fields, photo, credit notes, ROCKET)
-- [ ] Performance targets (deferred until the owner confirms)
+- [x] Performance targets (built after Phase 6, see "Cleanup and owner additions")
 - [x] Tests: `tests/test_phase5.py` (12); full suite 127 passed; tsc 0, vitest 15 passed, build OK; lifecycle-check 45/45 (adds the delivery app flow, steps 20–36)
 
 Notes:
@@ -138,12 +138,31 @@ Notes:
 - Building the APK on this machine: Flutter picks Android Studio's bundled Java 25, which Gradle 8.14 does not support. Build with `cd android && ./gradlew assembleDebug` (uses `JAVA_HOME` = JDK 17), or run `flutter config --jdk-dir` with a JDK 17.
 - Images from the server (chemist photos, profile photo, deposit slips) need the sign-in token, so the app sends it as a header.
 
+## Cleanup and owner additions (2026-12-07)
+- [x] FLOW-03: removed the old `PUT /orders/assigned/{id}/status` (bypassed the field report and approval) and its web caller
+- [x] OPS-03: `print()` replaced by logging in mobile, orders, transport and the invoice report; legacy mobile endpoints no longer return raw errors
+- [x] Postgres test option: `TEST_DATABASE_URL` runs pytest on Postgres (fixtures fixed for real foreign keys; two SQLite-only tests skipped there)
+- [x] Automatic credit notes: a note is set against the customer's open memos (oldest first) when created and on each later delivery approval. `credit_note_applications`, `orders.credit_note_amount`, `pricing.cash_due` used by collections, receivables, reconciliation, reports and the app. Receivables shows "Set Against Memos" and "Remaining"; "Close the rest" replaces "Mark adjusted"
+- [x] Performance targets: `performance_targets` table, `/api/performance/targets` (GET, PUT with `performance.write`, admin + manager), web Transport → Delivery Targets, app Performance Analysis on real data (`GET /mobile/me/performance`)
+- [x] Delivery tracking map: `delivery_locations`, app pings every 2 min in the foreground only (no background tracking), plus check-in and delivery positions; `/api/tracking/live` and `/trail`; web Transport → Delivery Tracking (Leaflet + OpenStreetMap tiles). The unreachable mock tracking page was deleted from the app
+- [x] Migration `0008_credit_targets_tracking`. Tests: `test_credit_notes.py` (4), `test_targets_tracking.py` (4); lifecycle-check 48/48; `flutter test` 21 passed
+
+Notes:
+- OpenStreetMap's public tiles suit light use. For heavy use, switch to a paid tile provider (one URL in `DeliveryTracking.tsx`).
+
 ## Phase 7: Production deployment
-- [ ] `docker-compose.prod.yml` (static frontend, prod backend, no published DB/Redis ports, secrets from untracked env)
-- [ ] TLS via Let's Encrypt; security headers; healthcheck-ordered startup (OPS-04)
-- [ ] Nightly backups + restore drill; log rotation; monitoring (OPS-01)
-- [ ] Signed Android release
-- [ ] `docs/DEPLOYMENT.md`, `docs/RUNBOOK.md`
+- [x] `docker-compose.prod.yml` (SEC-04, SEC-05): web image built from `nginx/Dockerfile.prod` (static React build + nginx), API with uvicorn workers and `ENVIRONMENT=production`, no source mounts, no published DB/Redis ports, secrets from an untracked `.env.prod` (template `.env.prod.example`). API docs pages are off in production; startup seeding is safe with several workers
+- [x] TLS via Let's Encrypt (certbot service renews, nginx reloads every 6 h); HSTS and security headers; upload limit; long cache for hashed assets; healthcheck-ordered startup and Docker-DNS lookup of the API (OPS-04). `NGINX_SITE=http` for a trial on the bare IP before the domain exists
+- [x] Nightly backups (`backup` service: pg_dump checked readable + uploads archive, 14 days), restore drill and restore scripts (`scripts/backup/`); log rotation; healthchecks + uptime check on `/api/health` (OPS-01)
+- [ ] Signed Android release: signing config ready (untracked `key.properties`); **waiting on the owner's keystore and the domain** for the release build (`DEPLOYMENT.md` §6)
+- [x] `docs/DEPLOYMENT.md` (rewritten), `docs/RUNBOOK.md`; `python -m db.create_admin` creates the first administrator on an empty database (password typed, never on the command line)
+- [x] `npm audit fix` (patch/minor updates only)
+- [x] Verified locally as a production trial (HTTP and HTTPS with a self-signed cert): health, headers, SPA routes, API restart without nginx restart, first admin + login, backup, restore drill, live restore, uploads restore. Backend 136 passed (SQLite), Postgres run of the changed files passed; tsc 0, vitest 15, build OK; lifecycle-check 48/48
+
+Notes:
+- Still open from `npm audit`: react-router 6 (advisories need v7, a breaking upgrade; the open-redirect ones need attacker-controlled link targets, which this app does not build), zod 3 (needs v4) and dev-only glob/minimatch. Revisit after go-live.
+- Before go-live: the domain (DNS A record to the server), the owner's signing keystore, and stopping the old trial stack on port 80/8081.
+- Content-Security-Policy is not set yet: the app loads Google Fonts and OpenStreetMap tiles; add one after testing on the real domain.
 
 ## Phase 8: Go-live data and accounts
 - [ ] Clean production DB (migrations only, no demo seed)

@@ -61,5 +61,8 @@ npm run build
 ```
 The lifecycle smoke check is the `.claude/skills/lifecycle-check` skill, which drives one order through the full flow against the local stack. `GET /api/stock/maintenance/consistency-check` compares batch balances, depot totals, the stock ledger and open reservations.
 
+## Production
+`docker-compose.yml` is for development only. Production is `docker-compose.prod.yml` with secrets in an untracked `.env.prod` (template `.env.prod.example`): nginx serves the static build with TLS (`nginx/Dockerfile.prod`, `nginx/prod/`), the API runs uvicorn workers with `ENVIRONMENT=production`, and the `backup` service runs `scripts/backup/`. Setup: `docs/DEPLOYMENT.md`; operations (update, rollback, backups, restore, users, secrets): `docs/RUNBOOK.md`. Never run `db/seed_*` on production; the first admin comes from `python -m db.create_admin`.
+
 ## Git
 Work on branch `arif`, never on `main`. Commit at the end of each phase and push to `origin arif`. **Never push to `main`** or any other branch. Line endings: `.gitattributes` forces LF for `*.sh`, Dockerfiles and nginx conf (CRLF breaks the containers).

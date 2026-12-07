@@ -13,8 +13,8 @@
 | SEC-01 | C | `POST /api/auth/signup` is public; anyone can create an account | `app/routers/auth.py:96` | 1 |
 | SEC-02 | C | 35 of ~45 routers only check login, not permission (employees, billing, products, customers, transfers…) | `app/routers/*.py` | 1 |
 | SEC-03 | C | Acting user taken from the client: deposit `approver_id`, transfer `approved_by/received_by`, mobile `user_id`, `collection_person_id`; web hard-codes user `1` | `billing.py`, `depot_transfers.py:256,331`, `mobile.py:108`, `src/pages/billing/CollectionDeposits.tsx:594`, `src/pages/delivery/DepotDeliveryList.tsx:167` | 1 |
-| SEC-04 | C | Default JWT secret and DB password in compose; prod check never fires (no `ENVIRONMENT=production`) | `docker-compose*.yml`, `app/core/config.py` | 1, 7 |
-| SEC-05 | C | Prod runs Vite dev server + `uvicorn --reload` + source mounts over plain HTTP; Postgres port published | `docker-compose.server.yml`, `docker-entrypoint.frontend.sh`, `backend/Dockerfile` | 7 |
+| SEC-04 | C | ~~Default JWT secret and DB password in compose; prod check never fires (no `ENVIRONMENT=production`)~~ **FIXED** 2026-12-07: `docker-compose.prod.yml` takes secrets from an untracked `.env.prod` and sets `ENVIRONMENT=production`, so the startup check refuses defaults | `docker-compose*.yml`, `app/core/config.py` | done |
+| SEC-05 | C | ~~Prod runs Vite dev server + `uvicorn --reload` + source mounts over plain HTTP; Postgres port published~~ **FIXED** 2026-12-07: `docker-compose.prod.yml` serves a static build behind nginx with TLS, uvicorn workers without reload, no source mounts, no published DB/Redis ports | `docker-compose.server.yml`, `docker-entrypoint.frontend.sh`, `backend/Dockerfile` | done |
 | SEC-06 | H | No way to assign a system role (admin/manager/…) except seed scripts or SQL | `app/routers/employees.py` | 1 |
 | SEC-07 | H | Login page has one-click demo logins incl. admin/admin123 | `src/lib/demoUsers.ts`, `src/components/ui/sign-in-card-2.tsx` | 1 |
 | SEC-08 | H | Error handler returns `str(exc)`; some routes return tracebacks | `main.py` handler, `orders.py:179-184,271-277` | 1 |
@@ -56,7 +56,7 @@
 |---|---|---|---|---|
 | FLOW-01 | C | ~~Assign crashed (bad import)~~ **FIXED** 2026-12-06 | `orders.py:1637` | done |
 | FLOW-02 | C | Partial/postponed delivery blocked; returns not linked to stock (Step 1.4B) | `orders.py:2721-2730`, `delivery_outcome_service.py` | 3 |
-| FLOW-03 | H | `PUT /orders/assigned/{id}/status` "Delivered" is a no-op | `orders.py:2596` | 2 |
+| FLOW-03 | H | ~~`PUT /orders/assigned/{id}/status` "Delivered" is a no-op~~ **FIXED** 2026-12-07: endpoint removed; delivery goes through the field report and approval | `orders.py:2596` | done |
 | FLOW-04 | H | Postponed orders have no re-attempt path | `status_service.py` | 3 |
 | FLOW-05 | H | Reconciliation can't be completed: UI never calls verify; variances can't be resolved | `src/pages/Reconciliation.tsx:306` | 2, 4 |
 | FLOW-06 | H | Sync push only logs events; never applies them | `app/services/sync_service.py:45-51` | 5 (online-only at launch) |
@@ -118,10 +118,10 @@
 ## OPS: Operations and performance
 | ID | Sev | Finding | Phase |
 |---|---|---|---|
-| OPS-01 | H | No backups, no TLS, no log rotation, no monitoring | 7 |
+| OPS-01 | H | ~~No backups, no TLS, no log rotation, no monitoring~~ **FIXED** 2026-12-07: Let's Encrypt TLS with renewal, nightly DB + uploads backups with restore drill, rotated logs, healthchecks (`RUNBOOK.md`) | done |
 | OPS-02 | M | N+1 queries and no pagination on assigned/remaining-cash/collection-approval/MIS/orders/deposits lists; missing indexes (loading_number, route_code, delivery_date, customer, assigned_to) | 2 |
 | OPS-03 | M | `/health` doesn't check DB/Redis; `print()` instead of logging; Redis URL hard-coded and unused; dashboard 500s if Redis is down | 2 |
-| OPS-04 | M | Nginx exits if the frontend isn't up yet (startup race) | 7 |
+| OPS-04 | M | ~~Nginx exits if the frontend isn't up yet (startup race)~~ **FIXED** 2026-12-07: healthcheck-ordered startup; nginx finds the API through Docker DNS | done |
 | OPS-05 | L | Sync DB calls inside async handlers block the event loop (dashboard, deps, audit middleware) | 2 |
 
 ## Status literals found (to be normalised in Phase 2; see `STATUS_MODEL.md`)
