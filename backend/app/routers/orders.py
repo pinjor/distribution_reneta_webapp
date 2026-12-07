@@ -2620,7 +2620,8 @@ def _reserved_allocations(db: Session, order: models.Order) -> list[OrderBatchAl
     for alloc in reserved:
         item = items_by_id.get(alloc.order_item_id)
         product = db.query(models.Product).filter(models.Product.id == alloc.product_id).first()
-        if item is None or product is None or product.code != item.product_code:
+        # Order lines carry the code shown on the order screen (the legacy/client code).
+        if item is None or product is None or item.product_code not in {product.code, product.old_code, product.new_code}:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unknown product")
         if not alloc.stock_source_id:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Missing allocation")

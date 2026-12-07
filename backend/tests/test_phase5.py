@@ -310,7 +310,7 @@ def test_import_opening_stock_posts_through_the_ledger(client, db_session, auth_
     db_session.add_all([depot, product])
     db_session.commit()
     expiry = (business_today() + timedelta(days=400)).isoformat()
-    csv_data = f"depot_code,product_code,batch_number,expiry_date,quantity\nD1,N1,B1,{expiry},250\n".encode()
+    csv_data = f"depot_code,product_code,batch_number,expiry_date,quantity\nD1,N1,24001,{expiry},250\n".encode()
     done = client.post("/api/imports/opening_stock/commit", headers=auth_headers, files={"file": ("s.csv", csv_data, "text/csv")})
     assert done.status_code == 200, done.text
     detail = db_session.query(ProductItemStockDetail).one()
@@ -319,9 +319,14 @@ def test_import_opening_stock_posts_through_the_ledger(client, db_session, auth_
     assert stock_consistency_service.check(db_session)["ok"]
     again = client.post("/api/imports/opening_stock/preview", headers=auth_headers, files={"file": ("s.csv", csv_data, "text/csv")})
     assert "already has stock" in again.json()["rows"][0]["errors"][0]
-    expired = b"depot_code,product_code,batch_number,expiry_date,quantity\nD1,N1,B2,2020-01-01,5\n"
+    expired = b"depot_code,product_code,batch_number,expiry_date,quantity\nD1,N1,24002,2020-01-01,5\n"
     assert client.post("/api/imports/opening_stock/preview", headers=auth_headers,
                        files={"file": ("s.csv", expired, "text/csv")}).json()["invalid"] == 1
+    # Batch numbers are digits only everywhere (receipts, orders, adjustments, pickers).
+    lettered = f"depot_code,product_code,batch_number,expiry_date,quantity\nD1,N1,B24003,{expiry},5\n".encode()
+    errors = client.post("/api/imports/opening_stock/preview", headers=auth_headers,
+                         files={"file": ("s.csv", lettered, "text/csv")}).json()["rows"][0]["errors"]
+    assert any("digits only" in e for e in errors)
 
 
 def test_import_employees_refuses_admins_and_needs_permission(client, db_session, auth_headers, user_auth_headers):

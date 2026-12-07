@@ -89,6 +89,17 @@ def test_fefo_skips_expired_batches(db_session, admin_user):
     assert Decimal(str(details["1001"].reserved_quantity)) == 0
 
 
+def test_order_line_with_the_client_product_code_validates(db_session, admin_user):
+    # Imported products keep the client's code in old_code (code is PRD-NNNN); the order screen sends old_code.
+    product, _ = _product_with_batches(db_session, "PRD-0901", [("9001", TODAY + timedelta(days=300), 100)])
+    product.old_code = "0500737"
+    db_session.flush()
+    order = _order(db_session, "0500737", qty=10)
+    run = OrderValidationService.validate_order(db_session, order, admin_user)
+    assert run.validation_status.value == "VALIDATED", [m.message for m in run.messages]
+    assert [a.batch_no for a in _allocations(db_session, order)] == ["9001"]
+
+
 def test_chosen_batch_is_used_strictly(db_session, admin_user):
     product, details = _product_with_batches(db_session, "FEFO2", [
         ("2001", TODAY + timedelta(days=30), 100),

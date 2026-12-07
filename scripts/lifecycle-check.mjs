@@ -241,7 +241,9 @@ async function main() {
   const chk = await call('POST', `/mobile/me/memos/${mob.id}/check-in`, { latitude: 23.78, longitude: 90.4 });
   record('24 check in', chk.status === 200 && chk.data.delivery_status === 'DELIVERY_IN_PROGRESS', chk.status === 200 ? '' : errText(chk));
   const dueDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(new Date(Date.now() + 7 * 86400000));
-  const paidAtDoor = 7 * unitPrice - 100;
+  // Part on credit: 100, or less for cheap products (real price lists), so the cash part stays above 0.
+  const onCredit = Math.min(100, Math.floor((7 * unitPrice) / 2));
+  const paidAtDoor = Math.round((7 * unitPrice - onCredit) * 100) / 100;
   const rep = await call('POST', `/mobile/me/memos/${mob.id}/delivery`, {
     outcome: 'PARTIAL', reason: 'Shop short of space', items: [{ order_item_id: mob.itemId, delivered_quantity: 7 }],
     collected_amount: paidAtDoor, payment_mode: 'credit', credit_due_date: dueDate,
@@ -266,12 +268,12 @@ async function main() {
   token = daLogin.data.access_token;
   const after = await call('GET', `/mobile/me/memos/${mob.id}`);
   record('29 cash at the door recorded, balance on credit',
-    after.data?.collection_status === 'CREDIT' && Number(after.data?.collected_amount) === paidAtDoor && Number(after.data?.balance_due) === 100,
+    after.data?.collection_status === 'CREDIT' && Number(after.data?.collected_amount) === paidAtDoor && Number(after.data?.balance_due) === onCredit,
     `${after.data?.collection_status} collected ${after.data?.collected_amount} balance ${after.data?.balance_due}`);
   const cc = await call('GET', '/mobile/me/credit-chemists');
   const ccRow = list(cc.data).find((r) => r.customer_code === customer.code);
-  record('30 credit chemists list the customer', Boolean(ccRow) && Number(ccRow.credit_amount) >= 100, ccRow ? `credit ${ccRow.credit_amount}` : errText(cc));
-  const later = await call('POST', `/mobile/me/memos/${mob.id}/collect`, { amount: 100, note: 'credit cleared' });
+  record('30 credit chemists list the customer', Boolean(ccRow) && Number(ccRow.credit_amount) >= onCredit, ccRow ? `credit ${ccRow.credit_amount}` : errText(cc));
+  const later = await call('POST', `/mobile/me/memos/${mob.id}/collect`, { amount: onCredit, note: 'credit cleared' });
   record('31 collect the credit later', later.status === 200 && later.data.collection_status === 'COLLECTED' && Number(later.data.balance_due) === 0,
     later.status === 200 ? later.data.collection_status : errText(later));
   const w2 = await call('GET', '/mobile/me/wallet');

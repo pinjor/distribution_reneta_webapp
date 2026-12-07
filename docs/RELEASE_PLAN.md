@@ -165,9 +165,15 @@ Notes:
 - Content-Security-Policy is not set yet: the app loads Google Fonts and OpenStreetMap tiles; add one after testing on the real domain.
 
 ## Phase 8: Go-live data and accounts
-- [ ] Clean production DB (migrations only, no demo seed)
-- [ ] Real data imported and checked
-- [ ] Real user accounts with roles and depots; APK distributed
+- [x] Rehearsal (2026-12-07) on an empty production-style stack: first admin → company, depot, vehicle, driver on screen → all six imports → lifecycle-check 48/48 as the imported depot manager. Fixed what it found:
+  - Imported products keep the client's code in `old_code` (the code the order screen sends), but order validation, delivery approval, the invoice PDF and promotions matched only `code`, so **every order on imported products failed validation**. They now match `old_code` too (tests added)
+  - Opening-stock import accepted batch numbers with letters (its own example was `B24019`), which the rest of the system refuses and hides; it now refuses them at preview
+  - Production nginx dropped a non-standard port on API redirects (HTTP trial on 8081); it now passes the original host
+  - lifecycle-check works with low real prices (credit part scales with the price)
+- [x] `docs/GO_LIVE_DATA.md`: loading order, file rules and per-file notes for Renata's data staff
+- [ ] Clean production DB (migrations only, no demo seed): waits on the domain
+- [ ] Real data imported and checked: waits on Renata's files. **Confirm Renata's batch-number format** (digits only today)
+- [ ] Real user accounts with roles and depots; APK distributed: waits on the signing keystore
 
 ## Phase 9: Final E2E testing (**ask the user first**)
 - [ ] User approval received

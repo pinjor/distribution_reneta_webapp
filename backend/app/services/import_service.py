@@ -432,6 +432,9 @@ def _check_opening_stock(db: Session, rows: list[dict], ctx: dict) -> None:
             row["errors"].append(f"Product {d['product_code']} not found (import products first)")
         if d["quantity"] is not None and d["quantity"] <= 0:
             row["errors"].append("quantity must be more than 0")
+        if d["batch_number"] and not d["batch_number"].strip().isdigit():
+            # Same rule as receipts, orders and adjustments: other batches never show in the pickers.
+            row["errors"].append(f"batch_number {d['batch_number']} must be digits only")
         if d["expiry_date"] and d["expiry_date"] <= today:
             row["errors"].append(f"batch expired on {d['expiry_date']}; do not load expired stock")
         if d.get("manufacturing_date") and d["expiry_date"] and d["manufacturing_date"] >= d["expiry_date"]:
@@ -566,7 +569,7 @@ KINDS: dict[str, Kind] = {
         [
             Column("depot_code", required=True, example="DEPOT-0001"),
             Column("product_code", required=True, example="0500737"),
-            Column("batch_number", required=True, example="B24019", aliases=("batch",)),
+            Column("batch_number", required=True, example="24019", help="Digits only", aliases=("batch",)),
             Column("expiry_date", "date", required=True, example="2027-06-30"),
             Column("manufacturing_date", "date", example="2025-06-30"),
             Column("quantity", "decimal", required=True, example="1200"),

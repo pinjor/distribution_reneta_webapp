@@ -324,7 +324,9 @@ def generate_invoice_report(
         # Get MC count from product or use demo
         mc_count = Decimal('1')
         if db:
-            product = db.query(models.Product).filter(models.Product.code == product_code).first()
+            product = db.query(models.Product).filter(
+                (models.Product.code == product_code) | (models.Product.old_code == product_code)
+            ).first()
             if product and product.mc_result:
                 mc_count = Decimal(str(product.mc_result))
             elif product and product.mc_value1:

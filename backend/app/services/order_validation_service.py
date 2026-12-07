@@ -336,7 +336,9 @@ class OrderValidationService:
         # Per-item stock + FEFO
         for item in selected_items:
             product = db.query(Product).filter(
-                (Product.code == item.product_code) | (Product.sku == item.product_code)
+                # Order lines carry the code shown on the order screen (the legacy/client code).
+                (Product.code == item.product_code) | (Product.old_code == item.product_code)
+                | (Product.sku == item.product_code)
             ).first()
             if not product:
                 add("ERROR", "PRODUCT_ACTIVE", f"Product {item.product_code} not found", True, item.id)

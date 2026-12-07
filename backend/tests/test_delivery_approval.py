@@ -195,6 +195,18 @@ def test_full_delivery_issues_reserved_stock_once(client, db_session, auth_heade
     assert Decimal(str(db_session.get(ProductItemStockDetail, detail.id).quantity)) == Decimal("90")
 
 
+def test_order_line_with_the_client_product_code_is_approved(client, db_session, auth_headers):
+    # Imported products keep the client's code in old_code; the order screen puts that code on the line.
+    _depot, product, _h, detail, _l, _order, item, _a = _ready_order(db_session)
+    product.old_code = "0500737"
+    item.product_code = "0500737"
+    db_session.commit()
+    response = _approve(client, auth_headers, "LD-1", "10000001", 10, 0)
+    assert response.status_code == 200, response.text
+    db_session.expire_all()
+    assert Decimal(str(db_session.get(ProductItemStockDetail, detail.id).quantity)) == Decimal("90")
+
+
 def test_invalid_delivery_cases_do_not_change_stock(client, db_session, auth_headers):
     _depot, product, _header, detail, _ledger, order, _item, allocation = _ready_order(db_session)
     missing = _approve(client, auth_headers, "MISSING", "10000001", 10, 0)
