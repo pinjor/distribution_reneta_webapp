@@ -37,12 +37,11 @@ from app.models_platform import (
 )
 from app.services import numbering_service
 from app.services import pricing_service as pricing
+from app.services import receivable_service
 from app.services.audit_service import AuditService
 from app.services.promotion_service import PromotionService
 from app.services.status_service import (
-    OPEN_COLLECTION_CODES,
     StatusTransitionService,
-    collection_filter_values,
     delivery_code,
 )
 from app.services.stock_reservation_service import StockReservationService
@@ -93,24 +92,14 @@ class OrderValidationService:
         return db.query(Customer).filter(Customer.code == order.customer_id).first()
 
     @staticmethod
-    def _get_outstanding(db: Session, customer: Customer, exclude_order_id: Optional[int] = None) -> Decimal:
-        """Receivable: what the customer still owes on approved deliveries."""
-        query = db.query(Order).filter(
+    def _open_memos(db: Session, customer: Customer, exclude_order_id: Optional[int] = None) -> list[dict]:
+        """The customer's unpaid approved deliveries, as on Billing -> Receivables (credit notes count)."""
+        query = receivable_service.open_memo_query(db).filter(
             or_(Order.customer_code == customer.code, Order.customer_id == customer.code),
-            Order.delivery_approved_at.isnot(None),
-            Order.collection_status.in_(collection_filter_values(*OPEN_COLLECTION_CODES)),
         )
         if exclude_order_id:
             query = query.filter(Order.id != exclude_order_id)
-        total = Decimal("0")
-        for row in query.all():
-            if row.pending_amount is not None:
-                owed = pricing.to_decimal(row.pending_amount)
-            else:
-                owed = pricing.order_amount(row) - pricing.to_decimal(row.collected_amount)
-            if owed > 0:
-                total += owed
-        return pricing.money(total)
+        return receivable_service.memo_rows(db, query.all())
 
     @staticmethod
     def _resolve_depot_id(db: Session, order: Order) -> Optional[int]:
@@ -297,19 +286,34 @@ class OrderValidationService:
 
         outstanding = Decimal("0")
         credit_limit = Decimal("0")
+        open_memos: list[dict] = []
         if customer:
             credit_limit = pricing.to_decimal(customer.credit_limit)
-            outstanding = OrderValidationService._get_outstanding(db, customer, exclude_order_id=order.id)
+            open_memos = OrderValidationService._open_memos(db, customer, exclude_order_id=order.id)
+            outstanding = pricing.money(sum((r["outstanding"] for r in open_memos), Decimal("0")))
 
         exposure = outstanding + order_total
 
-        # Credit rules
-        if order_type in ("CREDIT", "INVOICE") and customer:
-            if rules.get("CREDIT_LIMIT") and credit_limit > 0 and exposure > credit_limit:
-                add("ERROR", "CREDIT_LIMIT", f"Credit exposure {exposure} exceeds limit {credit_limit}", True)
-                requires_approval = True
-                risk = RiskLevelEnum.HIGH
+        # BR-CREDIT, for every order (the order screen does not set a credit/cash type, and a cash
+        # memo can still end on credit at the door). A manager may approve the exception.
+        if customer and rules.get("CREDIT_LIMIT") and credit_limit > 0 and exposure > credit_limit:
+            add("ERROR", "CREDIT_LIMIT",
+                f"Outstanding {outstanding} + this order {pricing.money(order_total)} = {pricing.money(exposure)}, "
+                f"over the credit limit {pricing.money(credit_limit)}", True)
+            requires_approval = True
+            risk = RiskLevelEnum.HIGH
 
+        overdue = [r for r in open_memos if r["overdue_days"] > 0]
+        if customer and rules.get("OVERDUE_CUSTOMER") and overdue:
+            oldest = max(overdue, key=lambda r: r["overdue_days"])
+            add("ERROR", "OVERDUE_CUSTOMER",
+                f"{len(overdue)} unpaid memo(s) past the payment days; oldest {oldest['memo_number']} "
+                f"is {oldest['overdue_days']} day(s) overdue", True)
+            requires_approval = True
+            risk = RiskLevelEnum.HIGH
+
+        # Credit-type orders only
+        if order_type in ("CREDIT", "INVOICE") and customer:
             if rules.get("CREDIT_PERIOD"):
                 credit_days = rules["CREDIT_PERIOD"].config_json or {}
                 allowed_days = credit_days.get("credit_order_days", list(range(1, 8)))

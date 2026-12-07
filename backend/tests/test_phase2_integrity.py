@@ -100,6 +100,48 @@ def test_order_line_with_the_client_product_code_validates(db_session, admin_use
     assert [a.batch_no for a in _allocations(db_session, order)] == ["9001"]
 
 
+def test_over_credit_limit_needs_approval_then_approve_exception(client, db_session, auth_headers):
+    _product_with_batches(db_session, "CRD1", [("8001", TODAY + timedelta(days=300), 100)])
+    customer = db_session.query(Customer).filter(Customer.code == "C900").one()
+    customer.credit_limit = 500  # the order is worth 1,000
+    db_session.flush()
+    order = _order(db_session, "CRD1", qty=10)
+
+    response = client.post("/api/orders/validate", headers=auth_headers, json={"order_ids": [order.id]})
+    assert response.status_code == 200, response.text
+    row = response.json()["orders"][0]
+    assert row["validation_status"] == "PENDING_APPROVAL" and row["requires_approval"] is True
+    assert _allocations(db_session, order) == []
+
+    assert client.post(f"/api/orders/{order.id}/approve-exception", headers=auth_headers,
+                       json={"reason": ""}).status_code in (400, 422)
+    approved = client.post(f"/api/orders/{order.id}/approve-exception", headers=auth_headers,
+                           json={"reason": "Old dues cleared today"})
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["status"] == "VALIDATED"
+    db_session.expire_all()
+    assert [a.batch_no for a in _allocations(db_session, order)] == ["8001"]
+
+
+def test_overdue_customer_needs_approval(db_session, admin_user):
+    _product_with_batches(db_session, "CRD2", [("8101", TODAY + timedelta(days=300), 100)])
+    customer = db_session.query(Customer).filter(Customer.code == "C900").one()
+    customer.payment_days = 7
+    # An older memo, delivered 20 days ago and still unpaid.
+    old = _order(db_session, "CRD2", qty=1, number="T-OLD")
+    old.memo_number = "77000001"
+    old.delivery_approved_at = datetime.utcnow() - timedelta(days=20)
+    old.delivery_status = "DELIVERED"
+    old.collection_status = "DUE"
+    old.items[0].delivered_quantity = 1
+    db_session.commit()
+
+    order = _order(db_session, "CRD2", qty=2, number="T-NEW")
+    run = OrderValidationService.validate_order(db_session, order, admin_user)
+    assert run.validation_status.value == "PENDING_APPROVAL"
+    assert any("overdue" in m.message and "77000001" in m.message for m in run.messages)
+
+
 def test_chosen_batch_is_used_strictly(db_session, admin_user):
     product, details = _product_with_batches(db_session, "FEFO2", [
         ("2001", TODAY + timedelta(days=30), 100),

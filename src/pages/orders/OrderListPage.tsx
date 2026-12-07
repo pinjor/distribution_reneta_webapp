@@ -22,7 +22,9 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { ChevronDown, ChevronRight, Pencil, ClipboardList, Truck, X, Package, Loader2, Trash2, FileBarChart, Store, UserRound, Ban } from "lucide-react";
+import { ChevronDown, ChevronRight, Pencil, ClipboardList, Truck, X, Package, Loader2, Trash2, FileBarChart, Store, UserRound, Ban, ShieldCheck } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { useAuth } from "@/contexts/AuthContext";
 import { CancelOrdersDialog } from "@/components/orders/CancelOrdersDialog";
 import { FilterSelect, OrderPageShell, OrderPanel } from "@/components/orders/orderMgmtUi";
 import { NtDateField } from "@/components/theme/NtDateField";
@@ -62,7 +64,30 @@ interface ApiOrder {
   status: "Draft" | "Submitted" | "Approved" | "Partially Approved";
   notes?: string | null;
   items: ApiOrderItem[];
+  // Latest validation result: VALIDATED, PENDING_APPROVAL (credit / high value) or FAILED
+  validation_status?: string | null;
+  requires_approval?: boolean | null;
 }
+
+type ValidationOutcome = { validated: ApiOrder[]; pending: ApiOrder[]; failed: ApiOrder[] };
+
+/** Splits the orders returned by POST /orders/validate by their validation result. */
+const splitValidation = (orders: ApiOrder[]): ValidationOutcome => ({
+  validated: orders.filter((o) => o.validation_status === "VALIDATED"),
+  pending: orders.filter((o) => o.validation_status === "PENDING_APPROVAL"),
+  failed: orders.filter((o) => o.validation_status !== "VALIDATED" && o.validation_status !== "PENDING_APPROVAL"),
+});
+
+/** The reasons the server gave for one order (credit limit, short stock …). */
+const validationReason = async (orderId: number): Promise<string> => {
+  try {
+    const result = await apiEndpoints.validation.getResult(orderId);
+    const blocking = (result?.messages || []).filter((m: any) => m.blocking).map((m: any) => m.message);
+    return blocking.join("; ") || result?.run?.approval_reason || "";
+  } catch {
+    return "";
+  }
+};
 
 const formatDate = (value?: string) => {
   if (!value) return "—";
@@ -90,8 +115,13 @@ const mapItemPayload = (item: ApiOrderItem) => ({
 
 export default function OrderListPage() {
   const { toast } = useToast();
+  const { hasPermission } = useAuth();
+  const canApproveException = hasPermission("orders.approve_exception");
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [approvingOrder, setApprovingOrder] = useState<ApiOrder | null>(null);
+  const [approveReason, setApproveReason] = useState("");
+  const [approvingException, setApprovingException] = useState(false);
   const [orders, setOrders] = useState<ApiOrder[]>([]);
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
   const [selectedOrders, setSelectedOrders] = useState<number[]>([]);
@@ -303,30 +333,39 @@ export default function OrderListPage() {
       }
       
       // Validate only the valid orders
-      await apiEndpoints.orders.validate({
+      const response = await apiEndpoints.orders.validate({
         order_ids: validOrderIds,
       });
-      
+      const outcome = splitValidation(response?.orders || []);
+
       // Reload orders to get updated status
       await loadOrders();
-      
+
       // Invalidate cache to sync with Route Wise List
       queryClient.invalidateQueries({ queryKey: ['orders'] });
       queryClient.invalidateQueries({ queryKey: ['route-wise-orders'] });
-      
-      // Show success message
+
+      // Report what the server decided for each order
+      const problems = outcome.pending.length + outcome.failed.length;
       toast({
-        title: "Orders validated",
-        description: `Successfully validated ${validOrderIds.length} order(s).`,
+        title: problems ? "Validation finished with issues" : "Orders validated",
+        description: [
+          `${outcome.validated.length} validated`,
+          outcome.pending.length ? `${outcome.pending.length} need approval (marked "Needs approval")` : "",
+          outcome.failed.length ? `${outcome.failed.length} failed (marked "Validation failed"; open the order to see why)` : "",
+        ].filter(Boolean).join(", ") + ".",
+        variant: problems ? "destructive" : undefined,
       });
-      
+
       // Clear selection
       setSelectedOrders([]);
-      
-      // Optionally navigate to route-wise list
-      setTimeout(() => {
-        navigate("/orders/route-wise");
-      }, 1000);
+
+      // Go to the route-wise list only when everything passed
+      if (!problems) {
+        setTimeout(() => {
+          navigate("/orders/route-wise");
+        }, 1000);
+      }
     } catch (error: any) {
       console.error("Failed to validate orders", error);
       toast({
@@ -376,17 +415,29 @@ export default function OrderListPage() {
       });
       
       // Then validate the order (backend will validate based on selected items)
-      await apiEndpoints.orders.validate({
+      const response = await apiEndpoints.orders.validate({
         order_ids: [order.id],
       });
-      
+      const outcome = splitValidation(response?.orders || []);
+
       // Reload orders to get updated status
       await loadOrders();
-      
+
       // Invalidate cache to sync with Route Wise List
       queryClient.invalidateQueries({ queryKey: ['orders'] });
       queryClient.invalidateQueries({ queryKey: ['route-wise-orders'] });
-      
+
+      if (!outcome.validated.length) {
+        const reason = await validationReason(order.id);
+        const pending = outcome.pending.length > 0;
+        toast({
+          title: pending ? "Order needs approval" : "Order not validated",
+          description: `${reason || "See the validation result."}${pending ? " A manager can approve it with \"Approve exception\"." : ""}`,
+          variant: "destructive",
+        });
+        return;
+      }
+
       const allSelected = selectedItems.length === order.items.length;
       toast({
         title: "Order validated",
@@ -413,6 +464,39 @@ export default function OrderListPage() {
 
   const handleEdit = (orderId: number) => {
     navigate(`/orders/new?orderId=${orderId}`);
+  };
+
+  const openApproveException = (order: ApiOrder) => {
+    setApproveReason("");
+    setApprovingOrder(order);
+  };
+
+  const handleApproveException = async () => {
+    if (!approvingOrder) return;
+    if (!approveReason.trim()) {
+      toast({ title: "Reason required", description: "Say why this order may go ahead.", variant: "destructive" });
+      return;
+    }
+    try {
+      setApprovingException(true);
+      await apiEndpoints.validation.approveException(approvingOrder.id, approveReason.trim());
+      toast({
+        title: "Exception approved",
+        description: `${approvingOrder.order_number || `order-${approvingOrder.id}`} is validated and moves to the route-wise list.`,
+      });
+      setApprovingOrder(null);
+      await loadOrders();
+      queryClient.invalidateQueries({ queryKey: ['orders'] });
+      queryClient.invalidateQueries({ queryKey: ['route-wise-orders'] });
+    } catch (error: any) {
+      toast({
+        title: "Unable to approve",
+        description: error?.message || "Please try again later.",
+        variant: "destructive",
+      });
+    } finally {
+      setApprovingException(false);
+    }
   };
 
   const handleDelete = async (orderId: number) => {
@@ -644,6 +728,12 @@ export default function OrderListPage() {
                                 No Route
                               </Badge>
                             )}
+                            {order.validation_status === "PENDING_APPROVAL" && (
+                              <span className="rounded-md bg-[#FFEDD5] px-1.5 py-0.5 text-[11px] font-semibold text-[#C2410C]">Needs approval</span>
+                            )}
+                            {order.validation_status === "FAILED" && (
+                              <span className="rounded-md bg-[#FEE2E2] px-1.5 py-0.5 text-[11px] font-semibold text-[#B91C1C]">Validation failed</span>
+                            )}
                           </div>
                           <div className="flex flex-wrap gap-4 text-xs text-muted-foreground mt-1">
                             <span>Delivery: {formatDate(order.delivery_date)}</span>
@@ -691,6 +781,22 @@ export default function OrderListPage() {
                                 : "Select items to validate"}
                             </TooltipContent>
                           </Tooltip>
+
+                          {canApproveException && order.validation_status === "PENDING_APPROVAL" && (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => openApproveException(order)}
+                                  disabled={loading}
+                                >
+                                  <ShieldCheck className="h-4 w-4" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>Approve exception</TooltipContent>
+                            </Tooltip>
+                          )}
 
                           <Tooltip>
                             <TooltipTrigger asChild>
@@ -870,6 +976,47 @@ export default function OrderListPage() {
           loadOrders();
         }}
       />
+
+      <AlertDialog open={Boolean(approvingOrder)} onOpenChange={(open) => !open && !approvingException && setApprovingOrder(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Approve exception</AlertDialogTitle>
+            <AlertDialogDescription>
+              Order <strong>{approvingOrder?.order_number || `order-${approvingOrder?.id}`}</strong> for{" "}
+              <strong>{approvingOrder?.customer_name}</strong> needs approval (for example over the credit limit, overdue
+              credit or a high value). Approving reserves its stock and lets it be printed and assigned. The reason is kept in the audit log.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-1.5">
+            <Label className="text-sm font-medium">Reason</Label>
+            <Textarea
+              value={approveReason}
+              onChange={(e) => setApproveReason(e.target.value)}
+              placeholder="e.g. Customer paid the old dues today; approved by depot manager"
+              rows={3}
+            />
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={approvingException}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                handleApproveException();
+              }}
+              disabled={approvingException || !approveReason.trim()}
+            >
+              {approvingException ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Approving...
+                </>
+              ) : (
+                "Approve"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </OrderPageShell>
   );
 }

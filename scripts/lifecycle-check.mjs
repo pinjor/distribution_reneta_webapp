@@ -3,7 +3,7 @@
 // lifecycle via the HTTP API and reports PASS/FAIL per step.
 //
 // Usage:  node scripts/lifecycle-check.mjs [--base http://127.0.0.1:9081/api]
-//         env: DMS_EMAIL, DMS_PASSWORD (default: seeded local admin)
+//         env: DMS_EMAIL, DMS_PASSWORD (default: seeded local admin); DMS_DA_PHONE, DMS_DA_PASSWORD (existing delivery person)
 //
 // It creates real records (one order, one deposit) in whatever database the
 // API points at. Never run it against production.
@@ -45,6 +45,22 @@ function record(step, ok, detail) {
 
 const errText = (r) => (typeof r.data === 'string' ? r.data.slice(0, 160) : JSON.stringify(r.data?.detail ?? r.data).slice(0, 200));
 const localDate = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(new Date());
+// Validate; an order held for approval (credit limit / overdue dues, BR-CREDIT) is approved with a reason,
+// as a depot manager does on Delivery Order -> "Approve exception".
+let exceptionsApproved = 0;
+async function validateOrder(orderId) {
+  const v = await call('POST', '/orders/validate', { order_ids: [orderId] });
+  if (v.status !== 200) return v;
+  if (v.data?.orders?.[0]?.validation_status === 'PENDING_APPROVAL') {
+    const ok = await call('POST', `/orders/${orderId}/approve-exception`, { reason: 'lifecycle-check: approved by manager' });
+    if (ok.status !== 200) return ok;
+    exceptionsApproved += 1;
+    const again = await call('GET', `/orders/${orderId}`);
+    return { status: 200, data: { orders: [again.data] } };
+  }
+  return v;
+}
+
 const list = (d) => (Array.isArray(d) ? d : d?.items || d?.data || d?.results || []);
 
 async function main() {
@@ -88,13 +104,17 @@ async function main() {
   if (!record('1 create order', create.status === 201, create.status === 201 ? `order id ${create.data.id}` : errText(create))) return;
   const orderId = create.data.id;
 
-  const validate = await call('POST', '/orders/validate', { order_ids: [orderId] });
+  const validate = await validateOrder(orderId);
   const vr = await call('GET', `/orders/${orderId}/validation-result`);
   const allocs = vr.data?.run?.batch_allocations || [];
   const expired = allocs.filter((a) => a.expiry_date && a.expiry_date < today);
   const memo = validate.data?.orders?.[0]?.memo_number;
   if (!record('2 validate', validate.status === 200 && vr.data?.run?.validation_status === 'VALIDATED',
-    validate.status === 200 ? `memo ${memo}, ${allocs.length} allocation(s)` : errText(validate))) return;
+    validate.status === 200
+      ? `memo ${memo}, ${allocs.length} allocation(s)${vr.data?.run?.validation_status === 'VALIDATED' ? ''
+        : ` — ${vr.data?.run?.validation_status}: ${(vr.data?.messages || []).filter((m) => m.blocking).map((m) => m.message).join('; ')}`}`
+      : errText(validate))) return;
+  if (exceptionsApproved) record('2a credit/overdue exception approved with a reason', true, 'BR-CREDIT held the order');
   record('2b FEFO excludes expired batches', expired.length === 0,
     expired.length ? `reserved expired batch(es): ${expired.map((a) => `${a.batch_no}@${a.expiry_date}`).join(', ')}` : '');
 
@@ -156,7 +176,7 @@ async function main() {
       }],
     });
     if (o.status !== 201) return { error: errText(o) };
-    const v = await call('POST', '/orders/validate', { order_ids: [o.data.id] });
+    const v = await validateOrder(o.data.id);
     if (v.status !== 200) return { error: errText(v) };
     const p = await call('POST', '/orders/route-wise/print', { order_ids: [o.data.id], route_code: routeCode });
     if (p.status !== 200) return { error: errText(p) };
@@ -212,10 +232,11 @@ async function main() {
 
   // ---- Phase 5: the delivery app. A delivery-role user accepts, checks in, reports a partial
   // delivery on credit, the depot approves from that report, then the app collects and deposits.
-  const DA_PHONE = '01700000099';
-  const DA_PASSWORD = 'delivery-check-1';
+  // An existing delivery person can be used instead (e.g. on staging): DMS_DA_PHONE, DMS_DA_PASSWORD.
+  const DA_PHONE = process.env.DMS_DA_PHONE || '01700000099';
+  const DA_PASSWORD = process.env.DMS_DA_PASSWORD || 'delivery-check-1';
   const staff = list((await call('GET', '/employees')).data);
-  let da = staff.find((e) => (e.phone || '').endsWith('1700000099'));
+  let da = staff.find((e) => (e.phone || '').endsWith(DA_PHONE.slice(1)));
   if (!da) {
     const made = await call('POST', '/employees/', {
       employee_id: 'EMP-0000', first_name: 'Lifecycle', last_name: 'Delivery', phone: DA_PHONE,

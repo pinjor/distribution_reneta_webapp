@@ -703,6 +703,9 @@ class Order(OrderBase):
     created_at: datetime
     updated_at: datetime
     items: List[OrderItem]
+    # Latest validation result: VALIDATED, PENDING_APPROVAL (credit/high value; a manager approves) or FAILED
+    validation_status: Optional[str] = None
+    requires_approval: Optional[bool] = None
     # Collection fields
     collection_status: Optional[str] = None
     collection_type: Optional[str] = None

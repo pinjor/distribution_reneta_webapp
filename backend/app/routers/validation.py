@@ -2,7 +2,7 @@
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.deps import require_auth, require_permission, require_role
@@ -21,7 +21,8 @@ class BatchValidateRequest(BaseModel):
 
 
 class ApproveExceptionRequest(BaseModel):
-    reason: str
+    # Kept in the audit log: why the order may go ahead.
+    reason: str = Field(..., min_length=3, max_length=500, pattern=r"\S")
 
 
 class RejectValidationRequest(BaseModel):

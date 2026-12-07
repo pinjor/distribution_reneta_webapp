@@ -176,6 +176,8 @@ Notes:
 - [ ] Real user accounts with roles and depots; APK distributed: waits on the signing keystore
 
 ## Phase 9: Final E2E testing (**ask the user first**)
-- [ ] User approval received
-- [ ] E2E test script (web + app) delivered
+- [x] User approval received (2026-12-07)
+- [x] Staging on this PC: `docker-compose.prod.yml` as project `renata_staging` (http://localhost:9091, LAN http://192.168.68.104:9091), settings and accounts in `../staging/` (outside the repos). Test data loaded the go-live way by `scripts/staging-data.mjs` (2 depots, 8 products, 8 customers, 3 routes, 10 staff, opening stock, targets); clean baseline `BASELINE-staging-data.dump` to reset to. Debug APK `../staging/LogiCollectPro-staging.apk` pointing at staging
+- [x] E2E test script (web + app) delivered: `docs/E2E_TEST_SCRIPT.md` (sections A–O, about 90 checks, plus owner questions)
+- [x] Fixed while preparing: BR-CREDIT never ran (it was limited to CREDIT/INVOICE order types, which no screen sets; the overdue rule was configured but not written); it now runs for every order. Orders held for approval had no screen: Delivery Order now shows "Needs approval" / "Validation failed", reports the real validation result (it always said "validated") and has **Approve exception** with a required reason for `orders.approve_exception`. lifecycle-check approves held orders and can use an existing delivery person (`DMS_DA_PHONE`). lifecycle-check 48/48 on staging
 - [ ] User manual testing; fixes applied
