@@ -127,3 +127,16 @@ def due_amount(order: Any) -> Decimal:
 def order_quantity(order: Any) -> Decimal:
     """Total physical quantity (paid + free) for loading/packing lists."""
     return sum((total_quantity_of(item) for item in billable_items(getattr(order, "items", None) or [])), ZERO)
+
+
+def amount_for_delivered(order: Any, delivered_by_item: dict) -> Decimal:
+    """Amount due if each line's delivered quantity (paid + free) were ``delivered_by_item[item.id]``.
+
+    Same rule as ``due_amount`` (paid goods first, free goods last); used to value the delivery
+    person's field report before the depot approves it.
+    """
+    total = ZERO
+    for item in billable_items(getattr(order, "items", None) or []):
+        delivered = max(to_decimal(delivered_by_item.get(item.id)), ZERO)
+        total += line_amount(item, min(delivered, paid_quantity_of(item)))
+    return total

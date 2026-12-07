@@ -72,6 +72,7 @@ class DepotSummary(BaseModel):
 
 class UserProfileResponse(UserResponse):
     depot: Optional[DepotSummary] = None
+    photo_url: Optional[str] = None
 
 # Base schemas
 class CompanyBase(BaseModel):
@@ -193,6 +194,12 @@ class CustomerBase(BaseModel):
     credit_status_credit: bool = True
     payment_days: Optional[int] = None
     is_active: bool = True
+    # Chemist details (also captured by the delivery app)
+    owner_name: Optional[str] = None
+    division: Optional[str] = None
+    district: Optional[str] = None
+    thana: Optional[str] = None
+    image_url: Optional[str] = None
 
 class CustomerCreate(CustomerBase):
     pass
@@ -1872,3 +1879,65 @@ class StockOutCreate(BaseModel):
 
 class StockOutCancelRequest(BaseModel):
     reason: str
+
+
+# ---------------------------------------------------------------- delivery app (docs/MOBILE_API.md)
+class MobileAcceptRequest(BaseModel):
+    order_ids: List[int] = Field(..., min_length=1, max_length=200)
+
+
+class MobileCheckInRequest(BaseModel):
+    latitude: Optional[float] = Field(None, ge=-90, le=90)
+    longitude: Optional[float] = Field(None, ge=-180, le=180)
+
+
+class MobileDeliveryLine(BaseModel):
+    order_item_id: int
+    delivered_quantity: Decimal = Field(..., ge=0)
+
+
+class MobileDeliveryReport(BaseModel):
+    outcome: str  # FULL, PARTIAL, POSTPONED, NOT_DELIVERED
+    items: List[MobileDeliveryLine] = []
+    reason: Optional[str] = None
+    collected_amount: Decimal = Field(Decimal("0"), ge=0)
+    payment_mode: Optional[str] = "cash"  # cash, credit
+    credit_due_date: Optional[date] = None
+    latitude: Optional[float] = Field(None, ge=-90, le=90)
+    longitude: Optional[float] = Field(None, ge=-180, le=180)
+
+
+class MobileCollectRequest(BaseModel):
+    amount: Decimal = Field(..., gt=0)
+    note: Optional[str] = None
+    credit_due_date: Optional[date] = None
+
+
+class MobileDepositRequest(BaseModel):
+    method: str  # BRAC, bKash, Nagad, Rocket
+    amount: Decimal = Field(..., ge=0)
+    transaction_number: str = Field(..., min_length=1, max_length=100)
+    attachment_url: Optional[str] = None
+    note: Optional[str] = None
+    deposit_date: Optional[date] = None
+
+
+class MobileProfileUpdate(BaseModel):
+    first_name: Optional[str] = Field(None, min_length=1, max_length=100)
+    last_name: Optional[str] = Field(None, max_length=100)
+    email: Optional[EmailStr] = None
+    photo_url: Optional[str] = None
+
+
+class MobileChemistWrite(BaseModel):
+    name: str = Field(..., min_length=1, max_length=255)
+    type: Optional[str] = Field(None, max_length=50)
+    phone: Optional[str] = Field(None, max_length=50)
+    email: Optional[EmailStr] = None
+    owner_name: Optional[str] = Field(None, max_length=255)
+    address: Optional[str] = None
+    city: Optional[str] = Field(None, max_length=100)
+    division: Optional[str] = Field(None, max_length=100)
+    district: Optional[str] = Field(None, max_length=100)
+    thana: Optional[str] = Field(None, max_length=100)
+    image_url: Optional[str] = None

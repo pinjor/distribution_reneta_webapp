@@ -218,11 +218,23 @@ _add("POST", "/api/refunds/liabilities", BILL_A)
 _add("GET", "/api/refunds/customers/{customer_id}/credit-balance", BILL_R)
 _add("POST", "/api/refunds/liabilities/{liability_id}/settle", BILL_A)
 _add("GET", "/api/refunds/settlements", BILL_R)
+_add("GET", "/api/receivables/customers", _p("billing.read", "orders.read"))
+_add("GET", "/api/receivables/customers/{customer_code}/memos", _p("billing.read", "orders.read"))
+_add("GET", "/api/receivables/credit-notes", _p("billing.read", "orders.read"))
+_add("POST", "/api/receivables/credit-notes/{credit_note_id}/adjust", BILL_A)
 
 # ------------------------------------------------------------------ mobile
 for _m, _path in (("GET", "/api/mobile/assigned-memos"), ("POST", "/api/mobile/accept-memo"),
                   ("GET", "/api/mobile/loading-number/{loading_number}/status"),
-                  ("GET", "/api/mobile/my-accepted-memos")):
+                  ("GET", "/api/mobile/my-accepted-memos"),
+                  ("GET", "/api/mobile/me"), ("PUT", "/api/mobile/me"),
+                  ("GET", "/api/mobile/me/memos"), ("GET", "/api/mobile/me/memos/{order_id}"),
+                  ("POST", "/api/mobile/me/memos/accept"), ("POST", "/api/mobile/me/memos/{order_id}/check-in"),
+                  ("POST", "/api/mobile/me/memos/{order_id}/delivery"), ("POST", "/api/mobile/me/memos/{order_id}/collect"),
+                  ("GET", "/api/mobile/me/wallet"), ("GET", "/api/mobile/me/deposits"), ("POST", "/api/mobile/me/deposits"),
+                  ("GET", "/api/mobile/me/route"), ("GET", "/api/mobile/me/returns"), ("GET", "/api/mobile/me/activity"),
+                  ("GET", "/api/mobile/me/credit-chemists"), ("GET", "/api/mobile/chemists"),
+                  ("POST", "/api/mobile/chemists"), ("PUT", "/api/mobile/chemists/{customer_id}")):
     _add(_m, _path, _p("mobile.access"))
 
 # --------------------------------------------------------------- transport
@@ -272,6 +284,13 @@ for _path in ("/api/integrations/oracle/inventory/pull", "/api/integrations/orac
     _add("POST", _path, _p("integrations.write"))
 _add("GET", "/api/integrations/jobs", _p("integrations.read"))
 _add("GET", "/api/integrations/failures", _p("integrations.read"))
+_IMPORT = _p("masters.write", "admin.users", "inventory.approve")  # each import kind checks its own permission
+_add("GET", "/api/imports", _IMPORT)
+_add("GET", "/api/imports/{kind}/template", _IMPORT)
+_add("POST", "/api/imports/{kind}/preview", _IMPORT)
+_add("POST", "/api/imports/{kind}/commit", _IMPORT)
+_add("POST", "/api/files/{kind}", AUTH)
+_add("GET", "/api/files/{kind}/{name}", AUTH)
 _add("POST", "/api/devices/register", AUTH)
 _add("POST", "/api/devices/verify", AUTH)
 _add("POST", "/api/devices/{device_id}/block", _p("devices.manage"))

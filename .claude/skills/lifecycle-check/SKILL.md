@@ -1,6 +1,6 @@
 ---
 name: lifecycle-check
-description: Drive new orders through the full Renata DMS lifecycle (create, validate, print, assign, approve delivery, collect, deposit, approve, MIS, tracker; then partial delivery + return verify and a postponed re-attempt) against the local APIand report PASS/FAIL per step. Use after backend changes to orders, stock, delivery, collection, billing or status logic, or when asked whether the order flow works end to end.
+description: Drive new orders through the full Renata DMS lifecycle (create, validate, print, assign, approve delivery, collect, deposit, approve, MIS, tracker; then partial delivery + return verify, a postponed re-attempt, and the delivery app flow) against the local API and report PASS/FAIL per step. Use after backend changes to orders, stock, delivery, collection, billing or status logic, or when asked whether the order flow works end to end.
 ---
 
 # Lifecycle check
@@ -28,9 +28,11 @@ This is a developer regression check, **not** the user's final E2E testing; Phas
 | 9 MIS, 10 tracker | all 8 lifecycle steps complete (needs DATA-13 deposit linking) |
 | 11–14b partial | 6 of 10 delivered: amount due = delivered value, a return check for 4 appears in Delivery Returns, verifying it once returns the stock, a second verify is refused (FLOW-02) |
 | 15–18 postponed | nothing delivered: memo leaves the loading, is re-assigned to a new loading and delivered in full (FLOW-04) |
-| 19 consistency | batch, header, ledger and reservations still agree after all of the above |
+| 20–36 delivery app | a `delivery` user (phone 01700000099, created once) logs in by phone, sees only their memo, accepts, checks in, reports 7 of 10 part-paid on credit; the depot sees and approves from that report; the cash is recorded under the delivery person, credit is collected later, a Rocket deposit is made; route, returns and receivables respond; the web order list is 403 for the delivery role (Phase 5) |
+| 37 consistency | batch, header, ledger and reservations still agree after all of the above |
 
 ## Baseline
+After Phase 5 (2026-12-07): 45/45 on the first run (44/44 later: the delivery user already exists).
 After Phase 3 (2026-12-07): 25/25.
 
 Before Phase 2 (2026-12-06):

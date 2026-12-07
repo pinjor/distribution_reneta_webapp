@@ -123,6 +123,7 @@ export const SIDEBAR_MENU = [
     subItems: [
       { title: "Collection Deposits", icon: FileText, path: "/billing/deposits", description: "Manage daily collection deposits from your collection team." },
       { title: "Collection Reports", icon: BarChart3, path: "/billing/reports", description: "View collection reports and analytics" },
+      { title: "Receivables", icon: Coins, path: "/billing/receivables", description: "What customers owe, overdue memos and credit notes" },
       { title: "Reconciliation", icon: GitCompare, path: "/distribution/reconciliation", description: "Post-delivery reconciliation from assignment loading numbers" },
     ],
   },
@@ -152,6 +153,7 @@ export const SIDEBAR_MENU = [
       { title: "Role Master", icon: Users, path: "/settings/role-master", description: "Roles and permissions" },
       { title: "Chemist Shop", icon: Store, path: "/settings/chemist-shop", description: "Chemist shop master data" },
       { title: "Doctor", icon: Stethoscope, path: "/settings/doctor", description: "Doctor master records" },
+      { title: "Data Import", icon: FileText, path: "/settings/data-import", description: "Load products, customers, routes, users and opening stock from Excel/CSV" },
       // Vehicles and Drivers live under Transport (/transport/vehicles, /transport/drivers); duplicates hidden.
     ],
   },
@@ -173,6 +175,7 @@ const MENU_PERMISSIONS: Record<string, string[]> = {
   "/delivery": ["inventory.read"],
   "/transport": ["transport.read"],
   "/billing": ["billing.read"],
+  "/billing/receivables": ["billing.read", "orders.read"],
   "/distribution/reconciliation": ["reconciliation.read"],
   "/distribution/vehicles": ["transport.read"],
   "/distribution/drivers": ["transport.read"],
@@ -181,6 +184,7 @@ const MENU_PERMISSIONS: Record<string, string[]> = {
   "/settings": ["masters.write"],
   "/settings/employees": ["admin.users"],
   "/settings/role-master": ["admin.roles"],
+  "/settings/data-import": ["masters.write", "admin.users", "inventory.approve"],
 };
 
 /** Whether a user with these permission codes may open the page at `path`. Unknown permissions (null) allow all. */

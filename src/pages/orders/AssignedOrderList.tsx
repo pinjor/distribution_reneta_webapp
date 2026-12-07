@@ -66,6 +66,13 @@ interface AssignedOrder {
   delivery_rejected_reason?: string | null;
   items_count: number;
   total_value: number;
+  // Report from the delivery person's app (before the depot approves).
+  field_outcome?: "FULL" | "PARTIAL" | "POSTPONED" | "NOT_DELIVERED" | null;
+  field_reason?: string | null;
+  field_reported_at?: string | null;
+  field_collected_amount?: number | null;
+  field_payment_mode?: "cash" | "credit" | null;
+  credit_due_date?: string | null;
   items?: Array<{
     id: number;
     product_code: string;
@@ -73,6 +80,7 @@ interface AssignedOrder {
     total_quantity: number;
     free_goods?: number;
     delivered_quantity?: number | null;
+    reported_delivered_quantity?: number | null;
   }>;
 }
 
@@ -88,6 +96,8 @@ interface ApprovalItem {
 
 interface ApprovalMemo {
   memo_number: string;
+  // What the delivery person reported in the app (shown to the approver), if anything.
+  field_note?: string | null;
   // When nothing was delivered: deliver again on a new loading, or customer refused.
   nothing_delivered_outcome: "POSTPONED" | "NOT_DELIVERED";
   items: ApprovalItem[];
@@ -114,14 +124,28 @@ const approvalPayload = (memo: ApprovalMemo) => {
   };
 };
 
+const fieldNote = (order: AssignedOrder): string | null => {
+  if (!order.field_outcome) return null;
+  const outcome = { FULL: "Full", PARTIAL: "Partial", POSTPONED: "Postponed", NOT_DELIVERED: "Not delivered" }[order.field_outcome];
+  const parts = [`App: ${outcome}`];
+  const cash = Number(order.field_collected_amount || 0);
+  if (cash > 0) parts.push(`৳${cash.toFixed(2)} collected`);
+  if (order.field_payment_mode === "credit") parts.push(`credit due ${order.credit_due_date || "—"}`);
+  if (order.field_reason) parts.push(order.field_reason);
+  return parts.join(" · ");
+};
+
 const toApprovalMemo = (order: AssignedOrder, fullDelivery: boolean): ApprovalMemo => ({
   memo_number: order.memo_number || order.order_number || `order-${order.order_id}`,
-  nothing_delivered_outcome: order.delivery_status === "Not Delivered" ? "NOT_DELIVERED" : "POSTPONED",
+  field_note: fieldNote(order),
+  nothing_delivered_outcome:
+    order.delivery_status === "Not Delivered" || order.field_outcome === "NOT_DELIVERED" ? "NOT_DELIVERED" : "POSTPONED",
   items: (order.items || []).map((item) => {
-    // Prefill: the quantity recorded by the delivery person, else everything (full) or nothing (postponed).
+    // Prefill: the quantity the delivery person reported in the app, else everything (full) or nothing (postponed).
     let delivered = item.total_quantity;
     if (!fullDelivery) {
-      if (item.delivered_quantity !== null && item.delivered_quantity !== undefined) delivered = item.delivered_quantity;
+      if (item.reported_delivered_quantity !== null && item.reported_delivered_quantity !== undefined) delivered = item.reported_delivered_quantity;
+      else if (item.delivered_quantity !== null && item.delivered_quantity !== undefined) delivered = item.delivered_quantity;
       else if (order.delivery_status === "Postponed" || order.delivery_status === "Not Delivered") delivered = 0;
     }
     return {
@@ -1088,6 +1112,11 @@ export default function AssignedOrderList() {
                               <>
                                 <TableCell rowSpan={memo.items.length} className="align-top font-mono text-[13px] font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
                                   {memo.memo_number}
+                                  {memo.field_note ? (
+                                    <p className="mt-1 max-w-[14rem] whitespace-normal font-sans text-[11px] font-normal leading-snug text-[#0C4DA1] dark:text-[#70ADFF]">
+                                      {memo.field_note}
+                                    </p>
+                                  ) : null}
                                 </TableCell>
                                 <TableCell rowSpan={memo.items.length} className="align-top">
                                   {outcome === "Fully Delivered" && (

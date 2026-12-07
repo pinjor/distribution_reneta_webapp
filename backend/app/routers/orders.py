@@ -24,6 +24,7 @@ from app.services.delivery_outcome_service import post_delivery
 from app.services.stock_reservation_service import StockReservationService
 from app.services import pricing_service as pricing
 from app.services import collection_service
+from app.services import mobile_service
 from app.services import status_service as st
 from app.services.status_service import Collection, Delivery, StatusTransitionService
 
@@ -408,6 +409,13 @@ def get_assigned_orders(
                 "total_value": float(total_value),
                 "delivery_approved": bool(order.delivery_approved_at),
                 "delivery_status_code": st.delivery_code(order),
+                # Delivery person's report from the app (pre-fills the review dialog).
+                "field_outcome": order.field_outcome,
+                "field_reason": order.field_reason,
+                "field_reported_at": order.field_reported_at.isoformat() if order.field_reported_at else None,
+                "field_collected_amount": float(order.field_collected_amount) if order.field_collected_amount is not None else None,
+                "field_payment_mode": order.field_payment_mode,
+                "credit_due_date": order.credit_due_date.isoformat() if order.credit_due_date else None,
                 "items": [
                     {
                         "id": item.id,
@@ -417,6 +425,9 @@ def get_assigned_orders(
                         "free_goods": float(item.free_goods or 0),
                         # Recorded delivered quantity (mobile or depot); None until recorded.
                         "delivered_quantity": float(item.delivered_quantity) if item.delivered_quantity is not None else None,
+                        "reported_delivered_quantity": (
+                            float(item.reported_delivered_quantity) if item.reported_delivered_quantity is not None else None
+                        ),
                     }
                     for item in pricing.billable_items(order.items)
                 ],
@@ -2783,6 +2794,7 @@ def approve_delivery(
             plan.append((order, approval_memo, memo_number, quantities, event))
 
         orders_moved, postponed, not_delivered = [], [], []
+        warnings: list[str] = []
         returns_pending = 0
         approved_at = datetime.utcnow()
         for order, approval_memo, memo_number, quantities, event in plan:
@@ -2800,6 +2812,7 @@ def approve_delivery(
                 order.assigned_to = None
                 order.assigned_vehicle = None
                 order.mobile_accepted = False
+                mobile_service.clear_field_report(order)
                 postponed.append(memo_number)
                 continue
 
@@ -2826,6 +2839,10 @@ def approve_delivery(
                 )
                 # Nothing is collected yet: the value of the delivered goods is due.
                 order.pending_amount = pricing.due_amount(order)
+                # Cash the delivery person took at the door (delivery app), and credit terms.
+                warning = mobile_service.apply_field_collection(db, order, user)
+                if warning:
+                    warnings.append(warning)
                 orders_moved.append(memo_number)
         db.commit()
     except HTTPException:
@@ -2843,6 +2860,8 @@ def approve_delivery(
         parts.append(f"{len(not_delivered)} not delivered")
     if returns_pending:
         parts.append(f"{returns_pending} return check(s) waiting in Delivery Returns")
+    if warnings:
+        parts.append("check: " + "; ".join(warnings))
     return {
         "message": f"Delivery approved for loading {payload.loading_number}. " + "; ".join(parts) + ".",
         "loading_number": payload.loading_number,

@@ -92,7 +92,7 @@ Moved to later phases:
 - [x] Tests: `tests/test_phase3_delivery.py` (partial, postponed, re-attempt, not delivered + shortfall, double approve/verify, market return limit, BR-DUE); full suite 106 passed. lifecycle-check now also runs partial + return verify + postponed re-attempt + consistency check on the live Postgres stack: 25/25
 
 Notes:
-- A customer return of delivered goods brings stock back but does not yet reduce what the customer owes (credit note). Phase 5 receivables will add the credit note.
+- ~~A customer return of delivered goods does not yet reduce what the customer owes~~ (done in Phase 5: credit notes)
 - ~~Product receipt numbers are still timestamp-based~~ (done in Phase 4: RCV-YYYYMMDD-NNNN)
 
 ## Phase 4: Web completion
@@ -113,10 +113,19 @@ Notes:
 - To confirm with owner: free goods on a short delivery (currently paid goods are delivered first, free goods last); the launch report list (PRD §8).
 
 ## Phase 5: New backend capabilities
-- [ ] Excel/CSV import with validate → preview → commit (products, prices, customers/chemists, routes/stops, employees, opening stock)
-- [ ] Receivables: outstanding/overdue per customer, credit records, clear credit
-- [ ] Mobile API v1 (`docs/MOBILE_API.md`): MAPI-01..07
-- [ ] Performance targets (deferrable)
+- [x] Excel/CSV import (`import_service.py`, `/api/imports`, web Master Data → Data Import): validate → preview → commit, all-or-nothing. Kinds: products + trade price, customers/chemists (credit limit, payment days, division/district/thana), routes, route stops (visit order, GPS), users (role, depot, phone, first password; admins refused), opening stock by depot/batch/expiry (through `StockMovementService.receive`; expired or already-stocked batches refused). Template download per kind; re-import updates by code. `openpyxl` added to the backend image
+- [x] Receivables (`receivable_service.py`, `/api/receivables`, web Billing → Receivables): outstanding, overdue (due date = agreed credit date or approval + payment days), on credit, net of open credit notes; open memos per customer. Credit notes (`customer_credit_notes`, CN-YYYYMMDD-NNNN) are created when a customer return is approved, for the paid goods returned; billing approvers mark them adjusted with a note
+- [x] Mobile API v1 (`docs/MOBILE_API.md`, `mobile_service.py`): MAPI-01..07. Phone login (existing), profile + photo, my memos (items, prices, customer contact, cold-chain and credit flags), bulk accept, GPS check-in, field report (per-item quantities, cash, cash/credit + due date), later credit collection, wallet, deposits (BRAC/bKash/Nagad/Rocket, slip upload), my route (RouteStop order, distances), returns status, activity, credit chemists, chemist list/create/edit. Everything acts as the JWT user; another person's memo is 404
+- [x] Depot approval uses the field report: the review dialog shows the app's report and pre-fills quantities; approval records the reported cash under the delivery person (capped at the approved value, with a warning) and keeps the credit due date. A postponed memo's report is cleared when it leaves the loading
+- [x] Uploads (`upload_service.py`, `/api/files`): content-checked JPG/PNG/WEBP/PDF, 5 MB, random names, signed-in viewing only. Web deposit form uploads the slip (was a typed URL); deposits list and approval dialog have "View slip"
+- [x] Deposit logic moved to `deposit_service.py` (web and app share it). Migration `0007` (field report columns, chemist fields, photo, credit notes, ROCKET)
+- [ ] Performance targets (deferred until the owner confirms)
+- [x] Tests: `tests/test_phase5.py` (12); full suite 127 passed; tsc 0, vitest 15 passed, build OK; lifecycle-check 45/45 (adds the delivery app flow, steps 20–36)
+
+Notes:
+- MAPI-07 resolved by accepting all four methods (BRAC, bKash, Nagad, Rocket); owner to confirm which are really used.
+- Applying a credit note against a later memo is a manual "mark adjusted" for now; automatic adjustment can follow if the owner wants it.
+- Chemists created in the app are cash-only (credit limit 0, credit not allowed) until the depot sets terms on the web.
 
 ## Phase 6: Mobile app integration (mobile repo)
 - [ ] API client (dio), secure token storage, base URL via `--dart-define`, repositories, AsyncNotifier providers

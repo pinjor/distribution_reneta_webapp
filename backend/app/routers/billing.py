@@ -12,6 +12,7 @@ from app import models, schemas
 from app.core.deps import require_auth
 from app.core.depot_scope import apply_depot_id_filter, apply_depot_code_filter, ensure_depot_id_visible, ensure_order_visible
 from app.services import collection_service
+from app.services import deposit_service
 from app.services import pricing_service as pricing
 
 router = APIRouter()
@@ -23,13 +24,7 @@ def generate_deposit_number(db: Session) -> str:
 
 
 def _undeposited_transactions(db: Session, collection_person_id: int, lock: bool = False):
-    query = db.query(models.CollectionTransaction).filter(
-        models.CollectionTransaction.collection_person_id == collection_person_id,
-        models.CollectionTransaction.deposit_id.is_(None),
-    ).order_by(models.CollectionTransaction.id)
-    if lock:
-        query = query.with_for_update()
-    return query.all()
+    return deposit_service.undeposited_transactions(db, collection_person_id, lock=lock)
 
 
 @router.get("/undeposited-summary")
@@ -54,16 +49,7 @@ def get_undeposited_summary(
 
 def _check_deposit_amounts(deposit_amount, total_amount) -> Decimal:
     """Deposit + remaining cash = total collection. Returns the remaining cash."""
-    deposit_amount = pricing.money(pricing.to_decimal(deposit_amount))
-    total_amount = pricing.money(pricing.to_decimal(total_amount))
-    if deposit_amount < 0:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Deposit amount cannot be negative")
-    if deposit_amount > total_amount:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Deposit amount ({deposit_amount}) cannot exceed the total collection ({total_amount})",
-        )
-    return total_amount - deposit_amount
+    return deposit_service.check_amounts(deposit_amount, total_amount)
 
 
 @router.post("/deposits", response_model=schemas.CollectionDeposit, status_code=status.HTTP_201_CREATED)
@@ -85,44 +71,17 @@ def create_collection_deposit(
         )
     ensure_depot_id_visible(user, collection_person.depot_id, "Collection person not found")
 
-    transactions = _undeposited_transactions(db, collection_person.id, lock=True)
-    undeposited = pricing.money(sum((pricing.to_decimal(t.collected_amount) for t in transactions), Decimal("0")))
-    if undeposited <= 0:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="This person has no collected cash waiting to be deposited",
-        )
-    total_amount = pricing.money(pricing.to_decimal(deposit_data.total_collection_amount))
-    if total_amount != undeposited:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Total collection must be {undeposited} (all undeposited collections of this person); got {total_amount}",
-        )
-    remaining_amount = _check_deposit_amounts(deposit_data.deposit_amount, total_amount)
-
-    # Generate deposit number
-    deposit_number = generate_deposit_number(db)
-    
-    # Create deposit
-    deposit = models.CollectionDeposit(
-        deposit_number=deposit_number,
+    deposit = deposit_service.create_deposit(
+        db,
+        person=collection_person,
         deposit_date=deposit_data.deposit_date,
-        collection_person_id=deposit_data.collection_person_id,
         deposit_method=deposit_data.deposit_method,
-        deposit_amount=pricing.money(pricing.to_decimal(deposit_data.deposit_amount)),
+        deposit_amount=deposit_data.deposit_amount,
         transaction_number=deposit_data.transaction_number,
+        total_collection_amount=deposit_data.total_collection_amount,
         attachment_url=deposit_data.attachment_url,
-        remaining_amount=remaining_amount,
-        total_collection_amount=total_amount,
         notes=deposit_data.notes,
-        approved=False,
-        rejected=False,
     )
-
-    db.add(deposit)
-    db.flush()
-    for transaction in transactions:
-        transaction.deposit_id = deposit.id
     db.commit()
     db.refresh(deposit)
     

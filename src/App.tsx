@@ -23,6 +23,8 @@ const ApprovalForCollection = lazy(() => import("./pages/orders/ApprovalForColle
 const MISReport = lazy(() => import("./pages/orders/MISReport"));
 const CollectionDeposits = lazy(() => import("./pages/billing/CollectionDeposits"));
 const CollectionReports = lazy(() => import("./pages/billing/CollectionReports"));
+const Receivables = lazy(() => import("./pages/billing/Receivables"));
+const DataImport = lazy(() => import("./pages/settings/DataImport"));
 const RemainingCashList = lazy(() => import("./pages/orders/RemainingCashList"));
 const ReceiveFactory = lazy(() => import("./pages/receive/ReceiveFactory"));
 const ReceiveDepot = lazy(() => import("./pages/receive/ReceiveDepot"));
@@ -156,6 +158,7 @@ const App = () => (
               <Route path="/settings/depot" element={<MainLayout><Depot /></MainLayout>} />
               <Route path="/settings/employees" element={<MainLayout><Employees /></MainLayout>} />
               <Route path="/settings/customers" element={<MainLayout><Customers /></MainLayout>} />
+              <Route path="/settings/data-import" element={<MainLayout><DataImport /></MainLayout>} />
               <Route path="/settings/vendors" element={<MainLayout><Vendors /></MainLayout>} />
               <Route path="/settings/products" element={<MainLayout><Products /></MainLayout>} />
               <Route path="/settings/shipping-points" element={<MainLayout><ShippingPoints /></MainLayout>} />
@@ -169,6 +172,7 @@ const App = () => (
               <Route path="/billing/deposits" element={<MainLayout><CollectionDeposits /></MainLayout>} />
               <Route path="/billing/deposits/remaining-cash" element={<Navigate to="/billing/deposits?receive=1" replace />} />
               <Route path="/billing/reports" element={<MainLayout><CollectionReports /></MainLayout>} />
+              <Route path="/billing/receivables" element={<MainLayout><Receivables /></MainLayout>} />
               <Route path="/transport/vehicles" element={<MainLayout><VehicleManagement /></MainLayout>} />
               <Route path="/transport/drivers" element={<MainLayout><DriverManagement /></MainLayout>} />
               <Route path="/transport/trips" element={<MainLayout><TripAssignment /></MainLayout>} />

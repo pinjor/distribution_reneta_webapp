@@ -29,7 +29,7 @@ interface CollectionDeposit {
   deposit_date: string;
   collection_person_id: number;
   collection_person_name: string;
-  deposit_method: "BRAC" | "bKash" | "Nagad";
+  deposit_method: "BRAC" | "bKash" | "Nagad" | "Rocket";
   deposit_amount: number;
   transaction_number: string;
   attachment_url?: string;
@@ -423,6 +423,15 @@ function DepositDecisionDialog({
                 <DepositInfoRow label="Remaining cash" value={formatMoney(Number(deposit.remaining_amount))} />
                 <DepositInfoRow label="Status" value="Pending" />
               </div>
+              {deposit.attachment_url ? (
+                <button
+                  type="button"
+                  className="mt-3 inline-flex items-center gap-1.5 text-[12px] font-medium text-[#0C4DA1] underline-offset-2 hover:underline dark:text-[#70ADFF]"
+                  onClick={() => apiEndpoints.files.open(deposit.attachment_url as string).catch(() => undefined)}
+                >
+                  <FileText className="h-3.5 w-3.5" /> View deposit slip
+                </button>
+              ) : null}
               {deposit.notes ? (
                 <div className="mt-3 border-t border-[#E3EAF3] pt-3 dark:border-[#2C3B50]">
                   <p className="text-[11px] text-[#64748B] dark:text-[#A9B8CC]">Notes</p>
@@ -972,7 +981,7 @@ export default function CollectionDeposits() {
   const [depositForm, setDepositForm] = useState({
     deposit_date: localDateString(),
     collection_person_id: "",
-    deposit_method: "BRAC" as "BRAC" | "bKash" | "Nagad",
+    deposit_method: "BRAC" as "BRAC" | "bKash" | "Nagad" | "Rocket",
     deposit_amount: "",
     transaction_number: "",
     attachment_url: "",
@@ -980,6 +989,27 @@ export default function CollectionDeposits() {
     total_collection_amount: "",
     notes: "",
   });
+  const [slipUploading, setSlipUploading] = useState(false);
+
+  const openSlip = (url: string) => {
+    apiEndpoints.files.open(url).catch((error: Error) =>
+      toast({ title: "Could not open the slip", description: error.message, variant: "destructive" }),
+    );
+  };
+
+  const uploadSlip = async (file: File | null) => {
+    if (!file) return;
+    setSlipUploading(true);
+    try {
+      const result = await apiEndpoints.files.upload("deposit", file);
+      setDepositForm((form) => ({ ...form, attachment_url: result.url }));
+    } catch (error: any) {
+      setDepositForm((form) => ({ ...form, attachment_url: "" }));
+      toast({ title: "Slip not uploaded", description: error?.message || "Upload failed", variant: "destructive" });
+    } finally {
+      setSlipUploading(false);
+    }
+  };
 
   const { data: employees } = useQuery({
     queryKey: ["employees"],
@@ -1230,9 +1260,19 @@ export default function CollectionDeposits() {
       label: "Actions",
       align: "right",
       headerClassName: "text-right",
-      render: (_val, row) =>
-        row.approved || row.rejected ? null : (
+      render: (_val, row) => (
           <div className="flex justify-end gap-0.5">
+            {row.attachment_url ? (
+              <ActionIconButton
+                label="View deposit slip"
+                onClick={() => openSlip(row.attachment_url as string)}
+                className="text-[#475569] hover:bg-[#F1F5F9] hover:text-[#172B4D]"
+              >
+                <FileText className="h-4 w-4" />
+              </ActionIconButton>
+            ) : null}
+            {row.approved || row.rejected ? null : (
+            <>
             <ActionIconButton
               label="Approve deposit"
               disabled={decisionBusy}
@@ -1249,6 +1289,8 @@ export default function CollectionDeposits() {
             >
               <XCircle className="h-4 w-4" />
             </ActionIconButton>
+            </>
+            )}
           </div>
         ),
     },
@@ -1386,7 +1428,7 @@ export default function CollectionDeposits() {
                             <Label className={labelClass}>Deposit Method {requiredMark}</Label>
                             <Select
                               value={depositForm.deposit_method}
-                              onValueChange={(value: "BRAC" | "bKash" | "Nagad") =>
+                              onValueChange={(value: "BRAC" | "bKash" | "Nagad" | "Rocket") =>
                                 setDepositForm({ ...depositForm, deposit_method: value })
                               }
                               required
@@ -1403,6 +1445,9 @@ export default function CollectionDeposits() {
                                 </SelectItem>
                                 <SelectItem value="Nagad" className={selectItemClass}>
                                   Nagad
+                                </SelectItem>
+                                <SelectItem value="Rocket" className={selectItemClass}>
+                                  Rocket
                                 </SelectItem>
                               </SelectContent>
                             </Select>
@@ -1475,14 +1520,34 @@ export default function CollectionDeposits() {
                         <h3 className={sectionTitleClass}>Attachment and notes</h3>
                         <div className="grid grid-cols-1 gap-2.5">
                           <div className={fieldWrapClass}>
-                            <Label className={labelClass}>Attachment URL</Label>
+                            <Label className={labelClass}>Deposit slip</Label>
                             <Input
-                              value={depositForm.attachment_url}
-                              onChange={(e) => setDepositForm({ ...depositForm, attachment_url: e.target.value })}
-                              placeholder="Enter attachment URL or path"
-                              className={fieldClass}
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp,application/pdf"
+                              disabled={slipUploading}
+                              onChange={(e) => uploadSlip(e.target.files?.[0] || null)}
+                              className={cn("cursor-pointer", fieldClass)}
                             />
-                            <p className="text-[11px] text-[#64748B]">URL or path to the deposit receipt/attachment</p>
+                            <p className="flex items-center gap-1.5 text-[11px] text-[#64748B]">
+                              {slipUploading ? (
+                                <>
+                                  <Loader2 className="h-3 w-3 animate-spin" /> Uploading...
+                                </>
+                              ) : depositForm.attachment_url ? (
+                                <>
+                                  <CheckCircle2 className="h-3 w-3 text-[#15803D]" /> Slip attached.
+                                  <button
+                                    type="button"
+                                    className="font-medium text-[#0C4DA1] underline-offset-2 hover:underline"
+                                    onClick={() => openSlip(depositForm.attachment_url)}
+                                  >
+                                    View
+                                  </button>
+                                </>
+                              ) : (
+                                "Photo or PDF of the bank / bKash / Nagad / Rocket receipt (max 5 MB)"
+                              )}
+                            </p>
                           </div>
                           <div className={fieldWrapClass}>
                             <Label className={labelClass}>Notes</Label>

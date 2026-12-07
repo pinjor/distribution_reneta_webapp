@@ -47,6 +47,7 @@ def build_user_profile(user: Employee, db: Session) -> dict:
         "phone": user.phone,
         "depot_id": user.depot_id,
         "depot": depot_data,
+        "photo_url": getattr(user, "photo_url", None),
     }
 
 

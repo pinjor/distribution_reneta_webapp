@@ -11,6 +11,7 @@ from app.core.deps import require_auth
 from app.core.depot_scope import apply_depot_id_filter, ensure_depot_id_visible
 from app.models_platform import OrderBatchAllocation
 from app.services import numbering_service as numbering
+from app.services import receivable_service
 from app.services.stock_movement_service import StockMovementService
 
 router = APIRouter()
@@ -183,12 +184,13 @@ def _receipt_postings(db: Session, receipt: models.ProductReceipt) -> list[tuple
     return postings
 
 
-def _check_market_return(db: Session, receipt: models.ProductReceipt, postings: list[tuple]) -> None:
+def _check_market_return(db: Session, receipt: models.ProductReceipt, postings: list[tuple]):
     """A customer return must name the memo it was delivered on and cannot exceed what that memo delivered.
 
     Goods that came back undelivered on a loading are not received here: they are counted in on the
     Delivery Returns screen (their stock is still held for the order). This blocks returning the same
     goods twice: every approved return against the memo counts.
+    Returns (order, quantities returned earlier per (product_id, batch)) for the credit note.
     """
     memo = (receipt.iso_number or "").strip()
     if not memo:
@@ -242,6 +244,7 @@ def _check_market_return(db: Session, receipt: models.ProductReceipt, postings: 
                     f"already returned {returned.get(key, Decimal('0'))}; cannot return {quantity}"
                 ),
             )
+    return order, returned
 
 
 @router.post("/{receipt_id}/approve", response_model=schemas.ProductReceiptApprovalResponse)
@@ -267,8 +270,9 @@ def approve_receipt(
 
     ensure_depot_id_visible(user, receipt.target_depot_id, "Receipt not found")
     postings = _receipt_postings(db, receipt)
+    market_return = None
     if receipt.source_type == models.ReceiptSourceEnum.RETURN:
-        _check_market_return(db, receipt, postings)
+        market_return = _check_market_return(db, receipt, postings)
     try:
         for product_id, depot_id, batch, quantity, expiry_date in postings:
             StockMovementService.receive(
@@ -278,6 +282,12 @@ def approve_receipt(
                 batch_no=batch,
                 quantity=quantity,
                 expiry_date=expiry_date,
+            )
+        if market_return is not None:
+            # The customer no longer owes for paid goods they sent back (receivables).
+            order, returned_before = market_return
+            receivable_service.create_return_credit_note(
+                db, receipt=receipt, order=order, postings=postings, returned_before=returned_before, user=user,
             )
         receipt.status = models.ProductReceiptStatus.APPROVED
         db.commit()

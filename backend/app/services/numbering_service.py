@@ -16,6 +16,7 @@ Formats (unchanged from the screens and printed documents):
     sample/gift SG-YYYYMMDD-NNNN  per business day
     export      EX-YYYYMMDD-NNNN  per business day
     reconciliation REC-YYYYMMDD-NNNN per business day
+    credit note CN-YYYYMMDD-NNNN  per business day
 """
 from __future__ import annotations
 
@@ -181,4 +182,13 @@ def next_reconciliation_number(db: Session, today: Optional[date] = None) -> str
     day = (today or business_today()).strftime("%Y%m%d")
     prefix = f"REC-{day}-"
     seq = next_value(db, f"reconciliation-{day}", lambda: max_numeric_suffix(db, ReconciliationRun.reconciliation_no, prefix))
+    return f"{prefix}{seq:04d}"
+
+
+def next_credit_note_number(db: Session, today: Optional[date] = None) -> str:
+    """CN-YYYYMMDD-NNNN per business day."""
+    from app.models import CustomerCreditNote
+    day = (today or business_today()).strftime("%Y%m%d")
+    prefix = f"CN-{day}-"
+    seq = next_value(db, f"credit-note-{day}", lambda: max_numeric_suffix(db, CustomerCreditNote.credit_note_number, prefix))
     return f"{prefix}{seq:04d}"

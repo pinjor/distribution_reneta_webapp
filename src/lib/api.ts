@@ -51,13 +51,13 @@ class ApiClient {
   /** Send a request and throw a readable Error for any non-2xx response. Returns the raw Response. */
   private async send(endpoint: string, options: RequestInit = {}): Promise<Response> {
     const url = `${this.baseUrl}${endpoint}`;
-    const config: RequestInit = {
-      ...options,
-      headers: {
-        ...this.getAuthHeaders(),
-        ...options.headers,
-      },
+    const headers: Record<string, string> = {
+      ...(this.getAuthHeaders() as Record<string, string>),
+      ...((options.headers as Record<string, string>) || {}),
     };
+    // The browser sets the multipart boundary itself.
+    if (typeof FormData !== "undefined" && options.body instanceof FormData) delete headers["Content-Type"];
+    const config: RequestInit = { ...options, headers };
 
     try {
       const response = await fetch(url, config);
@@ -164,6 +164,23 @@ class ApiClient {
     link.click();
     document.body.removeChild(link);
     window.URL.revokeObjectURL(url);
+  }
+
+  /** Upload one file as multipart form data (field "file"). */
+  async upload(endpoint: string, file: File): Promise<any> {
+    const form = new FormData();
+    form.append("file", file);
+    return this.request(endpoint, { method: "POST", body: form });
+  }
+
+  /** Open a signed-in-only file (e.g. a deposit slip at /api/files/...) in a new tab. */
+  async openFile(url: string): Promise<void> {
+    const endpoint = url.startsWith("/api/") ? url.slice(4) : url;
+    const response = await this.send(endpoint, { method: "GET" });
+    const blob = await response.blob();
+    const objectUrl = window.URL.createObjectURL(blob);
+    window.open(objectUrl, "_blank", "noopener");
+    window.setTimeout(() => window.URL.revokeObjectURL(objectUrl), 60_000);
   }
 
   async get(endpoint: string): Promise<any> {
@@ -646,6 +663,28 @@ export const apiEndpoints = {
     status: () => api.get('/sync/status'),
     failures: () => api.get('/sync/failures'),
     retry: (queueId: number) => api.post(`/sync/failures/${queueId}/retry`, {}),
+  },
+
+  receivables: {
+    // Outstanding per customer (approved deliveries not fully paid), net of open credit notes.
+    customers: (params?: Record<string, any>) => api.get(`/receivables/customers${buildQuery(params)}`),
+    customerMemos: (customerCode: string) => api.get(`/receivables/customers/${encodeURIComponent(customerCode)}/memos`),
+    creditNotes: (params?: Record<string, any>) => api.get(`/receivables/credit-notes${buildQuery(params)}`),
+    adjustCreditNote: (id: number, note: string) => api.post(`/receivables/credit-notes/${id}/adjust`, { note }),
+  },
+
+  imports: {
+    // Excel/CSV go-live data: validate -> preview -> commit (all-or-nothing).
+    kinds: () => api.get('/imports'),
+    template: (kind: string) => api.download(`/imports/${kind}/template`, `${kind}_template.csv`),
+    preview: (kind: string, file: File) => api.upload(`/imports/${kind}/preview`, file),
+    commit: (kind: string, file: File) => api.upload(`/imports/${kind}/commit`, file),
+  },
+
+  files: {
+    // Deposit slips and photos; returns { url } to store on the record.
+    upload: (kind: "deposit" | "chemist" | "profile", file: File) => api.upload(`/files/${kind}`, file),
+    open: (url: string) => api.openFile(url),
   },
 
   platformReports: {

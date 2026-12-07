@@ -66,6 +66,7 @@ class Employee(Base):
     role_master_id = Column(Integer, ForeignKey("role_masters.id"), nullable=True)
     is_active = Column(Boolean, default=True)
     is_blocked = Column(Boolean, default=False)
+    photo_url = Column(String(500), nullable=True)  # profile photo (uploads), set from the mobile app
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
@@ -108,6 +109,12 @@ class Customer(Base):
     credit_status_cash = Column(Boolean, default=False)
     credit_status_credit = Column(Boolean, default=True)
     payment_days = Column(Integer, nullable=True)
+    # Chemist details captured by the mobile app (all optional)
+    owner_name = Column(String(255), nullable=True)
+    division = Column(String(100), nullable=True)
+    district = Column(String(100), nullable=True)
+    thana = Column(String(100), nullable=True)
+    image_url = Column(String(500), nullable=True)
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -544,6 +551,18 @@ class Order(Base):
     mobile_accepted = Column(Boolean, default=False)  # Whether memo was accepted by mobile user
     mobile_accepted_by = Column(String(100), nullable=True)  # Mobile app user ID who accepted
     mobile_accepted_at = Column(DateTime, nullable=True)  # Timestamp when accepted
+    # Field report from the delivery person's app. The depot approves the delivery from it
+    # (approve-delivery); nothing here moves stock or money by itself.
+    checked_in_at = Column(DateTime, nullable=True)
+    check_in_latitude = Column(Numeric(10, 7), nullable=True)
+    check_in_longitude = Column(Numeric(10, 7), nullable=True)
+    field_outcome = Column(String(20), nullable=True)  # FULL, PARTIAL, POSTPONED, NOT_DELIVERED
+    field_reason = Column(Text, nullable=True)
+    field_reported_at = Column(DateTime, nullable=True)
+    field_reported_by = Column(Integer, ForeignKey("employees.id"), nullable=True)
+    field_collected_amount = Column(Numeric(15, 2), nullable=True)  # cash taken at the door
+    field_payment_mode = Column(String(10), nullable=True)  # cash, credit
+    credit_due_date = Column(Date, nullable=True)  # when an unpaid (credit) balance must be paid
     delivery_rejected = Column(Boolean, default=False)
     delivery_rejected_at = Column(DateTime, nullable=True)
     delivery_rejected_reason = Column(Text, nullable=True)
@@ -579,6 +598,7 @@ class OrderItem(Base):
     selected = Column(Boolean, default=True)
     # Set when the depot approves the delivery (paid + free goods handed over); None before.
     delivered_quantity = Column(Numeric(12, 2), nullable=True)
+    reported_delivered_quantity = Column(Numeric(12, 2), nullable=True)  # from the delivery person's app
     created_at = Column(DateTime, default=datetime.utcnow)
 
     order = relationship("Order", back_populates="items")
@@ -895,6 +915,28 @@ class DepotTransferItem(Base):
     product = relationship("Product")
 
 
+class CustomerCreditNote(Base):
+    """Money owed back to a customer for delivered goods they returned (Stock Return Receive).
+
+    The open balance reduces what the customer owes (receivables); it is not cash.
+    """
+    __tablename__ = "customer_credit_notes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    credit_note_number = Column(String(50), unique=True, nullable=False)
+    credit_note_date = Column(Date, nullable=False)
+    customer_code = Column(String(50), nullable=False, index=True)
+    customer_name = Column(String(255))
+    order_id = Column(Integer, ForeignKey("orders.id"), nullable=True, index=True)
+    memo_number = Column(String(50))
+    receipt_id = Column(Integer, ForeignKey("product_receipts.id"), nullable=True, unique=True)
+    amount = Column(Numeric(15, 2), nullable=False)
+    status = Column(String(20), nullable=False, default="OPEN")  # OPEN, ADJUSTED
+    reason = Column(Text)
+    created_by = Column(Integer, ForeignKey("employees.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
 class StockOutDelivery(Base):
     """Stock that leaves a depot without a sale: samples/gifts and exports (no cash, no customer due).
 
@@ -979,6 +1021,7 @@ class DepositMethodEnum(str, enum.Enum):
     BRAC = "BRAC"
     BKASH = "bKash"
     NAGAD = "Nagad"
+    ROCKET = "Rocket"
 
 
 class CollectionDeposit(Base):

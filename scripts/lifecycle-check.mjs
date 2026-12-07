@@ -144,7 +144,7 @@ async function main() {
 
   // ---- Phase 3: partial delivery + return check, and a postponed memo re-attempted on a new loading.
   const routeCode = route.route_id || route.code;
-  const loadOne = async (label, quantity) => {
+  const loadOne = async (label, quantity, assignee = pso) => {
     const o = await call('POST', '/orders', {
       customer_id: String(customer.id), customer_name: customer.name, customer_code: customer.code,
       pso_id: String(pso.id), pso_name: `${pso.first_name} ${pso.last_name || ''}`.trim(), pso_code: pso.employee_id,
@@ -161,7 +161,7 @@ async function main() {
     const p = await call('POST', '/orders/route-wise/print', { order_ids: [o.data.id], route_code: routeCode });
     if (p.status !== 200) return { error: errText(p) };
     const a = await call('POST', '/orders/route-wise/assign', {
-      order_ids: [o.data.id], employee_id: pso.id, vehicle_id: vehicle.id, route_code: routeCode,
+      order_ids: [o.data.id], employee_id: assignee.id, vehicle_id: vehicle.id, route_code: routeCode,
     });
     if (a.status !== 200) return { error: errText(a) };
     const detail = (await call('GET', `/orders/${o.data.id}`)).data || {};
@@ -210,8 +210,89 @@ async function main() {
     record('18 deliver re-attempt in full', full.status === 200, full.status === 200 ? '' : errText(full));
   }
 
+  // ---- Phase 5: the delivery app. A delivery-role user accepts, checks in, reports a partial
+  // delivery on credit, the depot approves from that report, then the app collects and deposits.
+  const DA_PHONE = '01700000099';
+  const DA_PASSWORD = 'delivery-check-1';
+  const staff = list((await call('GET', '/employees')).data);
+  let da = staff.find((e) => (e.phone || '').endsWith('1700000099'));
+  if (!da) {
+    const made = await call('POST', '/employees/', {
+      employee_id: 'EMP-0000', first_name: 'Lifecycle', last_name: 'Delivery', phone: DA_PHONE,
+      role: 'delivery', depot_id: me.depot_id || null, password: DA_PASSWORD, is_active: true,
+    });
+    if (!record('20 delivery user created', made.status === 200 || made.status === 201, made.status < 300 ? '' : errText(made))) return;
+    da = made.data;
+  }
+  const mob = await loadOne('mobile', 10, da);
+  if (!record('20 memo assigned to delivery user', !mob.error, mob.error || `memo ${mob.memo}, loading ${mob.loading}`)) return;
+  const adminToken = token;
+  const daLogin = await call('POST', '/auth/login', { phone: DA_PHONE, password: DA_PASSWORD });
+  if (!record('21 delivery login by phone', daLogin.status === 200 && daLogin.data.user?.role === 'delivery', daLogin.status === 200 ? DA_PHONE : errText(daLogin))) return;
+  token = daLogin.data.access_token;
+  const mine = await call('GET', '/mobile/me/memos');
+  const m = list(mine.data).find((x) => x.id === mob.id);
+  record('22 my memos list it with items and total', Boolean(m) && m.items?.length === 1 && Number(m.total_amount) === 10 * unitPrice,
+    m ? `${m.memo_number} ${m.total_amount}, status ${m.delivery_status}` : errText(mine));
+  const notMine = await call('GET', `/mobile/me/memos/${orderId}`);
+  record('22b another person\'s memo is hidden', notMine.status === 404, `status ${notMine.status}`);
+  const acc = await call('POST', '/mobile/me/memos/accept', { order_ids: [mob.id] });
+  record('23 accept', acc.status === 200 && acc.data.accepted?.includes(mob.id), acc.status === 200 ? '' : errText(acc));
+  const chk = await call('POST', `/mobile/me/memos/${mob.id}/check-in`, { latitude: 23.78, longitude: 90.4 });
+  record('24 check in', chk.status === 200 && chk.data.delivery_status === 'DELIVERY_IN_PROGRESS', chk.status === 200 ? '' : errText(chk));
+  const dueDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(new Date(Date.now() + 7 * 86400000));
+  const paidAtDoor = 7 * unitPrice - 100;
+  const rep = await call('POST', `/mobile/me/memos/${mob.id}/delivery`, {
+    outcome: 'PARTIAL', reason: 'Shop short of space', items: [{ order_item_id: mob.itemId, delivered_quantity: 7 }],
+    collected_amount: paidAtDoor, payment_mode: 'credit', credit_due_date: dueDate,
+  });
+  record('25 field report: 7 of 10, part paid, rest on credit',
+    rep.status === 200 && rep.data.delivery_status === 'PARTIALLY_DELIVERED' && Number(rep.data.delivered_amount) === 7 * unitPrice,
+    rep.status === 200 ? `balance ${rep.data.balance_due}` : errText(rep));
+  const w1 = await call('GET', '/mobile/me/wallet');
+  record('26 wallet shows cash awaiting approval', w1.status === 200 && Number(w1.data.awaiting_approval_amount) >= paidAtDoor,
+    w1.status === 200 ? `awaiting ${w1.data.awaiting_approval_amount}` : errText(w1));
+
+  token = adminToken;
+  const assignedList = await call('GET', '/orders/assigned');
+  const seen = list(assignedList.data).find((x) => x.id === mob.id);
+  record('27 depot sees the field report', seen?.field_outcome === 'PARTIAL' && seen?.items?.[0]?.reported_delivered_quantity === 7,
+    seen ? `${seen.field_outcome}, collected ${seen.field_collected_amount}` : 'not listed');
+  const appr = await call('POST', '/orders/assigned/approve-delivery', {
+    loading_number: mob.loading, memos: [{ memo_number: mob.memo, items: [{ order_item_id: mob.itemId, delivered_quantity: 7 }] }],
+  });
+  record('28 depot approves from the report', appr.status === 200 && appr.data.returns_pending === 1, appr.status === 200 ? appr.data.message : errText(appr));
+
+  token = daLogin.data.access_token;
+  const after = await call('GET', `/mobile/me/memos/${mob.id}`);
+  record('29 cash at the door recorded, balance on credit',
+    after.data?.collection_status === 'CREDIT' && Number(after.data?.collected_amount) === paidAtDoor && Number(after.data?.balance_due) === 100,
+    `${after.data?.collection_status} collected ${after.data?.collected_amount} balance ${after.data?.balance_due}`);
+  const cc = await call('GET', '/mobile/me/credit-chemists');
+  const ccRow = list(cc.data).find((r) => r.customer_code === customer.code);
+  record('30 credit chemists list the customer', Boolean(ccRow) && Number(ccRow.credit_amount) >= 100, ccRow ? `credit ${ccRow.credit_amount}` : errText(cc));
+  const later = await call('POST', `/mobile/me/memos/${mob.id}/collect`, { amount: 100, note: 'credit cleared' });
+  record('31 collect the credit later', later.status === 200 && later.data.collection_status === 'COLLECTED' && Number(later.data.balance_due) === 0,
+    later.status === 200 ? later.data.collection_status : errText(later));
+  const w2 = await call('GET', '/mobile/me/wallet');
+  const toBank = Number(w2.data?.undeposited_amount || 0);
+  record('32 wallet: collected cash waiting for deposit', toBank >= 7 * unitPrice, `undeposited ${toBank}`);
+  const dep = await call('POST', '/mobile/me/deposits', { method: 'Rocket', amount: toBank, transaction_number: `RK-${Date.now()}`, note: 'lifecycle-check' });
+  record('33 deposit from the app (Rocket)', dep.status === 201 && dep.data.status === 'PENDING', dep.status === 201 ? dep.data.deposit_number : errText(dep));
+  const route2 = await call('GET', '/mobile/me/route');
+  record('34 my route lists the stop', route2.status === 200 && route2.data.stops?.some((s) => s.memo_ids.includes(mob.id)), route2.status === 200 ? `${route2.data.total_stops} stop(s)` : errText(route2));
+  const rets = await call('GET', '/mobile/me/returns');
+  const back = list(rets.data).find((r) => r.order_id === mob.id);
+  record('35 returns: 3 waiting for the depot check', back?.status === 'WAITING_CHECK' && Number(back.return_quantity) === 3,
+    back ? `${back.status} ${back.return_quantity}` : errText(rets));
+  const forbidden = await call('GET', '/orders');
+  record('35b delivery role cannot open web order lists', forbidden.status === 403, `status ${forbidden.status}`);
+  token = adminToken;
+  const recv = await call('GET', '/receivables/customers');
+  record('36 receivables by customer', recv.status === 200 && Array.isArray(recv.data?.data), recv.status === 200 ? `${recv.data.data.length} customer(s)` : errText(recv));
+
   const consistency = await call('GET', '/stock/maintenance/consistency-check');
-  record('19 stock consistency check', consistency.status === 200 && consistency.data?.ok === true,
+  record('37 stock consistency check', consistency.status === 200 && consistency.data?.ok === true,
     consistency.status === 200 ? `${consistency.data.checked_batches} batches, ${consistency.data.issue_count} issue(s)` : errText(consistency));
 }
 

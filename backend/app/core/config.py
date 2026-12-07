@@ -40,6 +40,9 @@ class Settings:
         self.min_password_length: int = int(os.getenv("MIN_PASSWORD_LENGTH", "8"))
         # FEFO never allocates a batch expiring on or before (delivery date + this many days).
         self.min_shelf_life_days: int = int(os.getenv("MIN_SHELF_LIFE_DAYS", "0"))
+        # Uploaded files (deposit slips, chemist and profile photos). Production mounts a volume here.
+        self.upload_dir: str = os.getenv("UPLOAD_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "uploads"))
+        self.max_upload_mb: int = int(os.getenv("MAX_UPLOAD_MB", "5"))
 
     @property
     def is_production(self) -> bool:
