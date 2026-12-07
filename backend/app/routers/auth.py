@@ -231,7 +231,7 @@ async def get_my_permissions(current_user: Employee = Depends(require_auth)):
 async def refresh_token(current_user: Employee = Depends(get_current_user)):
     settings = get_settings()
     access_token = create_access_token(
-        data={"sub": current_user.email, "id": current_user.id},
+        data={"sub": current_user.email or str(current_user.id), "id": current_user.id},
         expires_delta=timedelta(minutes=settings.access_token_expire_minutes),
     )
     return {"access_token": access_token, "token_type": "bearer"}

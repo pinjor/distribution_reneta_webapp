@@ -589,6 +589,9 @@ def mobile_chemists(
 
 def _apply_chemist(customer: Customer, payload: schemas.MobileChemistWrite) -> dict:
     data = payload.model_dump(exclude_unset=True)
+    code = (data.pop("code", None) or "").strip()
+    if customer.code and code and code != customer.code:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="The chemist code cannot be changed")
     if data.get("image_url") and not upload_service.is_our_url(data["image_url"], "chemist"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Upload the photo first")
     for key, value in data.items():
@@ -607,8 +610,11 @@ def mobile_create_chemist(
     user: models.Employee = Depends(require_auth),
 ):
     """A new chemist (customer) from the field. Credit limit and payment days are set by the depot."""
+    code = (payload.code or "").strip()
+    if code and db.query(Customer.id).filter(Customer.code == code).first():
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"A chemist with code {code} already exists")
     customer = Customer(
-        code=master_code_service.assign_code(db, Customer.code, "CUST", None, "Customer"),
+        code=code or master_code_service.assign_code(db, Customer.code, "CUST", None, "Customer"),
         type="Own Chemist",
         credit_limit=0,
         credit_status_cash=True,
@@ -640,6 +646,28 @@ def mobile_update_chemist(
                             old_value=old, new_value=data)
     db.commit()
     db.refresh(customer)
+    owed = sum((r["outstanding"] for r in receivables.memo_rows(
+        db, receivables.open_memo_query(db).filter(models.Order.customer_code == customer.code).all())), Decimal("0"))
+    return svc.chemist_out(customer, owed, receivables.credit_note_balances(db, [customer.code]).get(customer.code, Decimal("0")))
+
+
+@router.post("/chemists/{customer_id}/active")
+def mobile_set_chemist_active(
+    customer_id: int,
+    payload: schemas.MobileChemistActive,
+    db: Session = Depends(get_db),
+    user: models.Employee = Depends(require_auth),
+):
+    """Mark a chemist active or inactive (an inactive chemist gets no new orders)."""
+    customer = db.query(Customer).filter(Customer.id == customer_id).with_for_update().first()
+    if customer is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chemist not found")
+    if bool(customer.is_active) != payload.active:
+        AuditService.log_action(db, entity_type="customer", entity_id=str(customer.id), action="UPDATE", user=user,
+                                old_value={"is_active": bool(customer.is_active)}, new_value={"is_active": payload.active})
+        customer.is_active = payload.active
+        db.commit()
+        db.refresh(customer)
     owed = sum((r["outstanding"] for r in receivables.memo_rows(
         db, receivables.open_memo_query(db).filter(models.Order.customer_code == customer.code).all())), Decimal("0"))
     return svc.chemist_out(customer, owed, receivables.credit_note_balances(db, [customer.code]).get(customer.code, Decimal("0")))

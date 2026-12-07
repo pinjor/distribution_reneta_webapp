@@ -1908,7 +1908,7 @@ class MobileDeliveryReport(BaseModel):
 
 
 class MobileCollectRequest(BaseModel):
-    amount: Decimal = Field(..., gt=0)
+    amount: Decimal = Field(..., ge=0)  # 0 only with credit_due_date: the balance goes on credit
     note: Optional[str] = None
     credit_due_date: Optional[date] = None
 
@@ -1929,7 +1929,12 @@ class MobileProfileUpdate(BaseModel):
     photo_url: Optional[str] = None
 
 
+class MobileChemistActive(BaseModel):
+    active: bool
+
+
 class MobileChemistWrite(BaseModel):
+    code: Optional[str] = Field(None, max_length=50)  # legacy code; set on create only, generated if blank
     name: str = Field(..., min_length=1, max_length=255)
     type: Optional[str] = Field(None, max_length=50)
     phone: Optional[str] = Field(None, max_length=50)

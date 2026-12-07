@@ -405,22 +405,30 @@ def collect_later(
     note: Optional[str],
     credit_due_date: Optional[date] = None,
 ) -> None:
-    """A later payment of an unpaid or credit balance on one of my approved memos."""
+    """A later payment of an unpaid or credit balance on one of my approved memos.
+
+    With `credit_due_date` the part not paid now goes on credit until that date; an amount of 0
+    with a due date only puts the balance on credit.
+    """
     if not order.delivery_approved_at:
         raise _bad("This memo's delivery is not approved yet: record the cash in the delivery report")
     if collection_code(order) not in OPEN_COLLECTION_CODES:
         raise _bad(f"Memo {_label(order)} has nothing left to collect")
     amount = pricing.money(pricing.to_decimal(amount))
-    if amount <= 0:
+    if amount < 0 or (amount == 0 and credit_due_date is None):
         raise _bad("Amount must be more than 0")
     outstanding = pricing.money(pricing.due_amount(order) - pricing.to_decimal(order.collected_amount))
     if amount > outstanding:
         raise _bad(f"Amount cannot be more than the balance due ({outstanding})")
-    still_credit = collection_code(order) == Collection.CREDIT and amount < outstanding
     if credit_due_date is not None:
+        if amount >= outstanding:
+            raise _bad("Fully paid: no credit date needed")
         if credit_due_date < business_today():
             raise _bad("The credit due date cannot be in the past")
         order.credit_due_date = credit_due_date
+    still_credit = amount < outstanding and (
+        credit_due_date is not None or collection_code(order) == Collection.CREDIT
+    )
     collection_service.add_collection(
         db, order, amount, user,
         credit=still_credit,
@@ -428,8 +436,9 @@ def collect_later(
         source_system=SOURCE,
         remarks=(note or "").strip() or "Collected later (delivery app)",
     )
-    # New money needs the depot's collection approval again.
-    order.collection_approved = False
+    if amount > 0:
+        # New money needs the depot's collection approval again.
+        order.collection_approved = False
 
 
 # --------------------------------------------------------------------------- wallet and deposits
@@ -518,8 +527,12 @@ def _stop_status(codes: set[str]) -> str:
 
 
 def my_route(db: Session, user: Employee, on_date: Optional[date] = None) -> dict:
-    """Today's stops in route order (RouteStop sequence), one stop per customer, with real statuses."""
-    orders = my_memos(db, user, on_date or business_today())
+    """My stops in route order (RouteStop sequence), one stop per customer, with real statuses.
+
+    Without a date it covers the same memos as the memo list (not yet approved, plus today's),
+    so a loading that went out yesterday and is still on the road keeps its route.
+    """
+    orders = my_memos(db, user, on_date)
     customers = _customers_by_code(db, orders)
     route_codes = {o.route_code for o in orders if o.route_code}
     stops_by_key: dict[tuple, RouteStop] = {}
@@ -585,6 +598,12 @@ def my_route(db: Session, user: Employee, on_date: Optional[date] = None) -> dic
     return {"date": on_date or business_today(), "stops": result, "total_stops": len(result), "completed_stops": done}
 
 
+def _return_value(item, delivered) -> Decimal:
+    """Value of the goods of a line that went back: paid goods are delivered first, so free goods come back first."""
+    kept = min(pricing.to_decimal(delivered), pricing.paid_quantity_of(item))
+    return pricing.line_amount(item) - pricing.line_amount(item, kept)
+
+
 def my_returns(db: Session, user: Employee) -> list[dict]:
     """Goods to hand back at the depot (field report) and their check status after approval."""
     rows: list[dict] = []
@@ -619,6 +638,7 @@ def my_returns(db: Session, user: Employee) -> list[dict]:
                 for check in checks.get((order.id, product.id if product else None), []):
                     rows.append({
                         **base,
+                        "return_value": _return_value(item, item.delivered_quantity),
                         "delivered_quantity": item.delivered_quantity,
                         "return_quantity": check.expected_return_quantity,
                         "status": "VERIFIED" if check.status == "VERIFIED" else "WAITING_CHECK",
@@ -630,6 +650,7 @@ def my_returns(db: Session, user: Employee) -> list[dict]:
                 if back > 0:
                     rows.append({
                         **base,
+                        "return_value": _return_value(item, item.reported_delivered_quantity),
                         "delivered_quantity": item.reported_delivered_quantity,
                         "return_quantity": back,
                         "status": "TO_HAND_IN",
@@ -641,7 +662,7 @@ def my_returns(db: Session, user: Employee) -> list[dict]:
 
 def my_activity(db: Session, user: Employee, limit: int = 50) -> list[dict]:
     rows = (
-        db.query(OrderStatusHistory, Order.memo_number, Order.customer_name)
+        db.query(OrderStatusHistory, Order)
         .join(Order, Order.id == OrderStatusHistory.order_id)
         .filter(OrderStatusHistory.changed_by == user.id)
         .order_by(OrderStatusHistory.changed_at.desc())
@@ -651,15 +672,19 @@ def my_activity(db: Session, user: Employee, limit: int = 50) -> list[dict]:
     return [
         {
             "order_id": h.order_id,
-            "memo_number": memo,
-            "customer_name": customer,
+            "memo_number": order.memo_number,
+            "customer_name": order.customer_name,
             "event": h.event_code,
             "delivery_status": h.to_delivery_status,
             "delivery_status_label": delivery_label(h.to_delivery_status),
             "reason": h.reason,
             "at": h.changed_at,
+            # The memo as it is now, so the app can show its money with the event.
+            "current_delivery_status": delivery_code(order),
+            "collection_status": collection_code(order) if order.delivery_approved_at else None,
+            **memo_amounts(order),
         }
-        for h, memo, customer in rows
+        for h, order in rows
     ]
 
 

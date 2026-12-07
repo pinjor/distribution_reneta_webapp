@@ -234,7 +234,8 @@ for _m, _path in (("GET", "/api/mobile/assigned-memos"), ("POST", "/api/mobile/a
                   ("GET", "/api/mobile/me/wallet"), ("GET", "/api/mobile/me/deposits"), ("POST", "/api/mobile/me/deposits"),
                   ("GET", "/api/mobile/me/route"), ("GET", "/api/mobile/me/returns"), ("GET", "/api/mobile/me/activity"),
                   ("GET", "/api/mobile/me/credit-chemists"), ("GET", "/api/mobile/chemists"),
-                  ("POST", "/api/mobile/chemists"), ("PUT", "/api/mobile/chemists/{customer_id}")):
+                  ("POST", "/api/mobile/chemists"), ("PUT", "/api/mobile/chemists/{customer_id}"),
+                  ("POST", "/api/mobile/chemists/{customer_id}/active")):
     _add(_m, _path, _p("mobile.access"))
 
 # --------------------------------------------------------------- transport

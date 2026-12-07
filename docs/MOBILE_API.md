@@ -93,7 +93,7 @@ Mapping to the app's enums:
 | POST | `/mobile/me/memos/accept` | `{order_ids: [..]}` | `{accepted: [ids], failed: [{order_id, detail}]}`. Each memo succeeds or fails on its own. |
 | POST | `/mobile/me/memos/{id}/check-in` | `{latitude?, longitude?}` | Memo. Accepts the memo first if needed. Tapping again does nothing. |
 | POST | `/mobile/me/memos/{id}/delivery` | see below | Memo. This is the **field report**; it can be corrected until the depot approves. |
-| POST | `/mobile/me/memos/{id}/collect` | `{amount, note?, credit_due_date?}` | Memo. Records a later payment on an **approved** memo that still has a balance (clears credit). |
+| POST | `/mobile/me/memos/{id}/collect` | `{amount, note?, credit_due_date?}` | Memo. Records a later payment on an **approved** memo that still has a balance (clears credit). `amount` must be more than 0, except that `amount: 0` with a `credit_due_date` puts the whole balance on credit until that date. With a `credit_due_date`, the date must not be in the past and the amount must be less than the balance (a full payment needs no credit date); the rest goes on credit. |
 
 **Field report body**
 ```json
@@ -141,9 +141,9 @@ Mapping to the app's enums:
 ## Route, returns, activity, credit
 | Method | Path | Result |
 |---|---|---|
-| GET | `/mobile/me/route[?date=]` | `{date, total_stops, completed_stops, stops: [...]}`, one stop per customer in route order (RouteStop sequence). Stop fields: customer_id, customer_code, customer_name, address, phone, route_code, sequence, latitude, longitude, memo_ids, memo_numbers, checked_in_at, delivered_at, `status`, distance_from_previous_km, estimated_minutes. `status` is `pending`, `checked_in`, `delivered`, `partial`, `postponed` or `not_delivered`. |
-| GET | `/mobile/me/returns` | `{data: [...]}`, goods that did not reach the customer. Fields: memo, product, ordered/delivered/return quantity, status, reference. Status is `TO_HAND_IN` (reported, not yet approved), `WAITING_CHECK` (the depot is counting them) or `VERIFIED`. |
-| GET | `/mobile/me/activity[?limit=]` | `{data: [...]}`, my recent status changes. |
+| GET | `/mobile/me/route[?date=]` | `{date, total_stops, completed_stops, stops: [...]}`, built from the same memos as `GET /mobile/me/memos` (without `date`: not yet approved plus today's), one stop per customer in route order (RouteStop sequence). Stop fields: customer_id, customer_code, customer_name, address, phone, route_code, sequence, latitude, longitude, memo_ids, memo_numbers, checked_in_at, delivered_at, `status`, distance_from_previous_km, estimated_minutes. `status` is `pending`, `checked_in`, `delivered`, `partial`, `postponed` or `not_delivered`. |
+| GET | `/mobile/me/returns` | `{data: [...]}`, goods that did not reach the customer. Fields: order_id, memo_number, customer_name, order_item_id, product_code, product_name, unit, ordered/delivered/return quantity, net_unit_price, `return_value` (the money value of the returned goods: paid goods count as delivered first, so returned free goods are worth 0), status, reference, reason, verified_at. Status is `TO_HAND_IN` (reported, not yet approved), `WAITING_CHECK` (the depot is counting them) or `VERIFIED`. |
+| GET | `/mobile/me/activity[?limit=]` | `{data: [...]}`, my recent status changes, newest first. Fields: order_id, memo_number, customer_name, event, delivery_status (the status this change moved to), current_delivery_status, collection_status, reason, at, plus the memo's money now: total_amount, delivered_amount, collected_amount, balance_due. |
 | GET | `/mobile/me/credit-chemists` | `{data: [...]}`, customers of my memos who still owe. Fields: outstanding, overdue_amount, credit_amount, next_due_date, credit_note_balance, and `memos[]` with due dates. |
 
 The **exception list** (cold-chain items) needs no endpoint. It is built from `items[].cold_chain` of my memos.
@@ -152,8 +152,9 @@ The **exception list** (cold-chain items) needs no endpoint. It is built from `i
 | Method | Path | Body | Notes |
 |---|---|---|---|
 | GET | `/mobile/chemists[?search=&include_inactive=&limit=]` | – | `{data: [Chemist]}`. Chemist fields: id, code, name, type, phone, email, owner_name, address, city, division, district, thana, image_url, credit_limit, payment_days, credit_allowed, is_active, outstanding, credit_note_balance (the app's "CN balance"). |
-| POST | `/mobile/chemists` | `{name, type?, phone?, email?, owner_name?, address?, city?, division?, district?, thana?, image_url?}` | 201 with a Chemist. The code is generated (CUST-NNNN), and the new chemist is cash-only until the depot sets credit terms. |
-| PUT | `/mobile/chemists/{id}` | same fields | Credit limit, payment days and active/inactive are set on the web only. |
+| POST | `/mobile/chemists` | `{code?, name, type?, phone?, email?, owner_name?, address?, city?, division?, district?, thana?, image_url?}` | 201 with a Chemist. `code` is the shop's legacy code; if it is left out a code is generated (CUST-NNNN). A code that already exists returns **409**. The new chemist is cash-only until the depot sets credit terms. Send blank optional fields as null (an empty `email` is rejected). |
+| PUT | `/mobile/chemists/{id}` | same fields | Orders refer to the code, so a different `code` returns **400**. Credit limit and payment days are set on the web only. |
+| POST | `/mobile/chemists/{id}/active` | `{active}` | Chemist. Marks the shop active or inactive (audit-logged). |
 
 ## Files
 | Method | Path | Notes |

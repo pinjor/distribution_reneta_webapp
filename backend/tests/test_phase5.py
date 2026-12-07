@@ -110,7 +110,15 @@ def test_app_flow_partial_on_credit_then_depot_approval(client, db_session, auth
     assert owed[0]["customer_code"] == "C1" and owed[0]["credit_amount"] == 20.0
     over = client.post(f"/api/mobile/me/memos/{order.id}/collect", headers=headers, json={"amount": 25})
     assert over.status_code == 400
-    paid = client.post(f"/api/mobile/me/memos/{order.id}/collect", headers=headers, json={"amount": 20})
+    zero = client.post(f"/api/mobile/me/memos/{order.id}/collect", headers=headers, json={"amount": 0})
+    assert zero.status_code == 400
+    later = (business_today() + timedelta(days=9)).isoformat()
+    moved = client.post(f"/api/mobile/me/memos/{order.id}/collect", headers=headers,
+                        json={"amount": 5, "credit_due_date": later})
+    assert moved.status_code == 200, moved.text
+    assert moved.json()["collection_status"] == Collection.CREDIT and moved.json()["credit_due_date"] == later
+    assert moved.json()["balance_due"] == 15.0
+    paid = client.post(f"/api/mobile/me/memos/{order.id}/collect", headers=headers, json={"amount": 15})
     assert paid.status_code == 200, paid.text
     assert paid.json()["collection_status"] == Collection.COLLECTED and paid.json()["balance_due"] == 0.0
 
@@ -124,6 +132,20 @@ def test_app_flow_partial_on_credit_then_depot_approval(client, db_session, auth
 
     returns = client.get("/api/mobile/me/returns", headers=headers).json()["data"]
     assert [(r["status"], r["return_quantity"]) for r in returns] == [("WAITING_CHECK", 3.0)]
+    assert returns[0]["return_value"] == 30.0
+    activity = client.get("/api/mobile/me/activity", headers=headers).json()["data"]
+    assert activity and all(a["order_id"] == order.id for a in activity)
+    assert activity[0]["current_delivery_status"] == Delivery.PARTIALLY_DELIVERED
+    assert activity[0]["balance_due"] == 0.0 and activity[0]["collected_amount"] == 70.0
+
+
+def test_app_token_refresh_works_without_email(client, db_session):
+    _delivery_user(db_session)  # delivery staff sign in by phone and may have no email
+    headers = _login(client)
+    refreshed = client.post("/api/auth/refresh", headers=headers)
+    assert refreshed.status_code == 200, refreshed.text
+    again = {"Authorization": f"Bearer {refreshed.json()['access_token']}"}
+    assert client.get("/api/mobile/me", headers=again).json()["phone"] == "01700000001"
 
 
 def test_app_only_sees_own_memos_and_cannot_use_web_lists(client, db_session, auth_headers):
@@ -183,6 +205,18 @@ def test_chemist_create_and_edit_from_app(client, db_session):
     assert bad_photo.status_code == 400
     edited = client.put(f"/api/mobile/chemists/{body['id']}", headers=headers, json={"name": "New Pharmacy Ltd", "owner_name": "Karim"})
     assert edited.status_code == 200 and edited.json()["owner_name"] == "Karim"
+    renamed = client.put(f"/api/mobile/chemists/{body['id']}", headers=headers, json={"name": "X", "code": "OTHER-1"})
+    assert renamed.status_code == 400
+    legacy = client.post("/api/mobile/chemists", headers=headers, json={"name": "Old Shop", "code": "0500726"})
+    assert legacy.status_code == 201 and legacy.json()["code"] == "0500726"
+    again = client.post("/api/mobile/chemists", headers=headers, json={"name": "Old Shop 2", "code": "0500726"})
+    assert again.status_code == 409
+    off = client.post(f"/api/mobile/chemists/{body['id']}/active", headers=headers, json={"active": False})
+    assert off.status_code == 200 and off.json()["is_active"] is False
+    listed = client.get("/api/mobile/chemists", headers=headers).json()["data"]
+    assert all(c["id"] != body["id"] for c in listed)
+    listed = client.get("/api/mobile/chemists?include_inactive=true", headers=headers).json()["data"]
+    assert any(c["id"] == body["id"] and not c["is_active"] for c in listed)
 
 
 def test_upload_checks_content(client, db_session, auth_headers, tmp_path, monkeypatch):

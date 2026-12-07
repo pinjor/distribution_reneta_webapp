@@ -128,10 +128,15 @@ Notes:
 - Chemists created in the app are cash-only (credit limit 0, credit not allowed) until the depot sets terms on the web.
 
 ## Phase 6: Mobile app integration (mobile repo)
-- [ ] API client (dio), secure token storage, base URL via `--dart-define`, repositories, AsyncNotifier providers
-- [ ] All screens on real data; mock data and auto-login removed (APP-01..13)
-- [ ] Android release config: applicationId, label, permissions, `<queries>`, signing, version
-- [ ] Widget tests; `flutter analyze` clean
+- [x] API client (`lib/api/`: dio, token in `flutter_secure_storage`, refresh before expiry, 401 ends the session with a message, readable error messages), base URL via `--dart-define=API_BASE_URL` (default `http://10.0.2.2:9081/api` for the emulator). `LcApi` is the repository; providers are `AsyncNotifier`/`FutureProvider` with loading/error/retry (`LcAsyncState`). Money is int paisa end to end (`lcPaisa`/`lcTakaValue`), never double maths
+- [x] All screens on real data (APP-01..13): phone login (the password is never stored; only the phone is remembered), dashboard, my tasks, memo detail (accept, GPS check-in, per-item report: full, partial with reasons, postponed, not delivered), collections (before approval the cash goes into the field report, after approval a later payment; credit with a due date; cancel clears unapproved cash), wallet + deposit with slip upload + deposit report, route progress/timeline (postponed and cancelled stops no longer show as delivered), chemists (legacy code on create, read-only after; photo upload; active/inactive on the server), credit chemists (clear credit), exception list (cold chain from the product master), returns (from `/mobile/me/returns`; the depot verifies), activity, profile + photo, change password. `mock_data.dart`, `mock_route_data.dart`, the mock auto-login, the demo button and duplicate in-page classes removed. Performance Analysis hidden from the menu (deferred)
+- [x] Backend additions for the app: chemist legacy code on create (409 duplicate, 400 on change), `POST /mobile/chemists/{id}/active`, `collect` with amount 0 + due date puts the balance on credit, activity rows carry the memo's money, my route uses the same memo set as my memos, returns carry `return_value`, token refresh fixed for users without an email
+- [x] Android release config: applicationId `com.renata.logicollect`, label "LogiCollect Pro", INTERNET/CAMERA/location permissions, `<queries>` for tel/https/geo, cleartext http only in debug builds, release signing from an untracked `android/key.properties` (debug keys if absent), version 1.0.0+1
+- [x] Tests: `flutter analyze` clean; `flutter test` 20 passed (money helpers, JSON models, memo provider collect/refresh flows against a fake API client); debug APK builds; backend 128 passed; lifecycle-check 44/44
+
+Notes:
+- Building the APK on this machine: Flutter picks Android Studio's bundled Java 25, which Gradle 8.14 does not support. Build with `cd android && ./gradlew assembleDebug` (uses `JAVA_HOME` = JDK 17), or run `flutter config --jdk-dir` with a JDK 17.
+- Images from the server (chemist photos, profile photo, deposit slips) need the sign-in token, so the app sends it as a header.
 
 ## Phase 7: Production deployment
 - [ ] `docker-compose.prod.yml` (static frontend, prod backend, no published DB/Redis ports, secrets from untracked env)
