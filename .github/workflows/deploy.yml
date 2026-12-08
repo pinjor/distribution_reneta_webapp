@@ -46,27 +46,6 @@ jobs:
             echo "Building compiled frontend..."
             docker compose --env-file .env build frontend
 
-            # One-time: put the original database back after the v1 switch of 2026-12-08 (idempotent).
-            # script_stop adds an exit check after every line: no case/else, and no "cmd && break" lines.
-            docker compose --env-file .env up -d postgres
-            for i in $(seq 1 30); do
-              if docker exec reneta-postgres sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >/dev/null 2>&1; then break; fi
-              sleep 2
-            done
-            LEGACY=$(docker exec reneta-postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT count(*) FROM information_schema.schemata WHERE schema_name = '"'"'legacy_before_v1'"'"'"' 2>/dev/null | tr -d "[:space:]" || true)
-            echo "Original database waiting to be restored: ${LEGACY:-0}"
-            if [ "${LEGACY:-0}" = "1" ]; then
-              mkdir -p "$HOME/renetapp-backups"
-              BACKUP="$HOME/renetapp-backups/before-restore-$(date +%Y%m%d-%H%M%S).dump"
-              docker exec reneta-postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > "$BACKUP"
-              test -s "$BACKUP"
-              echo "Backup written: $BACKUP"
-              docker compose --env-file .env stop backend || true
-              ASIDE="v1_attempt_$(date +%Y%m%d%H%M%S)"
-              docker exec -e ASIDE="$ASIDE" reneta-postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "ALTER SCHEMA public RENAME TO $ASIDE; ALTER SCHEMA legacy_before_v1 RENAME TO public;"'
-              echo "Original database restored; the v1 tables are kept in schema $ASIDE."
-            fi
-
             echo "Starting containers..."
             docker compose --env-file .env up -d \
               --force-recreate \
