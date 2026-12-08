@@ -46,32 +46,29 @@ jobs:
             echo "Building compiled frontend..."
             docker compose --env-file .env build frontend
 
+            # script_stop adds an exit check after every line: no case/else, and no "cmd && break" lines.
             echo "One-time switch to the v1 database schema (only while the old migrations are in place)..."
             docker compose --env-file .env up -d postgres
             for i in $(seq 1 30); do
-              docker exec reneta-postgres sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >/dev/null 2>&1 && break
+              if docker exec reneta-postgres sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >/dev/null 2>&1; then break; fi
               sleep 2
             done
             REV=$(docker exec reneta-postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT version_num FROM alembic_version LIMIT 1"' 2>/dev/null | tr -d "[:space:]" || true)
-            TABLES=$(docker exec reneta-postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema = '"'"'public'"'"'"' 2>/dev/null | tr -d "[:space:]" || echo 0)
+            TABLES=$(docker exec reneta-postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema = '"'"'public'"'"'"' 2>/dev/null | tr -d "[:space:]" || true)
             echo "Schema revision: ${REV:-none}; tables: ${TABLES:-0}"
-            case "$REV" in
-              00*) echo "Already on the v1 schema; no switch." ;;
-              *)
-                if [ "${TABLES:-0}" != "0" ]; then
-                  mkdir -p "$HOME/renetapp-backups"
-                  BACKUP="$HOME/renetapp-backups/before-v1-$(date +%Y%m%d-%H%M%S).dump"
-                  docker exec reneta-postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > "$BACKUP"
-                  test -s "$BACKUP"
-                  echo "Backup written: $BACKUP"
-                  docker compose --env-file .env stop backend || true
-                  docker exec reneta-postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "ALTER SCHEMA public RENAME TO legacy_before_v1; CREATE SCHEMA public;"'
-                  echo "Old tables kept in schema legacy_before_v1 (nothing dropped)."
-                else
-                  echo "Empty database; no switch needed."
-                fi
-                ;;
-            esac
+            SWITCH=no
+            if [ "${TABLES:-0}" != "0" ] && [ "${REV#00}" = "$REV" ]; then SWITCH=yes; fi
+            if [ "$SWITCH" = "yes" ]; then
+              mkdir -p "$HOME/renetapp-backups"
+              BACKUP="$HOME/renetapp-backups/before-v1-$(date +%Y%m%d-%H%M%S).dump"
+              docker exec reneta-postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > "$BACKUP"
+              test -s "$BACKUP"
+              echo "Backup written: $BACKUP"
+              docker compose --env-file .env stop backend || true
+              docker exec reneta-postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "ALTER SCHEMA public RENAME TO legacy_before_v1; CREATE SCHEMA public;"'
+              echo "Old tables kept in schema legacy_before_v1 (nothing dropped)."
+            fi
+            if [ "$SWITCH" = "no" ]; then echo "No database switch needed."; fi
             
             echo "Starting containers..."
             docker compose --env-file .env up -d \
@@ -80,7 +77,7 @@ jobs:
 
             echo "Waiting for the API (it applies the database migrations first)..."
             for i in $(seq 1 60); do
-              docker exec reneta-backend python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)" >/dev/null 2>&1 && break
+              if docker exec reneta-backend python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)" >/dev/null 2>&1; then break; fi
               sleep 5
             done
             docker exec reneta-backend python -m db.bootstrap_staging --admin-email v1.admin@renata.staging --admin-hash-file db/staging_admin.bcrypt || echo "Staging bootstrap did not complete; check the API logs."
