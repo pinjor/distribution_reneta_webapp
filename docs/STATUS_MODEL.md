@@ -90,7 +90,7 @@ Legacy values in existing rows are migrated: `PICKING_IN_PROGRESS`, `PACKING_IN_
 | `CANCELLED` | Nothing to collect (order not delivered or cancelled) |
 
 The **amount due** is always computed by `app/services/pricing_service.py` on **delivered** quantities:
-- Line amount = (qty − free goods) × unit price × (1 − discount%), in Decimal, rounded to 2 dp.
+- Line amount = paid quantity × unit price × (1 − discount%) (free goods come on top of the paid quantity and are never charged), in Decimal, rounded to 2 dp.
 - Free goods are not charged, and no VAT is added.
 
 `collected_amount` is the **sum** of collection transactions. It is never overwritten.

@@ -60,7 +60,7 @@ One system of record for depot distribution. Every order is tracked from entry t
 - iOS app.
 
 ## 7. Business rules (summary; detail in `SRS.md`)
-- **Pricing:** line amount = (qty − free goods) × unit price × (1 − discount%). Free goods are shown but not charged. No VAT is added on the memo. Amounts are Decimal, 2 dp.
+- **Pricing:** line amount = paid quantity × unit price × (1 − discount%). Free goods are delivered on top of the paid quantity (total = paid + free) and are never charged. No VAT is added on the memo. Amounts are Decimal, 2 dp.
 - **FEFO:** earliest expiry first among **non-expired** batches with at least the minimum remaining shelf life. A batch chosen on the order line is honoured if valid.
 - **Credit:** order blocked if the customer's unpaid delivered amount + this order > credit limit, or if any invoice is overdue beyond payment days.
 - **One loading** = one delivery person + one vehicle + one date. Memo and loading numbers are unique and never reused.

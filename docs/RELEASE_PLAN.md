@@ -18,7 +18,7 @@ Approved 2026-12-06. Finding IDs refer to `AUDIT_REPORT.md`. Tick each item when
 | Offline | Online-only first |
 | Platforms | Android only |
 | Integrations | None at launch |
-| Pricing | (qty − free goods) × unit price × (1 − discount%); free goods not charged; no VAT |
+| Pricing | Paid quantity × unit price × (1 − discount%); free goods delivered on top, never charged; no VAT |
 | Sample/Gift & Export | Build properly |
 | Old duplicate/fake screens | Hide from menu; keep code |
 | App extras | Credit dues, cold-chain list, warehouse return at launch; performance targets built on owner request (2026-12-07) |
