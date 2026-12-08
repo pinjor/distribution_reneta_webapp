@@ -233,6 +233,12 @@ def get_remaining_cash_list(
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to load the list")
 
 
+# Collection codes of app-recorded memos that wait for the depot's collection approval.
+APP_COLLECTION_APPROVAL_CODES = (
+    Collection.COLLECTED, Collection.PARTIALLY_COLLECTED, Collection.CREDIT, Collection.POSTPONED,
+)
+
+
 @router.get("/collection-approval")
 def get_collection_approval_list(
     status_filter: Optional[str] = Query(None),
@@ -241,12 +247,12 @@ def get_collection_approval_list(
 ):
     """
     Get list of orders that need collection approval from mobile app.
-    Returns orders with collection_status = Partially Collected or Postponed
-    that were marked from mobile app and need approval.
+    Returns orders whose money was recorded in the mobile app (paid in full, part paid, on credit
+    or postponed) and that the depot has not approved yet.
     """
     try:
         query = db.query(models.Order).filter(
-            models.Order.collection_status.in_([Collection.PARTIALLY_COLLECTED, Collection.POSTPONED]),
+            models.Order.collection_status.in_(APP_COLLECTION_APPROVAL_CODES),
             models.Order.collection_source == "Mobile App",  # Only mobile app collections need approval
             models.Order.collection_approved == False  # Only show orders that need approval
         )
@@ -3038,7 +3044,7 @@ def approve_collection_by_loading(
     # Support both Web and Mobile App sources
     orders = apply_depot_code_filter(db.query(models.Order), user, models.Order.depot_code, db).filter(
         models.Order.loading_number == loading_number,
-        models.Order.collection_status.in_([Collection.PARTIALLY_COLLECTED, Collection.POSTPONED, Collection.DUE]),
+        models.Order.collection_status.in_(APP_COLLECTION_APPROVAL_CODES + (Collection.DUE,)),
         models.Order.collection_approved == False
     ).with_for_update().all()
     

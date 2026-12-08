@@ -178,6 +178,52 @@ def test_reported_cash_above_approved_value_is_capped_with_warning(client, db_se
     assert collection_code(order) == Collection.COLLECTED
 
 
+def test_app_collections_paid_in_full_or_on_credit_reach_collection_approval(client, db_session, auth_headers):
+    """Cash taken in full at the door, and part cash + credit, both wait for the depot's collection approval."""
+    from app.services.order_lifecycle_service import _completion_flags
+
+    da = _delivery_user(db_session)
+    order, item = _my_order(db_session, da, qty="10")[5:7]
+    headers = _login(client)
+    full = client.post(f"/api/mobile/me/memos/{order.id}/delivery", headers=headers,
+                       json={"outcome": "FULL", "collected_amount": 100})
+    assert full.status_code == 200, full.text
+    approved = client.post("/api/orders/assigned/approve-delivery", headers=auth_headers, json={
+        "loading_number": "LD-1", "memos": [{"memo_number": "10000001", "items": [{"order_item_id": item.id, "delivered_quantity": 10}]}]})
+    assert approved.status_code == 200, approved.text
+
+    waiting = client.get("/api/orders/collection-approval", headers=auth_headers)
+    assert waiting.status_code == 200, waiting.text
+    assert [(r["id"], r["collection_status"]) for r in waiting.json()] == [(order.id, "Fully Collected")]
+    ok = client.post("/api/orders/collection-approval/approve-loading/LD-1", headers=auth_headers)
+    assert ok.status_code == 200, ok.text
+    assert client.get("/api/orders/collection-approval", headers=auth_headers).json() == []
+    db_session.expire_all()
+    order = db_session.get(Order, order.id)
+    assert order.collection_approved is True
+    assert _completion_flags(order, db_session)["collection"] is True
+
+
+def test_app_credit_collection_reaches_collection_approval(client, db_session, auth_headers):
+    da = _delivery_user(db_session)
+    order, item = _my_order(db_session, da, qty="10")[5:7]
+    headers = _login(client)
+    due = (business_today() + timedelta(days=7)).isoformat()
+    report = client.post(f"/api/mobile/me/memos/{order.id}/delivery", headers=headers, json={
+        "outcome": "FULL", "collected_amount": 40, "payment_mode": "credit", "credit_due_date": due})
+    assert report.status_code == 200, report.text
+    approved = client.post("/api/orders/assigned/approve-delivery", headers=auth_headers, json={
+        "loading_number": "LD-1", "memos": [{"memo_number": "10000001", "items": [{"order_item_id": item.id, "delivered_quantity": 10}]}]})
+    assert approved.status_code == 200, approved.text
+
+    waiting = client.get("/api/orders/collection-approval", headers=auth_headers).json()
+    assert [(r["id"], r["collection_status"]) for r in waiting] == [(order.id, "Credit")]
+    ok = client.post("/api/orders/collection-approval/approve-loading/LD-1", headers=auth_headers)
+    assert ok.status_code == 200, ok.text
+    db_session.expire_all()
+    assert db_session.get(Order, order.id).collection_approved is True
+
+
 def test_postponed_report_is_cleared_when_memo_leaves_the_loading(client, db_session, auth_headers):
     da = _delivery_user(db_session)
     order = _my_order(db_session, da, qty="10")[5]

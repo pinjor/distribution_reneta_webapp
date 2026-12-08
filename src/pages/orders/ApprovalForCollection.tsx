@@ -29,6 +29,7 @@ const collectionBadgeClass = (status: string) => {
     case "Fully Collected":
       return "bg-[#ECFDF5] text-[#047857]";
     case "Partially Collected":
+    case "Credit":
       return "bg-[#FFEDD5] text-[#C2410C]";
     case "Postponed":
       return "bg-[#FEE2E2] text-[#B91C1C]";
@@ -50,7 +51,7 @@ interface CollectionOrder {
   total_amount?: number;
   collected_amount?: number;
   pending_amount?: number;
-  collection_status: "Pending" | "Partially Collected" | "Postponed" | "Fully Collected";
+  collection_status: "Pending" | "Partially Collected" | "Postponed" | "Fully Collected" | "Credit";
   collection_type?: "Partial" | "Postponed" | null;
   loading_number?: string | null;
   loading_date?: string | null;
@@ -226,13 +227,8 @@ export default function ApprovalForCollection() {
     </span>
   );
 
-  const hasPendingApprovals = (group: LoadingGroup) => {
-    return group.orders.some(order => 
-      order.collection_status === "Pending" ||
-      order.collection_status === "Partially Collected" ||
-      order.collection_status === "Postponed"
-    );
-  };
+  // The list holds only memos the depot has not approved yet (paid in full, part paid, credit or postponed).
+  const hasPendingApprovals = (group: LoadingGroup) => group.orders.length > 0;
 
   return (
     <OrderPageShell>
@@ -258,7 +254,9 @@ export default function ApprovalForCollection() {
             items={[
               { value: "all", label: "All statuses", icon: Coins },
               { value: "Pending", label: "Pending", icon: Clock },
+              { value: "Fully Collected", label: "Fully Collected", icon: CheckCircle2 },
               { value: "Partially Collected", label: "Partially Collected", icon: Coins },
+              { value: "Credit", label: "Credit", icon: Coins },
               { value: "Postponed", label: "Postponed", icon: Pause },
             ]}
           />
