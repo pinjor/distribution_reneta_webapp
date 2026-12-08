@@ -14,9 +14,3 @@ coverage
 .nyc_output
 backend
 .pytest_cache
-
-# Not needed to build the web image
-docs
-backups
-.env.prod
-scripts

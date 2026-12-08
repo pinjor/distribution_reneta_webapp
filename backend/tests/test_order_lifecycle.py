@@ -15,12 +15,6 @@ class _FakeQuery:
     def first(self):
         return self._result
 
-    def all(self):
-        return [self._result] if self._result is not None else []
-
-    def count(self):
-        return len(self.all())
-
 
 class _FakeDb:
     def __init__(self, deposit=None):

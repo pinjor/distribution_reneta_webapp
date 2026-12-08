@@ -1,5 +1,4 @@
 from datetime import datetime
-from decimal import Decimal
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -8,17 +7,14 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app import models, schemas
 from app.core.deps import require_auth
-from app.core.depot_scope import apply_depot_id_filter, ensure_depot_id_visible
-from app.models_platform import OrderBatchAllocation
-from app.services import numbering_service as numbering
-from app.services import receivable_service
-from app.services.stock_movement_service import StockMovementService
+from app.core.depot_scope import apply_depot_id_filter, assign_depot_for_write, hide_foreign_depot
 
 router = APIRouter()
 
 
-def generate_receipt_number(db: Session) -> str:
-    return numbering.next_receipt_number(db)
+def generate_receipt_number(prefix: str = "RCV") -> str:
+    stamp = datetime.utcnow()
+    return f"{prefix}-{stamp.strftime('%Y%m%d')}-{stamp.strftime('%H%M%S')}{stamp.microsecond // 1000:03d}"
 
 
 def map_item_payload(item: schemas.ProductReceiptItemCreate, receipt: models.ProductReceipt) -> models.ProductReceiptItem:
@@ -58,26 +54,33 @@ def list_receipts(
 
 
 @router.get("/{receipt_id}", response_model=schemas.ProductReceipt)
-def get_receipt(receipt_id: int, db: Session = Depends(get_db)) -> schemas.ProductReceipt:
+def get_receipt(
+    receipt_id: int,
+    db: Session = Depends(get_db),
+    user: models.Employee = Depends(require_auth),
+) -> schemas.ProductReceipt:
     receipt = db.query(models.ProductReceipt).filter(models.ProductReceipt.id == receipt_id).first()
     if not receipt:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Receipt not found")
+    hide_foreign_depot(user, receipt.target_depot_id)
     return receipt
 
 
 @router.post("", response_model=schemas.ProductReceipt, status_code=status.HTTP_201_CREATED)
-def create_receipt(payload: schemas.ProductReceiptCreate, db: Session = Depends(get_db)) -> schemas.ProductReceipt:
+def create_receipt(
+    payload: schemas.ProductReceiptCreate,
+    db: Session = Depends(get_db),
+    user: models.Employee = Depends(require_auth),
+) -> schemas.ProductReceipt:
     if not payload.items:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Receipt requires at least one item")
 
-    receipt_number = (payload.receipt_number or "").strip() or generate_receipt_number(db)
-    if db.query(models.ProductReceipt.id).filter(models.ProductReceipt.receipt_number == receipt_number).first():
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Receipt number {receipt_number} already exists")
+    receipt_number = payload.receipt_number or generate_receipt_number()
 
     receipt = models.ProductReceipt(
         receipt_number=receipt_number,
         source_type=payload.source_type,
-        target_depot_id=payload.target_depot_id,
+        target_depot_id=assign_depot_for_write(user, payload.target_depot_id),
         to_address=payload.to_address,
         tfa_number=payload.tfa_number,
         iso_number=payload.iso_number,
@@ -100,14 +103,23 @@ def create_receipt(payload: schemas.ProductReceiptCreate, db: Session = Depends(
 
 
 @router.put("/{receipt_id}", response_model=schemas.ProductReceipt)
-def update_receipt(receipt_id: int, payload: schemas.ProductReceiptUpdate, db: Session = Depends(get_db)) -> schemas.ProductReceipt:
+def update_receipt(
+    receipt_id: int,
+    payload: schemas.ProductReceiptUpdate,
+    db: Session = Depends(get_db),
+    user: models.Employee = Depends(require_auth),
+) -> schemas.ProductReceipt:
     receipt = db.query(models.ProductReceipt).filter(models.ProductReceipt.id == receipt_id).first()
     if not receipt:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Receipt not found")
+    hide_foreign_depot(user, receipt.target_depot_id)
     if receipt.status != models.ProductReceiptStatus.DRAFT:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only draft receipts can be edited")
 
-    for field, value in payload.model_dump(exclude={"items"}, exclude_unset=True).items():
+    changes = payload.model_dump(exclude={"items"}, exclude_unset=True)
+    if "target_depot_id" in changes:
+        changes["target_depot_id"] = assign_depot_for_write(user, changes.get("target_depot_id"))
+    for field, value in changes.items():
         setattr(receipt, field, value)
 
     if payload.items is not None:
@@ -135,116 +147,57 @@ def update_receipt(receipt_id: int, payload: schemas.ProductReceiptUpdate, db: S
 
 
 @router.delete("/{receipt_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_receipt(receipt_id: int, db: Session = Depends(get_db)) -> None:
+def delete_receipt(
+    receipt_id: int,
+    db: Session = Depends(get_db),
+    user: models.Employee = Depends(require_auth),
+) -> None:
     receipt = db.query(models.ProductReceipt).filter(models.ProductReceipt.id == receipt_id).first()
     if not receipt:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Receipt not found")
+    hide_foreign_depot(user, receipt.target_depot_id)
     if receipt.status != models.ProductReceiptStatus.DRAFT:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only draft receipts can be deleted")
     db.delete(receipt)
     db.commit()
 
 
-def _resolve_receipt_product(db: Session, item_code: Optional[str]) -> models.Product:
-    code = (item_code or "").strip()
-    if not code:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unknown product")
-    products = (
-        db.query(models.Product)
-        .filter(
-            (models.Product.code == code)
-            | (models.Product.new_code == code)
-            | (models.Product.old_code == code)
-        )
-        .order_by(models.Product.id)
-        .all()
-    )
-    if len(products) != 1:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unknown product")
-    return products[0]
-
-
-def _receipt_postings(db: Session, receipt: models.ProductReceipt) -> list[tuple]:
-    if not receipt.target_depot_id:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid depot")
-    depot = db.query(models.Depot).filter(models.Depot.id == receipt.target_depot_id).first()
-    if depot is None:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid depot")
-
-    postings = []
+def post_to_stock_ledger(db: Session, receipt: models.ProductReceipt) -> None:
     for item in receipt.items:
-        product = _resolve_receipt_product(db, item.item_code)
-        batch = (item.batch_number or "").strip()
-        if not batch:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid batch")
-        quantity = Decimal(str(item.depot_quantity or 0))
-        if quantity <= 0:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid quantity")
-        postings.append((product.id, depot.id, batch, quantity, item.expiry_date))
-    return postings
-
-
-def _check_market_return(db: Session, receipt: models.ProductReceipt, postings: list[tuple]):
-    """A customer return must name the memo it was delivered on and cannot exceed what that memo delivered.
-
-    Goods that came back undelivered on a loading are not received here: they are counted in on the
-    Delivery Returns screen (their stock is still held for the order). This blocks returning the same
-    goods twice: every approved return against the memo counts.
-    Returns (order, quantities returned earlier per (product_id, batch)) for the credit note.
-    """
-    memo = (receipt.iso_number or "").strip()
-    if not memo:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Enter the memo (invoice) number the goods were delivered on")
-    order = (
-        db.query(models.Order)
-        .filter(models.Order.memo_number == memo)
-        .order_by(models.Order.id)
-        .with_for_update()
-        .first()
-    )
-    if order is None:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Memo {memo} not found")
-    if not order.delivery_approved_at:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Memo {memo} has no approved delivery; undelivered goods are verified in Delivery Returns",
+        if not item.item_code:
+            continue
+        product = (
+            db.query(models.Product)
+            .filter((models.Product.code == item.item_code) | (models.Product.new_code == item.item_code) | (models.Product.old_code == item.item_code))
+            .first()
         )
-    depot = db.query(models.Depot).filter(models.Depot.id == receipt.target_depot_id).first()
-    if depot is None or depot.code != order.depot_code:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Return the goods to the depot that delivered memo {memo}")
-
-    delivered: dict = {}
-    for alloc in db.query(OrderBatchAllocation).filter(
-        OrderBatchAllocation.order_id == order.id, OrderBatchAllocation.allocation_status == "ISSUED",
-    ).all():
-        key = (alloc.product_id, (alloc.batch_no or "").strip())
-        delivered[key] = delivered.get(key, Decimal("0")) + Decimal(str(alloc.allocated_qty or 0))
-
-    returned: dict = {}
-    earlier = db.query(models.ProductReceipt).filter(
-        models.ProductReceipt.source_type == models.ReceiptSourceEnum.RETURN,
-        models.ProductReceipt.status == models.ProductReceiptStatus.APPROVED,
-        models.ProductReceipt.iso_number == receipt.iso_number,
-        models.ProductReceipt.id != receipt.id,
-    ).all()
-    for other in earlier:
-        for product_id, _depot_id, batch, quantity, _expiry in _receipt_postings(db, other):
-            returned[(product_id, batch)] = returned.get((product_id, batch), Decimal("0")) + quantity
-
-    wanted: dict = {}
-    for product_id, _depot_id, batch, quantity, _expiry in postings:
-        wanted[(product_id, batch)] = wanted.get((product_id, batch), Decimal("0")) + quantity
-    for key, quantity in wanted.items():
-        allowed = delivered.get(key, Decimal("0")) - returned.get(key, Decimal("0"))
-        if quantity > allowed:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=(
-                    f"Batch {key[1]}: memo {memo} delivered {delivered.get(key, Decimal('0'))}, "
-                    f"already returned {returned.get(key, Decimal('0'))}; cannot return {quantity}"
-                ),
+        if not product:
+            continue
+        ledger = (
+            db.query(models.StockLedger)
+            .filter(
+                models.StockLedger.product_id == product.id,
+                models.StockLedger.depot_id == receipt.target_depot_id,
+                models.StockLedger.batch == item.batch_number,
             )
-    return order, returned
+            .first()
+        )
+        if ledger:
+            ledger.quantity = (ledger.quantity or 0) + (item.depot_quantity or 0)
+            ledger.available_quantity = (ledger.available_quantity or 0) + (item.depot_quantity or 0)
+            ledger.expiry_date = item.expiry_date or ledger.expiry_date
+        else:
+            ledger = models.StockLedger(
+                product_id=product.id,
+                depot_id=receipt.target_depot_id,
+                batch=item.batch_number,
+                storage_type=receipt.source_type.value,
+                quantity=item.depot_quantity or 0,
+                reserved_quantity=0,
+                available_quantity=item.depot_quantity or 0,
+                expiry_date=item.expiry_date,
+            )
+            db.add(ledger)
 
 
 @router.post("/{receipt_id}/approve", response_model=schemas.ProductReceiptApprovalResponse)
@@ -253,54 +206,18 @@ def approve_receipt(
     db: Session = Depends(get_db),
     user: models.Employee = Depends(require_auth),
 ) -> schemas.ProductReceiptApprovalResponse:
-    receipt = (
-        db.query(models.ProductReceipt)
-        .filter(models.ProductReceipt.id == receipt_id)
-        .with_for_update()
-        .first()
-    )
+    receipt = db.query(models.ProductReceipt).filter(models.ProductReceipt.id == receipt_id).first()
     if not receipt:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Receipt not found")
+    hide_foreign_depot(user, receipt.target_depot_id)
     if receipt.status == models.ProductReceiptStatus.APPROVED:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Receipt already approved")
-    if receipt.status != models.ProductReceiptStatus.DRAFT:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid receipt status")
     if not receipt.items:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Receipt has no items")
 
-    ensure_depot_id_visible(user, receipt.target_depot_id, "Receipt not found")
-    postings = _receipt_postings(db, receipt)
-    market_return = None
-    if receipt.source_type == models.ReceiptSourceEnum.RETURN:
-        market_return = _check_market_return(db, receipt, postings)
-    try:
-        for product_id, depot_id, batch, quantity, expiry_date in postings:
-            StockMovementService.receive(
-                db,
-                product_id=product_id,
-                depot_id=depot_id,
-                batch_no=batch,
-                quantity=quantity,
-                expiry_date=expiry_date,
-            )
-        if market_return is not None:
-            # The customer no longer owes for paid goods they sent back (receivables).
-            order, returned_before = market_return
-            note = receivable_service.create_return_credit_note(
-                db, receipt=receipt, order=order, postings=postings, returned_before=returned_before, user=user,
-            )
-            if note is not None:
-                # Set it against what the customer still owes, oldest memo first.
-                receivable_service.apply_credit_notes(db, note.customer_code, user)
-        receipt.status = models.ProductReceiptStatus.APPROVED
-        db.commit()
-    except HTTPException:
-        db.rollback()
-        raise
-    except Exception:
-        db.rollback()
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Receipt approval failed")
-
+    receipt.status = models.ProductReceiptStatus.APPROVED
+    post_to_stock_ledger(db, receipt)
+    db.commit()
     db.refresh(receipt)
     return schemas.ProductReceiptApprovalResponse(
         id=receipt.id,
@@ -311,8 +228,13 @@ def approve_receipt(
 
 
 @router.get("/{receipt_id}/report", response_model=schemas.ProductReceipt)
-def get_receipt_report(receipt_id: int, db: Session = Depends(get_db)) -> schemas.ProductReceipt:
+def get_receipt_report(
+    receipt_id: int,
+    db: Session = Depends(get_db),
+    user: models.Employee = Depends(require_auth),
+) -> schemas.ProductReceipt:
     receipt = db.query(models.ProductReceipt).filter(models.ProductReceipt.id == receipt_id).first()
     if not receipt:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Receipt not found")
+    hide_foreign_depot(user, receipt.target_depot_id)
     return receipt

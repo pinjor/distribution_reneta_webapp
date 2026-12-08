@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { apiEndpoints } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, Search, PackageSearch, MapPinned, FileText } from "lucide-react";
-import { OrderPageHeading, OrderPageShell, OrderPanel, fieldClass } from "@/components/orders/orderMgmtUi";
+import { PageHeader } from "@/components/layout/PageHeader";
 import {
   OrderLifecyclePipeline3D,
   getCurrentLifecycleDef,
@@ -69,11 +69,12 @@ export default function OrderTrackingPage() {
   const completedSteps = tracking?.steps.filter((s) => s.status === "completed").length ?? 0;
 
   return (
-    <OrderPageShell>
-      <OrderPageHeading
+    <main className="p-6 space-y-6">
+      <PageHeader
         title="Order Lifecycle Tracker"
-        description="Enter an order number to see where it sits in the 8-step distribution pipeline."
+        subtitle="Enter an order number to see where it sits in the 8-step distribution pipeline."
         icon={PackageSearch}
+        variant="sky"
         actions={(
           <div className="flex gap-2 w-full sm:w-auto">
             <Input
@@ -81,9 +82,9 @@ export default function OrderTrackingPage() {
               value={orderInput}
               onChange={(e) => setOrderInput(e.target.value)}
               onKeyDown={onSearchKeyDown}
-              className={`${fieldClass} w-full sm:w-72`}
+              className="w-full sm:w-72"
             />
-            <Button type="button" variant="ntPrimary" onClick={handleFetch} disabled={loading}>
+            <Button onClick={handleFetch} disabled={loading}>
               {loading ? (
                 <Loader2 className="h-4 w-4 animate-spin mr-2" />
               ) : (
@@ -97,13 +98,16 @@ export default function OrderTrackingPage() {
 
       {/* Reference pipeline legend */}
       {!tracking && (
-        <OrderPanel className="overflow-hidden p-5">
-          <h2 className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+        <Card className="card-tile border-2 border-brand-from/20 overflow-hidden">
+          <CardHeader className="pb-2">
+            <CardTitle className={cn("text-base", brandLabelClasses)}>
               8-Step Distribution Lifecycle
-          </h2>
-            <p className="mb-3 text-sm text-[#64748B] dark:text-[#A9B8CC]">
+            </CardTitle>
+            <p className={cn("text-sm", brandMutedClasses)}>
               Same flow as Dashboard &amp; MIS — search an order above to highlight its current stage.
             </p>
+          </CardHeader>
+          <CardContent className="pb-8 pt-2">
             <OrderLifecyclePipeline3D
               steps={ORDER_LIFECYCLE_STEPS.map((s) => ({
                 key: s.key,
@@ -111,7 +115,8 @@ export default function OrderTrackingPage() {
                 status: "pending",
               }))}
             />
-        </OrderPanel>
+          </CardContent>
+        </Card>
       )}
 
       <AnimatePresence mode="wait">
@@ -170,18 +175,20 @@ export default function OrderTrackingPage() {
       </AnimatePresence>
 
       {!tracking && !loading && (
-        <OrderPanel className="grid place-items-center gap-3 py-14 text-center">
-            <PackageSearch className="h-14 w-14 text-[#0C4DA1]/50" />
+        <Card className="card-tile">
+          <CardContent className="grid place-items-center gap-3 py-14 text-center">
+            <PackageSearch className="h-14 w-14 text-brand-from/50" />
             <div className="space-y-1 max-w-md">
-              <p className="text-sm font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+              <p className={cn("text-sm font-semibold", brandLabelClasses)}>
                 Track an order to view its lifecycle stage
               </p>
-              <p className="text-xs text-[#64748B] dark:text-[#A9B8CC]">
+              <p className={cn("text-xs", brandMutedClasses)}>
                 Use internal ID, order number, 8-digit memo number, or delivery reference.
               </p>
             </div>
-        </OrderPanel>
+          </CardContent>
+        </Card>
       )}
-    </OrderPageShell>
+    </main>
   );
 }

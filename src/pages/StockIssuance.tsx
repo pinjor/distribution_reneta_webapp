@@ -21,8 +21,7 @@ export default function StockIssuance() {
   // Load pending order deliveries
   const { data: orderDeliveriesResponse, isLoading: ordersLoading } = useQuery({
     queryKey: ['pending-delivery-orders'],
-    // The API filter is status_filter; deliveries not yet dispatched are Draft (DeliveryStatusEnum).
-    queryFn: () => apiEndpoints.orderDeliveries.getAll({ status_filter: 'Draft' }),
+    queryFn: () => apiEndpoints.orderDeliveries.getAll({ status: 'Pending' }),
   });
 
   // Load vehicles

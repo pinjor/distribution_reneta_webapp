@@ -7,8 +7,30 @@ export interface DemoUser {
   description: string;
 }
 
-/**
- * Demo accounts are not offered on the login screen any more (real users only).
- * Local demo logins are listed in CLAUDE.md for developers.
- */
-export const DEMO_USERS: DemoUser[] = [];
+/** Seeded credentials from backend/db/seed_test_users.py */
+export const DEMO_USERS: DemoUser[] = [
+  {
+    id: "admin",
+    label: "Admin",
+    role: "admin",
+    email: "admin@swiftdistro.com",
+    password: "admin123",
+    description: "Full access — all modules and settings",
+  },
+  {
+    id: "manager",
+    label: "Manager",
+    role: "manager",
+    email: "john.smith@swiftdistro.com",
+    password: "admin123",
+    description: "Depot manager — orders, billing, reports",
+  },
+  {
+    id: "user",
+    label: "PSO / User",
+    role: "user",
+    email: "sarah.johnson@swiftdistro.com",
+    password: "admin123",
+    description: "Field user — assigned orders and collections",
+  },
+];

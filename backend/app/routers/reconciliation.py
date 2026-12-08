@@ -25,20 +25,6 @@ class RejectRequest(BaseModel):
     reason: str
 
 
-class ResolveVarianceRequest(BaseModel):
-    note: str
-
-
-def _get_run(db: Session, reconciliation_id: int, user: Employee) -> ReconciliationRun:
-    from app.core.depot_scope import ensure_depot_id_visible
-
-    run = db.query(ReconciliationRun).filter(ReconciliationRun.id == reconciliation_id).with_for_update().first()
-    if not run:
-        raise HTTPException(status_code=404, detail="Not found")
-    ensure_depot_id_visible(user, run.depot_id)
-    return run
-
-
 @router.post("/create-from-assignment/{loading_number}")
 def create_from_assignment(
     loading_number: str,
@@ -58,7 +44,6 @@ def pending_reconciliations(
             ReconciliationStatusEnum.DRAFT,
             ReconciliationStatusEnum.PENDING_VERIFICATION,
             ReconciliationStatusEnum.PENDING_APPROVAL,
-            ReconciliationStatusEnum.REJECTED,
         ])
     )
     if (user.role or "").lower() != "admin" and user.depot_id:
@@ -75,8 +60,6 @@ def get_reconciliation(
     run = db.query(ReconciliationRun).filter(ReconciliationRun.id == reconciliation_id).first()
     if not run:
         raise HTTPException(status_code=404, detail="Not found")
-    from app.core.depot_scope import ensure_depot_id_visible
-    ensure_depot_id_visible(user, run.depot_id)
     return {
         "run": run,
         "lines": run.lines,
@@ -90,20 +73,13 @@ def verify_reconciliation(
     db: Session = Depends(get_db),
     user: Employee = Depends(require_permission("reconciliation.write")),
 ):
-    run = _get_run(db, reconciliation_id, user)
-    return ReconciliationService.verify(db, run, user)
-
-
-@router.post("/{reconciliation_id}/variances/{variance_id}/resolve")
-def resolve_variance(
-    reconciliation_id: int,
-    variance_id: int,
-    payload: ResolveVarianceRequest,
-    db: Session = Depends(get_db),
-    user: Employee = Depends(require_permission("reconciliation.write")),
-):
-    run = _get_run(db, reconciliation_id, user)
-    return ReconciliationService.resolve_variance(db, run, variance_id, user, payload.note)
+    run = db.query(ReconciliationRun).filter(ReconciliationRun.id == reconciliation_id).first()
+    if not run:
+        raise HTTPException(status_code=404, detail="Not found")
+    run.status = ReconciliationStatusEnum.PENDING_APPROVAL
+    run.checked_by = user.id
+    db.commit()
+    return run
 
 
 @router.post("/{reconciliation_id}/approve")
@@ -112,7 +88,9 @@ def approve_reconciliation(
     db: Session = Depends(get_db),
     user: Employee = Depends(require_permission("reconciliation.approve")),
 ):
-    run = _get_run(db, reconciliation_id, user)
+    run = db.query(ReconciliationRun).filter(ReconciliationRun.id == reconciliation_id).first()
+    if not run:
+        raise HTTPException(status_code=404, detail="Not found")
     return ReconciliationService.approve(db, run, user)
 
 
@@ -123,9 +101,9 @@ def reject_reconciliation(
     db: Session = Depends(get_db),
     user: Employee = Depends(require_permission("reconciliation.approve")),
 ):
-    run = _get_run(db, reconciliation_id, user)
-    if run.status in (ReconciliationStatusEnum.APPROVED, ReconciliationStatusEnum.CLOSED):
-        raise HTTPException(status_code=400, detail="An approved reconciliation cannot be rejected")
+    run = db.query(ReconciliationRun).filter(ReconciliationRun.id == reconciliation_id).first()
+    if not run:
+        raise HTTPException(status_code=404, detail="Not found")
     run.status = ReconciliationStatusEnum.REJECTED
     AuditService.log_rejection(db, "reconciliation", str(reconciliation_id), user, payload.reason)
     db.commit()

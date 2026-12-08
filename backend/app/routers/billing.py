@@ -6,82 +6,79 @@ from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile
 from sqlalchemy.orm import Session
 from sqlalchemy import func, and_
 
-from app.services import numbering_service as numbering
 from app.database import get_db
 from app import models, schemas
-from app.core.deps import require_auth
-from app.core.depot_scope import apply_depot_id_filter, apply_depot_code_filter, ensure_depot_id_visible, ensure_order_visible
-from app.services import collection_service
-from app.services import deposit_service
-from app.services import pricing_service as pricing
+from app.core.deps import require_permission
+from app.core.depot_scope import apply_depot_id_filter, apply_depot_code_filter, hide_foreign_depot, is_admin
 
 router = APIRouter()
 
 
+def _guard_deposit(db: Session, user: models.Employee, deposit: models.CollectionDeposit) -> None:
+    person = db.query(models.Employee).filter(models.Employee.id == deposit.collection_person_id).first()
+    hide_foreign_depot(user, person.depot_id if person else None)
+
+
 def generate_deposit_number(db: Session) -> str:
-    """Next deposit number DEP-YYYYMMDD-NNNN (collision-free)."""
-    return numbering.next_deposit_number(db)
-
-
-def _undeposited_transactions(db: Session, collection_person_id: int, lock: bool = False):
-    return deposit_service.undeposited_transactions(db, collection_person_id, lock=lock)
-
-
-@router.get("/undeposited-summary")
-def get_undeposited_summary(
-    collection_person_id: int = Query(...),
-    db: Session = Depends(get_db),
-    user: models.Employee = Depends(require_auth),
-):
-    """Cash a collection person has collected but not yet accounted for in a deposit."""
-    person = db.query(models.Employee).filter(models.Employee.id == collection_person_id).first()
-    if not person:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Collection person not found")
-    ensure_depot_id_visible(user, person.depot_id, "Collection person not found")
-    rows = _undeposited_transactions(db, collection_person_id)
-    total = sum((pricing.to_decimal(t.collected_amount) for t in rows), Decimal("0"))
-    return {
-        "collection_person_id": collection_person_id,
-        "undeposited_amount": float(pricing.money(total)),
-        "transaction_count": len(rows),
-    }
-
-
-def _check_deposit_amounts(deposit_amount, total_amount) -> Decimal:
-    """Deposit + remaining cash = total collection. Returns the remaining cash."""
-    return deposit_service.check_amounts(deposit_amount, total_amount)
+    """Generate a unique deposit number"""
+    today = datetime.utcnow().strftime('%Y%m%d')
+    prefix = f"DEP-{today}-"
+    
+    # Find the last deposit number for today
+    last_deposit = db.query(models.CollectionDeposit).filter(
+        models.CollectionDeposit.deposit_number.like(f"{prefix}%")
+    ).order_by(models.CollectionDeposit.deposit_number.desc()).first()
+    
+    if last_deposit:
+        try:
+            # Extract the sequence number
+            seq = int(last_deposit.deposit_number.split('-')[-1]) + 1
+        except:
+            seq = 1
+    else:
+        seq = 1
+    
+    return f"{prefix}{seq:04d}"
 
 
 @router.post("/deposits", response_model=schemas.CollectionDeposit, status_code=status.HTTP_201_CREATED)
 def create_collection_deposit(
     deposit_data: schemas.CollectionDepositCreate,
     db: Session = Depends(get_db),
-    user: models.Employee = Depends(require_auth),
+    user: models.Employee = Depends(require_permission("billing.write")),
 ):
-    """Create a deposit for all of a collection person's undeposited cash (deposited + remaining in hand)."""
+    """Create a new collection deposit"""
     # Verify collection person exists
     collection_person = db.query(models.Employee).filter(
         models.Employee.id == deposit_data.collection_person_id
     ).first()
-
+    
     if not collection_person:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Collection person not found"
         )
-    ensure_depot_id_visible(user, collection_person.depot_id, "Collection person not found")
-
-    deposit = deposit_service.create_deposit(
-        db,
-        person=collection_person,
+    hide_foreign_depot(user, collection_person.depot_id)
+    
+    # Generate deposit number
+    deposit_number = generate_deposit_number(db)
+    
+    # Create deposit
+    deposit = models.CollectionDeposit(
+        deposit_number=deposit_number,
         deposit_date=deposit_data.deposit_date,
+        collection_person_id=deposit_data.collection_person_id,
         deposit_method=deposit_data.deposit_method,
         deposit_amount=deposit_data.deposit_amount,
         transaction_number=deposit_data.transaction_number,
-        total_collection_amount=deposit_data.total_collection_amount,
         attachment_url=deposit_data.attachment_url,
+        remaining_amount=deposit_data.remaining_amount,
+        total_collection_amount=deposit_data.total_collection_amount,
         notes=deposit_data.notes,
+        approved=False
     )
+    
+    db.add(deposit)
     db.commit()
     db.refresh(deposit)
     
@@ -99,11 +96,10 @@ def create_collection_deposit(
 def list_collection_deposits(
     collection_person_id: Optional[int] = Query(None),
     approved: Optional[bool] = Query(None),
-    rejected: Optional[bool] = Query(None),
     start_date: Optional[date] = Query(None),
     end_date: Optional[date] = Query(None),
     db: Session = Depends(get_db),
-    user: models.Employee = Depends(require_auth),
+    user: models.Employee = Depends(require_permission("billing.read")),
 ):
     """List all collection deposits with filters"""
     query = db.query(models.CollectionDeposit)
@@ -116,15 +112,8 @@ def list_collection_deposits(
     if collection_person_id:
         query = query.filter(models.CollectionDeposit.collection_person_id == collection_person_id)
     
-    if rejected is True:
-        query = query.filter(models.CollectionDeposit.rejected == True)
-    elif approved is True:
-        query = query.filter(models.CollectionDeposit.approved == True)
-    elif approved is False:
-        query = query.filter(
-            models.CollectionDeposit.approved == False,
-            models.CollectionDeposit.rejected == False,
-        )
+    if approved is not None:
+        query = query.filter(models.CollectionDeposit.approved == approved)
     
     if start_date:
         query = query.filter(models.CollectionDeposit.deposit_date >= start_date)
@@ -160,22 +149,19 @@ def list_collection_deposits(
 def get_collection_deposit(
     deposit_id: int,
     db: Session = Depends(get_db),
-    user: models.Employee = Depends(require_auth),
+    user: models.Employee = Depends(require_permission("billing.read")),
 ):
     """Get a specific collection deposit"""
     deposit = db.query(models.CollectionDeposit).filter(
         models.CollectionDeposit.id == deposit_id
     ).first()
-    if deposit:
-        from app.core.depot_scope import ensure_depot_id_visible
-        person = db.query(models.Employee).filter(models.Employee.id == deposit.collection_person_id).first()
-        ensure_depot_id_visible(user, person.depot_id if person else None, "Deposit not found")
     
     if not deposit:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Deposit not found"
         )
+    _guard_deposit(db, user, deposit)
     
     collection_person = db.query(models.Employee).filter(
         models.Employee.id == deposit.collection_person_id
@@ -201,7 +187,7 @@ def update_collection_deposit(
     deposit_id: int,
     deposit_data: schemas.CollectionDepositUpdate,
     db: Session = Depends(get_db),
-    user: models.Employee = Depends(require_auth),
+    user: models.Employee = Depends(require_permission("billing.write")),
 ):
     """Update a collection deposit"""
     deposit = db.query(models.CollectionDeposit).filter(
@@ -213,26 +199,24 @@ def update_collection_deposit(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Deposit not found"
         )
+    _guard_deposit(db, user, deposit)
     
     if deposit.approved:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Cannot update approved deposit"
         )
-
-    if getattr(deposit, "rejected", False):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Cannot update rejected deposit"
-        )
     
-    # Update fields (remaining cash is always total - deposit)
+    # Update fields
     update_data = deposit_data.dict(exclude_unset=True)
-    update_data.pop("remaining_amount", None)
+    if "collection_person_id" in update_data:
+        person = db.query(models.Employee).filter(models.Employee.id == update_data["collection_person_id"]).first()
+        if not person:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Collection person not found")
+        hide_foreign_depot(user, person.depot_id)
     for field, value in update_data.items():
         setattr(deposit, field, value)
-    deposit.remaining_amount = _check_deposit_amounts(deposit.deposit_amount, deposit.total_collection_amount)
-
+    
     deposit.updated_at = datetime.utcnow()
     db.commit()
     db.refresh(deposit)
@@ -259,11 +243,11 @@ def update_collection_deposit(
 @router.post("/deposits/{deposit_id}/approve", response_model=schemas.CollectionDeposit)
 def approve_collection_deposit(
     deposit_id: int,
+    approver_id: int = Query(...),
     db: Session = Depends(get_db),
-    current_user: models.Employee = Depends(require_auth),
+    user: models.Employee = Depends(require_permission("billing.approve")),
 ):
-    """Approve a collection deposit. The approver is the logged-in user (from the JWT)."""
-    approver_id = current_user.id
+    """Approve a collection deposit"""
     deposit = db.query(models.CollectionDeposit).filter(
         models.CollectionDeposit.id == deposit_id
     ).first()
@@ -273,17 +257,12 @@ def approve_collection_deposit(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Deposit not found"
         )
+    _guard_deposit(db, user, deposit)
     
     if deposit.approved:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Deposit already approved"
-        )
-
-    if getattr(deposit, "rejected", False):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Cannot approve a rejected deposit"
         )
     
     deposit.approved = True
@@ -311,69 +290,17 @@ def approve_collection_deposit(
     return deposit_dict
 
 
-@router.post("/deposits/{deposit_id}/reject", response_model=schemas.CollectionDeposit)
-def reject_collection_deposit(
-    deposit_id: int,
-    db: Session = Depends(get_db),
-    user: models.Employee = Depends(require_auth),
-):
-    """Reject a pending collection deposit without removing it."""
-    deposit = db.query(models.CollectionDeposit).filter(
-        models.CollectionDeposit.id == deposit_id
-    ).first()
-
-    if not deposit:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Deposit not found"
-        )
-
-    if deposit.approved:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Cannot reject an approved deposit"
-        )
-
-    if getattr(deposit, "rejected", False):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Deposit already rejected"
-        )
-
-    deposit.rejected = True
-    deposit.rejected_at = datetime.utcnow()
-    deposit.updated_at = datetime.utcnow()
-    # The collections it covered are undeposited again and go into the next deposit.
-    db.query(models.CollectionTransaction).filter(
-        models.CollectionTransaction.deposit_id == deposit.id
-    ).update({"deposit_id": None}, synchronize_session=False)
-    db.commit()
-    db.refresh(deposit)
-
-    collection_person = db.query(models.Employee).filter(
-        models.Employee.id == deposit.collection_person_id
-    ).first()
-
-    deposit_dict = {
-        **deposit.__dict__,
-        "collection_person_name": f"{collection_person.first_name} {collection_person.last_name or ''}".strip() if collection_person else "",
-        "approver_name": None
-    }
-
-    return deposit_dict
-
-
 @router.post("/transactions", response_model=schemas.CollectionTransaction, status_code=status.HTTP_201_CREATED)
 def create_collection_transaction(
     transaction_data: schemas.CollectionTransactionCreate,
     db: Session = Depends(get_db),
-    user: models.Employee = Depends(require_auth),
+    user: models.Employee = Depends(require_permission("billing.write")),
 ):
-    """Record a payment received for a delivered memo (adds to what was collected before)."""
+    """Create a new collection transaction"""
     # Verify order exists
     order = db.query(models.Order).filter(
         models.Order.id == transaction_data.order_id
-    ).with_for_update().first()
+    ).first()
     
     if not order:
         raise HTTPException(
@@ -381,37 +308,37 @@ def create_collection_transaction(
             detail="Order not found"
         )
     
-    ensure_order_visible(db, user, order)
-
-    # A delivery person always records their own collections.
-    person_id = user.id if (user.role or "").lower() == "delivery" else transaction_data.collection_person_id
-    collection_person = db.query(models.Employee).filter(models.Employee.id == person_id).first()
-
+    # Verify collection person exists
+    collection_person = db.query(models.Employee).filter(
+        models.Employee.id == transaction_data.collection_person_id
+    ).first()
+    
     if not collection_person:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Collection person not found"
         )
-
-    if transaction_data.deposit_id is not None:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Collections are linked to a deposit when the deposit is created",
-        )
-    postponed = transaction_data.collection_type == models.CollectionTypeEnum.POSTPONED
-    # Amounts due/pending are computed on the server; the client's total/pending are ignored.
-    transaction = collection_service.add_collection(
-        db, order, transaction_data.collected_amount, user,
-        postponed=postponed,
-        collection_person_id=collection_person.id,
+    
+    # Create transaction
+    transaction = models.CollectionTransaction(
+        order_id=transaction_data.order_id,
+        collection_person_id=transaction_data.collection_person_id,
         collection_date=transaction_data.collection_date,
-        remarks=transaction_data.remarks,
-        reason="Collection recorded",
+        collection_type=transaction_data.collection_type,
+        collected_amount=transaction_data.collected_amount,
+        pending_amount=transaction_data.pending_amount,
+        total_amount=transaction_data.total_amount,
+        deposit_id=transaction_data.deposit_id,
+        remarks=transaction_data.remarks
     )
-    if transaction is None:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Nothing to record")
-    order.collection_source = order.collection_source or "Web"
-
+    
+    db.add(transaction)
+    
+    # Update order collection status
+    order.collection_status = transaction_data.collection_type.value
+    order.collected_amount = transaction_data.collected_amount
+    order.pending_amount = transaction_data.pending_amount
+    
     db.commit()
     db.refresh(transaction)
     
@@ -434,7 +361,7 @@ def list_collection_transactions(
     start_date: Optional[date] = Query(None),
     end_date: Optional[date] = Query(None),
     db: Session = Depends(get_db),
-    user: models.Employee = Depends(require_auth),
+    user: models.Employee = Depends(require_permission("billing.read")),
 ):
     """List all collection transactions with filters"""
     query = db.query(models.CollectionTransaction)
@@ -482,7 +409,8 @@ def get_collection_person_report(
     collection_person_id: int,
     start_date: Optional[date] = Query(None),
     end_date: Optional[date] = Query(None),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    user: models.Employee = Depends(require_permission("billing.read")),
 ):
     """Get collection report for a specific collection person"""
     collection_person = db.query(models.Employee).filter(
@@ -494,6 +422,7 @@ def get_collection_person_report(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Collection person not found"
         )
+    hide_foreign_depot(user, collection_person.depot_id)
     
     # Get all transactions for this person
     transaction_query = db.query(models.CollectionTransaction).filter(
@@ -582,7 +511,8 @@ def get_collection_person_report(
 def get_all_collection_reports(
     start_date: Optional[date] = Query(None),
     end_date: Optional[date] = Query(None),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    user: models.Employee = Depends(require_permission("billing.read")),
 ):
     """Get collection reports for all collection persons"""
     # Get all unique collection person IDs from transactions
@@ -594,7 +524,12 @@ def get_all_collection_reports(
     
     reports = []
     for person_id in collection_person_ids:
-        report = get_collection_person_report(person_id, start_date, end_date, db)
+        person = db.query(models.Employee).filter(models.Employee.id == person_id).first()
+        if not person:
+            continue
+        if not is_admin(user) and (not user.depot_id or person.depot_id != user.depot_id):
+            continue
+        report = get_collection_person_report(person_id, start_date, end_date, db, user)
         reports.append(report)
     
     return reports
@@ -604,17 +539,12 @@ def get_all_collection_reports(
 def receive_remaining_cash(
     deposit_id: int,
     received_amount: Decimal = Query(...),
+    received_by: int = Query(...),
     receipt_notes: Optional[str] = Query(None),
     db: Session = Depends(get_db),
-    current_user: models.Employee = Depends(require_auth),
+    user: models.Employee = Depends(require_permission("billing.approve")),
 ):
-    """Receive remaining cash from collection person at depot. The receiver is the logged-in user."""
-    received_by = current_user.id
-    if received_amount <= 0:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Received amount must be greater than zero"
-        )
+    """Receive remaining cash from collection person at depot"""
     deposit = db.query(models.CollectionDeposit).filter(
         models.CollectionDeposit.id == deposit_id
     ).first()
@@ -624,13 +554,8 @@ def receive_remaining_cash(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Deposit not found"
         )
+    _guard_deposit(db, user, deposit)
     
-    if getattr(deposit, "rejected", False):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Cannot receive remaining cash for a rejected deposit"
-        )
-
     if deposit.remaining_amount == 0:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

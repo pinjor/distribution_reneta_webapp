@@ -1,4 +1,4 @@
-import { Fragment, useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { api, apiEndpoints } from "@/lib/api";
+import { apiEndpoints } from "@/lib/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { 
   ChevronDown, 
@@ -17,6 +17,7 @@ import {
   Package, 
   Loader2,
   Search,
+  Filter,
   FileText,
   Download,
   ArrowLeft,
@@ -24,19 +25,12 @@ import {
   X,
   ScanLine,
   CheckCircle2,
-  Clock,
   FileBarChart,
-  MapPinned,
-  Pause,
-  XCircle,
-  UserRound,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/utils";
-import { FilterSelect, OrderPageShell, OrderPanel, dialogContentClass, fieldClass, labelClass, numberInputClass, panelClass, requiredMark, selectItemClass, selectPanelClass, tableHeadClass } from "@/components/orders/orderMgmtUi";
-
+import { OrderBreadcrumb } from "@/components/layout/OrderBreadcrumb";
+import { PageHeader } from "@/components/layout/PageHeader";
 
 interface AssignedOrder {
   id: number;
@@ -57,106 +51,16 @@ interface AssignedOrder {
   loading_number?: string | null;
   loading_date?: string | null;
   area?: string | null;
-  status: "Out for Delivery" | "Delivered" | "Pending" | "Rejected";
-  delivery_status?: "Fully Delivered" | "Partial Delivered" | "Postponed" | "Not Delivered" | "Rejected" | null;
-  delivery_status_code?: string | null;
-  delivery_approved?: boolean;
-  mobile_accepted?: boolean;
-  delivery_rejected?: boolean;
-  delivery_rejected_reason?: string | null;
+  status: "Out for Delivery" | "Delivered" | "Pending";
+  delivery_status?: "Fully Delivered" | "Partial Delivered" | "Postponed" | null;
   items_count: number;
   total_value: number;
-  // Report from the delivery person's app (before the depot approves).
-  field_outcome?: "FULL" | "PARTIAL" | "POSTPONED" | "NOT_DELIVERED" | null;
-  field_reason?: string | null;
-  field_reported_at?: string | null;
-  field_collected_amount?: number | null;
-  field_payment_mode?: "cash" | "credit" | null;
-  credit_due_date?: string | null;
   items?: Array<{
-    id: number;
     product_code: string;
     product_name: string;
     total_quantity: number;
-    free_goods?: number;
-    delivered_quantity?: number | null;
-    reported_delivered_quantity?: number | null;
   }>;
 }
-
-type MemoOutcome = "Fully Delivered" | "Partial Delivered" | "Postponed" | "Not Delivered";
-
-interface ApprovalItem {
-  id: number;
-  product_code: string;
-  product_name: string;
-  loading_quantity: number;
-  delivered_quantity: number;
-}
-
-interface ApprovalMemo {
-  memo_number: string;
-  // What the delivery person reported in the app (shown to the approver), if anything.
-  field_note?: string | null;
-  // When nothing was delivered: deliver again on a new loading, or customer refused.
-  nothing_delivered_outcome: "POSTPONED" | "NOT_DELIVERED";
-  items: ApprovalItem[];
-}
-
-const memoLoadingQty = (memo: ApprovalMemo) => memo.items.reduce((sum, item) => sum + item.loading_quantity, 0);
-const memoDeliveredQty = (memo: ApprovalMemo) => memo.items.reduce((sum, item) => sum + item.delivered_quantity, 0);
-
-const memoOutcome = (memo: ApprovalMemo): MemoOutcome => {
-  const delivered = memoDeliveredQty(memo);
-  if (delivered >= memoLoadingQty(memo)) return "Fully Delivered";
-  if (delivered > 0) return "Partial Delivered";
-  return memo.nothing_delivered_outcome === "NOT_DELIVERED" ? "Not Delivered" : "Postponed";
-};
-
-const approvalPayload = (memo: ApprovalMemo) => {
-  const delivered = memoDeliveredQty(memo);
-  return {
-    memo_number: memo.memo_number,
-    delivered_quantity: delivered,
-    returned_quantity: Math.max(0, memoLoadingQty(memo) - delivered),
-    items: memo.items.map((item) => ({ order_item_id: item.id, delivered_quantity: item.delivered_quantity })),
-    ...(delivered === 0 ? { outcome: memo.nothing_delivered_outcome } : {}),
-  };
-};
-
-const fieldNote = (order: AssignedOrder): string | null => {
-  if (!order.field_outcome) return null;
-  const outcome = { FULL: "Full", PARTIAL: "Partial", POSTPONED: "Postponed", NOT_DELIVERED: "Not delivered" }[order.field_outcome];
-  const parts = [`App: ${outcome}`];
-  const cash = Number(order.field_collected_amount || 0);
-  if (cash > 0) parts.push(`৳${cash.toFixed(2)} collected`);
-  if (order.field_payment_mode === "credit") parts.push(`credit due ${order.credit_due_date || "—"}`);
-  if (order.field_reason) parts.push(order.field_reason);
-  return parts.join(" · ");
-};
-
-const toApprovalMemo = (order: AssignedOrder, fullDelivery: boolean): ApprovalMemo => ({
-  memo_number: order.memo_number || order.order_number || `order-${order.order_id}`,
-  field_note: fieldNote(order),
-  nothing_delivered_outcome:
-    order.delivery_status === "Not Delivered" || order.field_outcome === "NOT_DELIVERED" ? "NOT_DELIVERED" : "POSTPONED",
-  items: (order.items || []).map((item) => {
-    // Prefill: the quantity the delivery person reported in the app, else everything (full) or nothing (postponed).
-    let delivered = item.total_quantity;
-    if (!fullDelivery) {
-      if (item.reported_delivered_quantity !== null && item.reported_delivered_quantity !== undefined) delivered = item.reported_delivered_quantity;
-      else if (item.delivered_quantity !== null && item.delivered_quantity !== undefined) delivered = item.delivered_quantity;
-      else if (order.delivery_status === "Postponed" || order.delivery_status === "Not Delivered") delivered = 0;
-    }
-    return {
-      id: item.id,
-      product_code: item.product_code,
-      product_name: item.product_name,
-      loading_quantity: item.total_quantity,
-      delivered_quantity: Math.min(Math.max(0, delivered), item.total_quantity),
-    };
-  }),
-});
 
 interface LoadingGroup {
   loading_number: string;
@@ -169,15 +73,8 @@ interface LoadingGroup {
   orders: AssignedOrder[];
   total_orders: number;
   total_value: number;
-  status?: "Out for Delivery" | "Accepted" | "Rejected" | "Delivered";
+  status?: "Out for Delivery" | "Accepted"; // Status for the loading group
 }
-
-const personInitials = (name: string) => {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-};
 
 const formatDate = (value?: string | null) => {
   if (!value) return "—";
@@ -219,10 +116,14 @@ export default function AssignedOrderList() {
   const [isCreating, setIsCreating] = useState(false);
   const [showApprovalDialog, setShowApprovalDialog] = useState(false);
   const [selectedLoadingGroup, setSelectedLoadingGroup] = useState<LoadingGroup | null>(null);
-  const [approvalMemos, setApprovalMemos] = useState<ApprovalMemo[]>([]);
+  const [approvalMemos, setApprovalMemos] = useState<Array<{
+    memo_number: string;
+    delivery_status: "Fully Delivered" | "Partial Delivered" | "Postponed";
+    loading_quantity: number;
+    delivered_quantity: number;
+    returned_quantity: number;
+  }>>([]);
   const [isApproving, setIsApproving] = useState(false);
-  const [isRejecting, setIsRejecting] = useState(false);
-  const [rejectReason, setRejectReason] = useState("");
 
   // Load routes for filter
   const { data: routesData } = useQuery({
@@ -250,7 +151,7 @@ export default function AssignedOrderList() {
     queryKey: ['assigned-orders', statusFilter, routeFilter],
     queryFn: async () => {
       const params: Record<string, any> = {};
-      if (statusFilter && statusFilter !== "all" && statusFilter !== "Accepted" && statusFilter !== "Rejected") {
+      if (statusFilter && statusFilter !== "all") {
         params.status_filter = statusFilter;
       }
       if (routeFilter && routeFilter !== "all") {
@@ -320,31 +221,13 @@ export default function AssignedOrderList() {
       return b.loading_number.localeCompare(a.loading_number); // Then by loading number
     });
     
-    // Group status from the orders: rejected, delivery approved, outcome recorded / accepted by the app, or still out.
     sortedGroups.forEach((group) => {
-      if (group.orders.some((order) => order.delivery_rejected)) {
-        group.status = "Rejected";
-      } else if (group.orders.every((order) => order.delivery_approved)) {
-        group.status = "Delivered";
-      } else if (group.orders.every((order) => order.mobile_accepted || order.delivery_status)) {
-        group.status = "Accepted";
-      } else {
-        group.status = "Out for Delivery";
-      }
+      const accepted = group.orders.length > 0 && group.orders.every((order: any) => order.mobile_accepted);
+      (group as any).status = accepted ? "Accepted" : "Out for Delivery";
     });
     
     return sortedGroups;
   }, [filteredOrders]);
-
-  const visibleLoadingGroups = useMemo(() => {
-    if (statusFilter === "Accepted") {
-      return loadingGroups.filter((group) => group.status === "Accepted");
-    }
-    if (statusFilter === "Rejected") {
-      return loadingGroups.filter((group) => group.status === "Rejected");
-    }
-    return loadingGroups;
-  }, [loadingGroups, statusFilter]);
 
   const toggleExpand = (loadingNumber: string) => {
     setExpandedLoadingNumbers((prev) => ({ ...prev, [loadingNumber]: !prev[loadingNumber] }));
@@ -352,10 +235,29 @@ export default function AssignedOrderList() {
 
   const handleDownloadReport = async (loadingNumber: string) => {
     try {
-      await api.download(
-        `/orders/loading-report/${encodeURIComponent(loadingNumber)}`,
-        `Loading_Report_${loadingNumber}.pdf`,
-      );
+      const token = localStorage.getItem('token') || sessionStorage.getItem('token');
+      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost/api';
+      const response = await fetch(`${apiUrl}/orders/loading-report/${encodeURIComponent(loadingNumber)}`, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/pdf',
+        },
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to generate report');
+      }
+      
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Loading_Report_${loadingNumber}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
       
       toast({
         title: "Report downloaded",
@@ -371,10 +273,29 @@ export default function AssignedOrderList() {
     }
   };
 
+  const handleStatusUpdate = async (orderId: number, newStatus: AssignedOrder["status"]) => {
+    try {
+      // This endpoint will be implemented in the backend
+      await apiEndpoints.orders.updateAssignedStatus(orderId, { status: newStatus });
+      toast({
+        title: "Status updated",
+        description: `Order status updated to ${newStatus}.`,
+      });
+      refetchOrders();
+    } catch (error: any) {
+      console.error("Failed to update status", error);
+      toast({
+        title: "Update failed",
+        description: error?.message || "Please try again later.",
+        variant: "destructive",
+      });
+    }
+  };
+
   const handleApproveClick = (group: LoadingGroup) => {
     // Check if all orders are fully delivered
     const allFullyDelivered = group.orders.every(
-      (order) => order.delivery_approved || order.delivery_status === "Fully Delivered"
+      (order) => order.delivery_status === "Fully Delivered"
     );
     
     if (allFullyDelivered) {
@@ -382,46 +303,78 @@ export default function AssignedOrderList() {
       handleApproveDelivery(group);
     } else {
       // Show popup for partial/postponed deliveries
-      openReviewDialog(group);
+      setSelectedLoadingGroup(group);
+      prepareApprovalMemos(group);
+      setShowApprovalDialog(true);
     }
   };
 
-  const handleRejectClick = (group: LoadingGroup) => {
-    openReviewDialog(group);
-  };
-
-  const openReviewDialog = (group: LoadingGroup) => {
-    setSelectedLoadingGroup(group);
-    prepareApprovalMemos(group);
-    setRejectReason("");
-    setShowApprovalDialog(true);
-  };
-
   const prepareApprovalMemos = (group: LoadingGroup) => {
-    // One row per item: delivered quantity is editable, returned = loading - delivered.
-    setApprovalMemos(group.orders.filter((order) => !order.delivery_approved).map((order) => toApprovalMemo(order, false)));
+    // Create memo-level summary with quantities
+    const memoList = group.orders.map((order) => {
+      const memoNumber = order.memo_number || order.order_number || `order-${order.order_id}`;
+      
+      // Calculate total quantity from items
+      const items = order.items || [
+        { product_code: "PROD001", product_name: "Product 1", total_quantity: 100 },
+        { product_code: "PROD002", product_name: "Product 2", total_quantity: 50 },
+        { product_code: "PROD003", product_name: "Product 3", total_quantity: 75 },
+      ];
+      
+      const loadingQuantity = items.reduce((sum, item) => sum + item.total_quantity, 0);
+      let deliveredQuantity = 0;
+      let returnedQuantity = 0;
+      
+      if (order.delivery_status === "Fully Delivered") {
+        deliveredQuantity = loadingQuantity;
+        returnedQuantity = 0;
+      } else if (order.delivery_status === "Partial Delivered") {
+        // Demo: 70% delivered, 30% returned
+        deliveredQuantity = Math.floor(loadingQuantity * 0.7);
+        returnedQuantity = loadingQuantity - deliveredQuantity;
+      } else if (order.delivery_status === "Postponed") {
+        // Demo: 0% delivered (postponed), 100% returned
+        deliveredQuantity = 0;
+        returnedQuantity = loadingQuantity;
+      }
+      
+      return {
+        memo_number: memoNumber,
+        delivery_status: order.delivery_status || "Fully Delivered",
+        loading_quantity: loadingQuantity,
+        delivered_quantity: deliveredQuantity,
+        returned_quantity: returnedQuantity,
+      };
+    });
+    
+    setApprovalMemos(memoList);
   };
-
-  const approvalToastDescription = (response: any, fallback: string) =>
-    (response && typeof response.message === "string" && response.message) || fallback;
 
   const handleApproveDelivery = async (group: LoadingGroup) => {
     setIsApproving(true);
     try {
-      // Every memo of the loading was fully delivered.
-      const memoList = group.orders
-        .filter((order) => !order.delivery_approved)
-        .map((order) => approvalPayload(toApprovalMemo(order, true)));
+      // Prepare memo list with quantities for fully delivered orders
+      const memoList = group.orders.map((order) => {
+        const memoNumber = order.memo_number || order.order_number || `order-${order.order_id}`;
+        const items = order.items || [];
+        const loadingQuantity = items.reduce((sum, item) => sum + item.total_quantity, 0);
+        
+        return {
+          memo_number: memoNumber,
+          delivered_quantity: loadingQuantity, // Fully delivered = all quantity
+          returned_quantity: 0,
+        };
+      });
       
       // Call backend API to approve delivery
-      const response = await apiEndpoints.orders.approveDelivery({
+      await apiEndpoints.orders.approveDelivery({
         loading_number: group.loading_number,
         memos: memoList,
       });
       
       toast({
         title: "Delivery approved",
-        description: approvalToastDescription(response, `Loading ${group.loading_number} has been approved successfully.`),
+        description: `Loading ${group.loading_number} has been approved successfully.`,
       });
       
       // Auto-print loading report
@@ -449,21 +402,22 @@ export default function AssignedOrderList() {
     
     setIsApproving(true);
     try {
-      // Per-item delivered quantities; memos with nothing delivered say postponed or not delivered.
-      const memoList = approvalMemos.map(approvalPayload);
+      // Prepare memo list with quantities
+      const memoList = approvalMemos.map((memo) => ({
+        memo_number: memo.memo_number,
+        delivered_quantity: memo.delivered_quantity,
+        returned_quantity: memo.returned_quantity,
+      }));
       
       // Call backend API to approve delivery
-      const response = await apiEndpoints.orders.approveDelivery({
+      await apiEndpoints.orders.approveDelivery({
         loading_number: selectedLoadingGroup.loading_number,
         memos: memoList,
       });
       
       toast({
-        title: "Delivery approved",
-        description: approvalToastDescription(
-          response,
-          `Loading ${selectedLoadingGroup.loading_number} has been approved with the delivered quantities.`,
-        ),
+        title: "Partial delivery approved",
+        description: `Loading ${selectedLoadingGroup.loading_number} has been approved with partial quantities.`,
       });
       
       // Auto-print loading report
@@ -471,7 +425,6 @@ export default function AssignedOrderList() {
       
       // Invalidate cache for remaining cash list so orders appear immediately
       queryClient.invalidateQueries({ queryKey: ['remaining-cash-list'] });
-      queryClient.invalidateQueries({ queryKey: ['delivery-returns'] });
       
       setShowApprovalDialog(false);
       setSelectedLoadingGroup(null);
@@ -489,65 +442,19 @@ export default function AssignedOrderList() {
     }
   };
 
-  const handleRejectDelivery = async () => {
-    if (!selectedLoadingGroup) return;
-    const reason = rejectReason.trim();
-    if (!reason) {
-      toast({
-        title: "Reason required",
-        description: "Enter why this loading is being rejected.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    setIsRejecting(true);
-    try {
-      await apiEndpoints.orders.rejectDelivery({
-        loading_number: selectedLoadingGroup.loading_number,
-        reason,
-      });
-      toast({
-        title: "Delivery rejected",
-        description: `Loading ${selectedLoadingGroup.loading_number} has been rejected.`,
-      });
-      setShowApprovalDialog(false);
-      setSelectedLoadingGroup(null);
-      setApprovalMemos([]);
-      setRejectReason("");
-      await refetchOrders();
-    } catch (error: any) {
-      console.error("Failed to reject delivery", error);
-      toast({
-        title: "Rejection failed",
-        description: error?.message || "Please try again later.",
-        variant: "destructive",
-      });
-    } finally {
-      setIsRejecting(false);
-    }
-  };
-
-  const updateApprovalItem = (memoNumber: string, itemId: number, deliveredValue: number) => {
+  const updateApprovalMemo = (memoNumber: string, deliveredValue: number) => {
     setApprovalMemos((prev) =>
       prev.map((memo) => {
-        if (memo.memo_number !== memoNumber) return memo;
-        return {
-          ...memo,
-          items: memo.items.map((item) =>
-            item.id === itemId
-              // Delivered is editable (0 to loading qty); returned is derived, read-only.
-              ? { ...item, delivered_quantity: Math.min(Math.max(0, deliveredValue), item.loading_quantity) }
-              : item,
-          ),
-        };
+        if (memo.memo_number === memoNumber) {
+          const updated = { ...memo };
+          // Only update delivered quantity (always editable)
+          updated.delivered_quantity = Math.min(Math.max(0, deliveredValue), memo.loading_quantity);
+          // Auto-calculate returned quantity (non-editable, read-only)
+          updated.returned_quantity = Math.max(0, memo.loading_quantity - updated.delivered_quantity);
+          return updated;
+        }
+        return memo;
       })
-    );
-  };
-
-  const updateNothingDeliveredOutcome = (memoNumber: string, outcome: ApprovalMemo["nothing_delivered_outcome"]) => {
-    setApprovalMemos((prev) =>
-      prev.map((memo) => (memo.memo_number === memoNumber ? { ...memo, nothing_delivered_outcome: outcome } : memo))
     );
   };
 
@@ -637,370 +544,347 @@ export default function AssignedOrderList() {
   };
 
   return (
-    <OrderPageShell>
-      <OrderPanel className="p-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative w-64 shrink-0">
-              <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]" />
-              <Input
-                id="search"
-                aria-label="Search"
-                placeholder="Search order, customer, employee, vehicle..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className={cn(fieldClass, "h-8 pl-8")}
-              />
+    <main className="p-6 space-y-6">
+      <OrderBreadcrumb />
+      <PageHeader
+        title="Assigned Order List"
+        subtitle="View and manage orders that have been assigned to employees and vehicles."
+        icon={Truck}
+        variant="indigo"
+        actions={(
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => navigate("/orders/route-wise")}
+             
+            >
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Back
+            </Button>
+            <Button onClick={() => setShowCreateForm(true)}>
+              <PlusCircle className="mr-2 h-4 w-4" />
+              Create New Assigned Order List
+            </Button>
+          </>
+        )}
+      />
+
+      {/* Filters */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Filters</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex gap-4 items-end">
+            <div className="flex-1">
+              <Label htmlFor="search">Search</Label>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  id="search"
+                  placeholder="Search by order number, customer, employee, or vehicle..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-9"
+                />
+              </div>
             </div>
-            <FilterSelect
-              id="status"
-              label="Status"
-              value={statusFilter}
-              onValueChange={setStatusFilter}
-              placeholder="All statuses"
-              icon={Clock}
-              triggerClassName="w-[8.75rem] min-w-0"
-              items={[
-                { value: "all", label: "All statuses", icon: Clock },
-                { value: "Pending", label: "Pending", icon: Pause },
-                { value: "Out for Delivery", label: "Out for Delivery", icon: Truck },
-                { value: "Accepted", label: "Accepted", icon: CheckCircle2 },
-                { value: "Rejected", label: "Rejected", icon: XCircle },
-                { value: "Delivered", label: "Delivered", icon: Package },
-              ]}
-            />
-            <FilterSelect
-              id="route"
-              label="Route"
-              value={routeFilter}
-              onValueChange={setRouteFilter}
-              placeholder="All routes"
-              icon={MapPinned}
-              triggerClassName="w-[8.75rem] min-w-0"
-              items={[
-                { value: "all", label: "All routes", icon: MapPinned },
-                ...routes.map((route: any) => ({
-                  value: route.code,
-                  label: `${route.name} (${route.code})`,
-                  icon: MapPinned,
-                })),
-              ]}
-            />
-            <div className="ml-auto">
-              <Button type="button" variant="ntPrimary" className="!h-8" onClick={() => setShowCreateForm(true)}>
-                <PlusCircle className="h-3.5 w-3.5" />
-                Create New Assigned Order List
-              </Button>
+            <div className="w-48">
+              <Label htmlFor="status">Status</Label>
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger id="status">
+                  <SelectValue placeholder="All statuses" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All statuses</SelectItem>
+                  <SelectItem value="Pending">Pending</SelectItem>
+                  <SelectItem value="Out for Delivery">Out for Delivery</SelectItem>
+                  <SelectItem value="Delivered">Delivered</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="w-48">
+              <Label htmlFor="route">Route</Label>
+              <Select value={routeFilter} onValueChange={setRouteFilter}>
+                <SelectTrigger id="route">
+                  <SelectValue placeholder="All routes" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All routes</SelectItem>
+                  {routes.map((route: any) => (
+                    <SelectItem key={route.id} value={route.code}>
+                      {route.name} ({route.code})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
-      </OrderPanel>
+        </CardContent>
+      </Card>
 
-      <div className="space-y-2">
+      {/* Loading Groups List */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Loading Reports ({loadingGroups.length})</CardTitle>
+        </CardHeader>
+        <CardContent>
           {ordersLoading ? (
-            <OrderPanel className="flex flex-col items-center gap-2 py-10 text-center">
-              <Loader2 className="h-8 w-8 animate-spin text-[#0C4DA1]" />
-              <p className="text-sm text-[#64748B]">Loading orders…</p>
-            </OrderPanel>
-          ) : visibleLoadingGroups.length === 0 ? (
-            <OrderPanel className="flex flex-col items-center gap-2 py-10 text-center">
-              <Package className="h-8 w-8 text-[#94A3B8]" />
-              <p className="text-sm text-[#64748B]">No assigned orders found.</p>
-            </OrderPanel>
+            <div className="flex flex-col items-center justify-center gap-2 py-12 text-center text-muted-foreground">
+              <Loader2 className="h-10 w-10 animate-spin" />
+              <p className="text-sm">Loading orders…</p>
+            </div>
+          ) : loadingGroups.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-2 py-12 text-center text-muted-foreground">
+              <Package className="h-10 w-10" />
+              <p className="text-sm">No assigned orders found.</p>
+            </div>
           ) : (
-            visibleLoadingGroups.map((group) => {
+            <div className="space-y-4">
+              {loadingGroups.map((group) => {
                 const isExpanded = expandedLoadingNumbers[group.loading_number];
                 return (
-                  <div key={group.loading_number} className={cn(panelClass, "overflow-hidden")}>
-                    <div className="flex items-center gap-2 px-3 py-2">
-                      <button
-                        type="button"
-                        onClick={() => toggleExpand(group.loading_number)}
-                        className="flex min-w-0 flex-1 items-center gap-3 text-left hover:opacity-90"
-                        aria-expanded={isExpanded}
-                        aria-label={isExpanded ? "Collapse loading" : "Expand loading"}
-                      >
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#E3EAF3] text-[#64748B] dark:border-[#2C3B50]">
+                  <div key={group.loading_number} className="rounded-xl border bg-card shadow-sm overflow-hidden">
+                    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-card">
+                      <div className="flex items-center gap-3 flex-1 min-w-0">
+                        <button
+                          onClick={() => toggleExpand(group.loading_number)}
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border bg-background text-muted-foreground transition hover:text-foreground hover:bg-muted"
+                          aria-label={isExpanded ? "Collapse loading" : "Expand loading"}
+                        >
                           {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-sm font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
-                              {group.loading_number}
+                        </button>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-lg font-semibold text-foreground">
+                              Loading No: {group.loading_number}
+                              {(group as any).route_codes && Array.isArray((group as any).route_codes) && (group as any).route_codes.length > 1 && (
+                                <span className="ml-2 text-sm font-normal text-muted-foreground">
+                                  ({((group as any).route_codes as string[]).join(', ')})
+                                </span>
+                              )}
                             </span>
-                            {(group as any).route_codes && Array.isArray((group as any).route_codes) && (group as any).route_codes.length > 1 && (
-                              <span className="text-[12px] font-normal text-[#64748B]">
-                                ({((group as any).route_codes as string[]).join(", ")})
-                              </span>
-                            )}
-                            {group.status === "Out for Delivery" && (
-                              <span className="rounded-md bg-[#FFEDD5] px-1.5 py-0.5 text-[11px] font-semibold text-[#C2410C]">
+                            {/* Status Tags */}
+                            {(group as any).status === "Out for Delivery" && (
+                              <span 
+                                className="inline-flex items-center rounded-full text-white px-3 py-1 text-xs font-bold shadow-lg ring-2 ring-orange-300/60"
+                                style={{ backgroundColor: '#f97316' }}
+                              >
                                 Out for Delivery
                               </span>
                             )}
-                            {group.status === "Accepted" && (
-                              <span className="rounded-md bg-[#ECFDF5] px-1.5 py-0.5 text-[11px] font-semibold text-[#047857]">
+                            {(group as any).status === "Accepted" && (
+                              <span 
+                                className="inline-flex items-center rounded-full text-white px-3 py-1 text-xs font-bold shadow-lg ring-2 ring-emerald-300/60"
+                                style={{ backgroundColor: '#10b981' }}
+                              >
                                 Accepted
                               </span>
                             )}
-                            {group.status === "Rejected" && (
-                              <span className="rounded-md bg-[#FEE2E2] px-1.5 py-0.5 text-[11px] font-semibold text-[#B91C1C]">
-                                Rejected
-                              </span>
-                            )}
-                            {group.status === "Delivered" && (
-                              <span className="rounded-md bg-[#ECFDF5] px-1.5 py-0.5 text-[11px] font-semibold text-[#047857]">
-                                Delivered
-                              </span>
-                            )}
                             {(!(group as any).route_codes || !Array.isArray((group as any).route_codes) || (group as any).route_codes.length <= 1) && group.area && (
-                              <span className="rounded-md bg-[#EAF2FC] px-1.5 py-0.5 text-[11px] font-semibold text-[#0C4DA1]">
-                                {group.area}
-                              </span>
+                              <Badge variant="outline">{group.area}</Badge>
                             )}
-                          </span>
-                          <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-[#64748B]">
-                            <span>{formatDate(group.loading_date)}</span>
-                            <span className="inline-flex items-center gap-1">
+                          </div>
+                          <div className="flex flex-wrap gap-4 text-xs text-muted-foreground mt-1">
+                            <span>Date: {formatDate(group.loading_date)}</span>
+                            <span className="flex items-center gap-1">
                               <User className="h-3 w-3" />
                               {group.employee_name} {group.employee_code ? `(${group.employee_code})` : ""}
                             </span>
-                            <span className="inline-flex items-center gap-1">
+                            <span className="flex items-center gap-1">
                               <Truck className="h-3 w-3" />
                               {group.vehicle_registration} {group.vehicle_model ? `(${group.vehicle_model})` : ""}
                             </span>
-                            <span>{group.total_orders} orders</span>
-                            <span className="font-semibold text-[#172B4D] dark:text-[#F1F5F9]">৳{group.total_value.toFixed(2)}</span>
-                            {group.status === "Rejected" && group.orders[0]?.delivery_rejected_reason && (
-                              <span className="text-[#B91C1C]">{group.orders[0].delivery_rejected_reason}</span>
-                            )}
-                          </span>
-                        </span>
-                      </button>
-                      <div className="flex shrink-0 items-center gap-2">
+                            <span>Orders: {group.total_orders}</span>
+                            <span>Total Value: ৳{group.total_value.toFixed(2)}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
                         <Button
-                          type="button"
                           onClick={() => handleDownloadReport(group.loading_number)}
-                          variant="ntSecondary"
-                          className="!h-8"
+                          variant="outline"
+                          size="sm"
+                          className="flex items-center gap-2 whitespace-nowrap"
                         >
-                          <FileText className="h-3.5 w-3.5" />
-                          Report
+                          <FileText className="h-4 w-4" />
+                          <span>Report</span>
                         </Button>
-                        {(group.status === "Accepted" || group.status === "Out for Delivery") && (
-                          <>
-                            <Button
-                              type="button"
-                              onClick={() => handleRejectClick(group)}
-                              variant="ntSecondary"
-                              className="!h-8 border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] hover:bg-[#FEE2E2] hover:text-[#991B1B]"
-                              disabled={isApproving || isRejecting}
-                            >
-                              <XCircle className="h-3.5 w-3.5" />
-                              Reject
-                            </Button>
-                            <Button
-                              type="button"
-                              onClick={() => handleApproveClick(group)}
-                              variant="ntPrimary"
-                              className="!h-8"
-                              disabled={isApproving || isRejecting}
-                            >
-                              {isApproving ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <CheckCircle2 className="h-3.5 w-3.5" />
-                              )}
-                              {isApproving ? "Approving..." : "Approve"}
-                            </Button>
-                          </>
+                        {(group as any).status === "Accepted" && (
+                          <Button
+                            onClick={() => handleApproveClick(group)}
+                            size="sm"
+                            className="flex items-center gap-2 whitespace-nowrap bg-green-600 hover:bg-green-700 text-white"
+                            disabled={isApproving}
+                          >
+                            {isApproving ? (
+                              <>
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                                <span>Approving...</span>
+                              </>
+                            ) : (
+                              <>
+                                <CheckCircle2 className="h-4 w-4" />
+                                <span>Approve</span>
+                              </>
+                            )}
+                          </Button>
                         )}
                       </div>
                     </div>
 
                     {isExpanded && (
-                      <div className="space-y-2 border-t border-[#E3EAF3] px-3 py-2.5 dark:border-[#2C3B50]">
-                          <p className="text-xs font-medium text-[#64748B]">
+                      <div className="px-4 pb-4 border-t bg-muted/30">
+                        <div className="pt-4">
+                          <h4 className="text-sm font-semibold mb-3 text-foreground">
                             Invoices/Memos ({group.orders.length})
-                          </p>
+                          </h4>
                           {group.orders.length === 0 ? (
-                            <p className="py-3 text-center text-sm text-[#64748B]">
+                            <div className="text-sm text-muted-foreground py-4 text-center">
                               No orders found in this loading group.
-                            </p>
+                            </div>
                           ) : (
-                            group.orders.map((order) => (
-                                <div key={order.id} className="flex items-center gap-3 rounded-lg border border-[#E3EAF3] px-3 py-2 dark:border-[#2C3B50]">
-                                    <div className="min-w-0 flex-1">
-                                      <div className="flex flex-wrap items-center gap-1.5">
-                                        <span className="text-sm font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+                            <div className="space-y-2">
+                              {group.orders.map((order) => (
+                                <div key={order.id} className="rounded-lg border bg-background p-3 shadow-sm">
+                                  <div className="flex items-center justify-between">
+                                    <div className="flex-1">
+                                      <div className="flex items-center gap-2 mb-2 flex-wrap">
+                                        <span className="font-medium text-foreground">
                                           {order.memo_number || order.order_number || `order-${order.order_id}`}
                                         </span>
+                                        {/* Delivery Status Tags */}
                                         {order.delivery_status === "Fully Delivered" && (
-                                          <span className="rounded-md bg-[#ECFDF5] px-1.5 py-0.5 text-[11px] font-semibold text-[#047857]">
+                                          <span className="inline-flex items-center rounded-full text-white font-bold text-xs px-2.5 py-1 shadow-lg ring-2 ring-green-400/60" style={{ backgroundColor: '#059669' }}>
                                             Fully Delivered
                                           </span>
                                         )}
                                         {order.delivery_status === "Partial Delivered" && (
-                                          <span className="rounded-md bg-[#FFEDD5] px-1.5 py-0.5 text-[11px] font-semibold text-[#C2410C]">
+                                          <span className="inline-flex items-center rounded-full text-white font-bold text-xs px-2.5 py-1 shadow-lg ring-2 ring-orange-400/60" style={{ backgroundColor: '#ea580c' }}>
                                             Partial Delivered
                                           </span>
                                         )}
                                         {order.delivery_status === "Postponed" && (
-                                          <span className="rounded-md bg-[#FEE2E2] px-1.5 py-0.5 text-[11px] font-semibold text-[#B91C1C]">
+                                          <span className="inline-flex items-center rounded-full text-white font-bold text-xs px-2.5 py-1 shadow-lg ring-2 ring-pink-400/60" style={{ backgroundColor: '#dc2626' }}>
                                             Postponed
                                           </span>
                                         )}
-                                        {order.delivery_status === "Not Delivered" && (
-                                          <span className="rounded-md bg-[#FEE2E2] px-1.5 py-0.5 text-[11px] font-semibold text-[#B91C1C]">
-                                            Not Delivered
-                                          </span>
-                                        )}
                                       </div>
-                                      <div className="mt-0.5 flex flex-wrap gap-x-3 text-[12px] text-[#64748B]">
-                                        <span>{order.customer_name} {order.customer_code ? `(${order.customer_code})` : ""}</span>
-                                        <span>{order.items_count} items</span>
-                                        <span className="font-semibold text-[#172B4D] dark:text-[#F1F5F9]">৳{order.total_value.toFixed(2)}</span>
+                                      <div className="text-xs text-muted-foreground space-x-4">
+                                        <span>Customer: <span className="font-medium text-foreground">{order.customer_name}</span> {order.customer_code ? `(${order.customer_code})` : ''}</span>
+                                        <span>Items: <span className="font-medium text-foreground">{order.items_count}</span></span>
+                                        <span>Value: <span className="font-medium text-foreground">৳{order.total_value.toFixed(2)}</span></span>
                                       </div>
                                     </div>
                                     <Button
-                                      type="button"
-                                      variant="ntSecondary"
-                                      className="!h-8 shrink-0"
+                                      variant="outline"
+                                      size="sm"
                                       onClick={() => navigate(`/orders/mis-report?memo_id=${order.order_id}`)}
+                                      className="flex items-center gap-2"
                                     >
-                                      <FileBarChart className="h-3.5 w-3.5" />
-                                      View in MIS
+                                      <FileBarChart className="h-4 w-4" />
+                                      <span>View in MIS</span>
                                     </Button>
+                                  </div>
                                 </div>
-                            ))
+                              ))}
+                            </div>
                           )}
+                        </div>
                       </div>
                     )}
                   </div>
                 );
-              })
+              })}
+            </div>
           )}
-      </div>
+        </CardContent>
+      </Card>
 
-      <Dialog
-        open={showCreateForm}
-        onOpenChange={(open) => {
-          if (isCreating) return;
-          setShowCreateForm(open);
-        }}
-      >
-        <DialogContent
-          className={cn(dialogContentClass, "max-w-[560px]")}
-          onPointerDownOutside={(event) => {
-            if (isCreating) event.preventDefault();
-          }}
-          onEscapeKeyDown={(event) => {
-            if (isCreating) event.preventDefault();
-          }}
-        >
-          <div className="border-b border-[#E3EAF3] px-5 py-4 dark:border-[#2C3B50]">
-            <DialogHeader className="space-y-1 pr-6 text-left">
-              <DialogTitle className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
-                Create assigned list
-              </DialogTitle>
-              <DialogDescription className="text-sm leading-relaxed text-[#64748B]">
-                Assign a DA and vehicle, then scan memo barcodes. A loading number is generated on create.
-              </DialogDescription>
-            </DialogHeader>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 px-5 py-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="employee-select" className={labelClass}>
-                  Assign DA {requiredMark}
-                </Label>
-                <Select value={selectedEmployeeId} onValueChange={setSelectedEmployeeId} disabled={isCreating}>
-                  <SelectTrigger id="employee-select" className={cn(fieldClass, "h-10")}>
-                    <SelectValue placeholder="Select employee" />
-                  </SelectTrigger>
-                  <SelectContent className={selectPanelClass}>
-                    {employees.filter((emp: any) => emp.is_active !== false).map((employee: any) => {
-                      const fullName = `${employee.first_name}${employee.last_name ? ` ${employee.last_name}` : ""}`.trim();
-                      const initials = personInitials(fullName);
-                      return (
-                        <SelectItem key={employee.id} value={String(employee.id)} className={selectItemClass}>
-                          <span className="flex items-center gap-2">
-                            <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0C4DA1]/10 text-[9px] font-semibold text-[#0C4DA1]">
-                              {initials || <UserRound className="h-3 w-3" />}
-                            </span>
-                            <span className="truncate">
-                              {fullName} ({employee.employee_id})
-                            </span>
-                          </span>
-                        </SelectItem>
-                      );
-                    })}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="vehicle-select" className={labelClass}>
-                  Assign vehicle {requiredMark}
-                </Label>
-                <Select value={selectedVehicleId} onValueChange={setSelectedVehicleId} disabled={isCreating}>
-                  <SelectTrigger id="vehicle-select" className={cn(fieldClass, "h-10")}>
-                    <SelectValue placeholder="Select vehicle" />
-                  </SelectTrigger>
-                  <SelectContent className={selectPanelClass}>
-                    {vehicles.map((vehicle: any) => (
-                      <SelectItem key={vehicle.id} value={String(vehicle.id)} className={selectItemClass}>
-                        <span className="flex items-center gap-2">
-                          <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#F1F5F9] text-[#0C4DA1] dark:bg-[#1B283B]">
-                            <Truck className="h-3 w-3" />
-                          </span>
-                          <span className="truncate">
-                            {vehicle.registration_number} {(vehicle.vehicle_type || vehicle.model) ? `(${vehicle.vehicle_type || vehicle.model})` : ""}
-                          </span>
-                        </span>
+      {/* Create New Assigned Order List Dialog */}
+      <Dialog open={showCreateForm} onOpenChange={setShowCreateForm}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Create New Assigned Order List</DialogTitle>
+            <DialogDescription>
+              Scan multiple memo barcodes and assign them to an employee and vehicle. A new loading number will be generated.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4 py-4">
+            {/* Employee Selection */}
+            <div className="space-y-2">
+              <Label htmlFor="employee-select">Assign DA (Employee) *</Label>
+              <Select value={selectedEmployeeId} onValueChange={setSelectedEmployeeId}>
+                <SelectTrigger id="employee-select">
+                  <SelectValue placeholder="Select employee" />
+                </SelectTrigger>
+                <SelectContent>
+                  {employees.filter((emp: any) => emp.is_active !== false).map((employee: any) => {
+                    const fullName = `${employee.first_name}${employee.last_name ? ` ${employee.last_name}` : ''}`.trim();
+                    return (
+                      <SelectItem key={employee.id} value={String(employee.id)}>
+                        {fullName} ({employee.employee_id})
                       </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-          </div>
+                    );
+                  })}
+                </SelectContent>
+              </Select>
+            </div>
 
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 pb-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="barcode-input" className={labelClass}>Scan memo barcode</Label>
+            {/* Vehicle Selection */}
+            <div className="space-y-2">
+              <Label htmlFor="vehicle-select">Assign Vehicle *</Label>
+              <Select value={selectedVehicleId} onValueChange={setSelectedVehicleId}>
+                <SelectTrigger id="vehicle-select">
+                  <SelectValue placeholder="Select vehicle" />
+                </SelectTrigger>
+                <SelectContent>
+                  {vehicles.map((vehicle: any) => (
+                    <SelectItem key={vehicle.id} value={String(vehicle.id)}>
+                      {vehicle.registration_number} {(vehicle.vehicle_type || vehicle.model) ? `(${vehicle.vehicle_type || vehicle.model})` : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Barcode Scanner Input */}
+            <div className="space-y-2">
+              <Label htmlFor="barcode-input">Scan Memo Barcode</Label>
               <div className="relative">
-                <ScanLine className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0C4DA1]" />
+                <ScanLine className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   id="barcode-input"
                   placeholder="Scan or type memo number and press Enter"
                   value={currentBarcodeInput}
                   onChange={(e) => setCurrentBarcodeInput(e.target.value)}
                   onKeyDown={handleBarcodeScan}
-                  className={cn(fieldClass, "h-10 pl-9")}
-                  disabled={isCreating}
+                  className="pl-9"
                 />
               </div>
-              <p className="text-[12px] text-[#64748B]">
-                Press Enter after each scan to add it to the list.
+              <p className="text-xs text-muted-foreground">
+                Type or scan memo number and press Enter to add it to the list
               </p>
             </div>
 
+            {/* Scanned Memos List */}
             {scannedMemos.length > 0 && (
-              <div className="space-y-1.5">
-                <p className="text-[13px] font-medium text-[#172B4D] dark:text-[#F1F5F9]">
-                  Scanned memos ({scannedMemos.length})
-                </p>
-                <div className="max-h-52 space-y-1.5 overflow-y-auto rounded-xl border border-[#E3EAF3] p-2 dark:border-[#2C3B50]">
-                  {scannedMemos.map((memo) => (
-                    <div key={memo} className="flex items-center justify-between rounded-lg bg-[#F8FBFF] px-2.5 py-1.5 dark:bg-[#1B283B]">
-                      <span className="font-mono text-[13px] font-medium text-[#172B4D] dark:text-[#F1F5F9]">{memo}</span>
-                      <button
-                        type="button"
+              <div className="space-y-2">
+                <Label>Scanned Memos ({scannedMemos.length})</Label>
+                <div className="border rounded-lg p-4 space-y-2 max-h-60 overflow-y-auto">
+                  {scannedMemos.map((memo, index) => (
+                    <div key={index} className="flex items-center justify-between p-2 bg-muted rounded">
+                      <span className="font-mono text-sm">{memo}</span>
+                      <Button
+                        variant="ghost"
+                        size="icon"
                         onClick={() => removeMemo(memo)}
-                        className="flex h-7 w-7 items-center justify-center rounded-md text-[#64748B] hover:bg-white hover:text-[#B91C1C] dark:hover:bg-[#151F30]"
-                        aria-label={`Remove ${memo}`}
-                        disabled={isCreating}
+                        className="h-6 w-6"
                       >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
+                        <X className="h-4 w-4" />
+                      </Button>
                     </div>
                   ))}
                 </div>
@@ -1008,217 +892,156 @@ export default function AssignedOrderList() {
             )}
           </div>
 
-          <DialogFooter className="border-t border-[#E3EAF3] px-5 py-3 dark:border-[#2C3B50]">
-            <Button type="button" variant="ntSecondary" onClick={() => setShowCreateForm(false)} disabled={isCreating}>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowCreateForm(false)} disabled={isCreating}>
               Cancel
             </Button>
-            <Button type="button" variant="ntPrimary" onClick={handleCreateAssignedList} disabled={isCreating || scannedMemos.length === 0}>
-              {isCreating ? <Loader2 className="h-4 w-4 animate-spin" /> : <PlusCircle className="h-4 w-4" />}
-              {isCreating ? "Creating..." : "Create Assigned List"}
+            <Button onClick={handleCreateAssignedList} disabled={isCreating || scannedMemos.length === 0}>
+              {isCreating ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Creating...
+                </>
+              ) : (
+                <>
+                  <PlusCircle className="mr-2 h-4 w-4" />
+                  Create Assigned List
+                </>
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <Dialog
-        open={showApprovalDialog}
-        onOpenChange={(open) => {
-          if (isApproving || isRejecting) return;
-          setShowApprovalDialog(open);
-          if (!open) {
-            setRejectReason("");
-          }
-        }}
-      >
-        <DialogContent
-          className={cn(dialogContentClass, "max-w-[860px]")}
-          onPointerDownOutside={(event) => {
-            if (isApproving || isRejecting) event.preventDefault();
-          }}
-          onEscapeKeyDown={(event) => {
-            if (isApproving || isRejecting) event.preventDefault();
-          }}
-        >
-          <div className="border-b border-[#E3EAF3] px-5 py-4 dark:border-[#2C3B50]">
-            <DialogHeader className="space-y-1 pr-6 text-left">
-              <DialogTitle className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
-                Review delivery
-              </DialogTitle>
-              <DialogDescription className="text-sm leading-relaxed text-[#64748B]">
-                Adjust delivered quantities for {selectedLoadingGroup?.loading_number}, then approve or reject this loading.
-              </DialogDescription>
-            </DialogHeader>
-          </div>
-
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4">
-            <div className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-xl border border-[#E3EAF3] bg-[#F8FBFF] px-4 py-3 text-[13px] dark:border-[#2C3B50] dark:bg-[#1B283B] sm:grid-cols-4">
-              <div>
-                <p className="text-[11px] text-[#64748B]">Loading</p>
-                <p className="font-semibold text-[#172B4D] dark:text-[#F1F5F9]">{selectedLoadingGroup?.loading_number}</p>
-              </div>
-              <div>
-                <p className="text-[11px] text-[#64748B]">Date</p>
-                <p className="font-semibold text-[#172B4D] dark:text-[#F1F5F9]">{formatDate(selectedLoadingGroup?.loading_date)}</p>
-              </div>
-              <div>
-                <p className="text-[11px] text-[#64748B]">Employee</p>
-                <p className="font-semibold text-[#172B4D] dark:text-[#F1F5F9]">{selectedLoadingGroup?.employee_name}</p>
-              </div>
-              <div>
-                <p className="text-[11px] text-[#64748B]">Vehicle</p>
-                <p className="font-semibold text-[#172B4D] dark:text-[#F1F5F9]">{selectedLoadingGroup?.vehicle_registration}</p>
+      {/* Partial/Postponed Delivery Approval Dialog */}
+      <Dialog open={showApprovalDialog} onOpenChange={setShowApprovalDialog}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Approve Delivery</DialogTitle>
+            <DialogDescription>
+              Review and adjust delivered quantities for loading {selectedLoadingGroup?.loading_number}. 
+              Full deliveries are auto-filled. Partial and postponed deliveries can be edited.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4 py-4">
+            <div className="bg-muted p-4 rounded-lg">
+              <h4 className="font-semibold mb-2">Loading Details</h4>
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <div>
+                  <span className="text-muted-foreground">Loading Number:</span>{" "}
+                  <span className="font-medium">{selectedLoadingGroup?.loading_number}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Date:</span>{" "}
+                  <span className="font-medium">{formatDate(selectedLoadingGroup?.loading_date)}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Employee:</span>{" "}
+                  <span className="font-medium">{selectedLoadingGroup?.employee_name}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Vehicle:</span>{" "}
+                  <span className="font-medium">{selectedLoadingGroup?.vehicle_registration}</span>
+                </div>
               </div>
             </div>
 
-            <div className="overflow-hidden rounded-xl border border-[#E3EAF3] dark:border-[#2C3B50]">
+            <div className="border rounded-lg overflow-hidden">
               <Table>
                 <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead className={tableHeadClass}>Memo</TableHead>
-                    <TableHead className={tableHeadClass}>Status</TableHead>
-                    <TableHead className={tableHeadClass}>Item</TableHead>
-                    <TableHead className={cn(tableHeadClass, "text-right")}>Loading qty</TableHead>
-                    <TableHead className={cn(tableHeadClass, "text-right")}>Delivered qty</TableHead>
-                    <TableHead className={cn(tableHeadClass, "text-right")}>Returned qty</TableHead>
+                  <TableRow>
+                    <TableHead>Memo Number</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Loading Quantity</TableHead>
+                    <TableHead className="text-right">Delivered Quantity</TableHead>
+                    <TableHead className="text-right">Returned Quantity</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {approvalMemos.map((memo) => {
-                    const outcome = memoOutcome(memo);
-                    return (
-                      <Fragment key={memo.memo_number}>
-                        {memo.items.map((item, index) => (
-                          <TableRow key={`${memo.memo_number}-${item.id}`} className="hover:bg-[#F8FAFC] dark:hover:bg-[#1B283B]">
-                            {index === 0 && (
-                              <>
-                                <TableCell rowSpan={memo.items.length} className="align-top font-mono text-[13px] font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
-                                  {memo.memo_number}
-                                  {memo.field_note ? (
-                                    <p className="mt-1 max-w-[14rem] whitespace-normal font-sans text-[11px] font-normal leading-snug text-[#0C4DA1] dark:text-[#70ADFF]">
-                                      {memo.field_note}
-                                    </p>
-                                  ) : null}
-                                </TableCell>
-                                <TableCell rowSpan={memo.items.length} className="align-top">
-                                  {outcome === "Fully Delivered" && (
-                                    <span className="rounded-md bg-[#ECFDF5] px-1.5 py-0.5 text-[11px] font-semibold text-[#047857]">
-                                      Fully Delivered
-                                    </span>
-                                  )}
-                                  {outcome === "Partial Delivered" && (
-                                    <span className="rounded-md bg-[#FFEDD5] px-1.5 py-0.5 text-[11px] font-semibold text-[#C2410C]">
-                                      Partial Delivered
-                                    </span>
-                                  )}
-                                  {(outcome === "Postponed" || outcome === "Not Delivered") && (
-                                    <Select
-                                      value={memo.nothing_delivered_outcome}
-                                      onValueChange={(value) =>
-                                        updateNothingDeliveredOutcome(memo.memo_number, value as ApprovalMemo["nothing_delivered_outcome"])
-                                      }
-                                      disabled={isApproving || isRejecting}
-                                    >
-                                      <SelectTrigger className={cn(fieldClass, "h-8 w-[9.5rem] text-[12px]")}>
-                                        <SelectValue />
-                                      </SelectTrigger>
-                                      <SelectContent className={selectPanelClass}>
-                                        <SelectItem value="POSTPONED" className={selectItemClass}>Postponed</SelectItem>
-                                        <SelectItem value="NOT_DELIVERED" className={selectItemClass}>Not Delivered</SelectItem>
-                                      </SelectContent>
-                                    </Select>
-                                  )}
-                                </TableCell>
-                              </>
-                            )}
-                            <TableCell className="text-[13px] text-[#172B4D] dark:text-[#F1F5F9]">
-                              <span className="font-mono text-[12px] text-[#64748B]">{item.product_code}</span> {item.product_name}
-                            </TableCell>
-                            <TableCell className="text-right text-[13px] font-medium tabular-nums">{item.loading_quantity}</TableCell>
-                            <TableCell className="text-right">
-                              <Input
-                                type="number"
-                                min="0"
-                                max={item.loading_quantity}
-                                value={item.delivered_quantity}
-                                onChange={(e) => {
-                                  const value = parseInt(e.target.value) || 0;
-                                  updateApprovalItem(memo.memo_number, item.id, value);
-                                }}
-                                className={cn(fieldClass, numberInputClass, "ml-auto h-8 w-24 text-right")}
-                                disabled={isApproving || isRejecting}
-                              />
-                            </TableCell>
-                            <TableCell className="text-right">
-                              <Input
-                                type="number"
-                                value={Math.max(0, item.loading_quantity - item.delivered_quantity)}
-                                readOnly
-                                disabled
-                                className={cn(fieldClass, numberInputClass, "ml-auto h-8 w-24 cursor-not-allowed bg-[#F8FAFC] text-right")}
-                              />
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </Fragment>
-                    );
-                  })}
+                  {approvalMemos.map((memo, index) => (
+                    <TableRow key={index}>
+                      <TableCell className="font-mono text-sm font-medium">{memo.memo_number}</TableCell>
+                      <TableCell>
+                        {memo.delivery_status === "Fully Delivered" && (
+                          <span className="inline-flex items-center rounded-full text-white font-bold text-xs px-2 py-1 shadow-lg ring-2 ring-green-400/60" style={{ backgroundColor: '#059669' }}>
+                            Fully Delivered
+                          </span>
+                        )}
+                        {memo.delivery_status === "Partial Delivered" && (
+                          <span className="inline-flex items-center rounded-full text-white font-bold text-xs px-2 py-1 shadow-lg ring-2 ring-orange-400/60" style={{ backgroundColor: '#ea580c' }}>
+                            Partial Delivered
+                          </span>
+                        )}
+                        {memo.delivery_status === "Postponed" && (
+                          <span className="inline-flex items-center rounded-full text-white font-bold text-xs px-2 py-1 shadow-lg ring-2 ring-pink-400/60" style={{ backgroundColor: '#dc2626' }}>
+                            Postponed
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right font-medium">{memo.loading_quantity}</TableCell>
+                      <TableCell className="text-right">
+                        {/* Delivered quantity is always editable */}
+                        <Input
+                          type="number"
+                          min="0"
+                          max={memo.loading_quantity}
+                          value={memo.delivered_quantity}
+                          onChange={(e) => {
+                            const value = parseInt(e.target.value) || 0;
+                            updateApprovalMemo(memo.memo_number, Math.min(value, memo.loading_quantity));
+                          }}
+                          className="w-24 ml-auto text-right"
+                        />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {/* Returned quantity is always non-editable (read-only) */}
+                        <Input
+                          type="number"
+                          value={memo.returned_quantity}
+                          readOnly
+                          disabled
+                          className="w-24 ml-auto text-right bg-muted cursor-not-allowed"
+                        />
+                      </TableCell>
+                    </TableRow>
+                  ))}
                 </TableBody>
               </Table>
             </div>
 
-            <p className="text-[12px] text-[#64748B]">
-              Delivered quantity is editable per item. Returned quantity is Loading qty minus Delivered qty and goes to Delivery Returns for the depot to count back in. A memo with nothing delivered is either postponed (kept for a new loading) or not delivered.
-            </p>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="reject-reason" className="text-[13px] font-medium text-[#172B4D] dark:text-[#F1F5F9]">
-                Rejection reason
-              </Label>
-              <Textarea
-                id="reject-reason"
-                value={rejectReason}
-                onChange={(event) => setRejectReason(event.target.value)}
-                placeholder="Required only when rejecting this loading"
-                className="min-h-[72px] rounded-lg border-[#CBD5E1] text-[13px] shadow-none focus-visible:border-[#0C4DA1] focus-visible:ring-[#0C4DA1]/20 dark:border-[#2C3B50] dark:bg-[#151F30]"
-                disabled={isApproving || isRejecting}
-              />
+            <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 p-3 rounded-lg">
+              <p className="text-sm text-blue-800 dark:text-blue-200">
+                <strong>Note:</strong> Delivered quantity is editable. Returned quantity is automatically calculated as (Loading Quantity - Delivered Quantity) and cannot be edited.
+              </p>
             </div>
           </div>
 
-          <DialogFooter className="border-t border-[#E3EAF3] px-5 py-3 dark:border-[#2C3B50] sm:justify-between">
-            <Button
-              type="button"
-              variant="ntSecondary"
-              onClick={() => setShowApprovalDialog(false)}
-              disabled={isApproving || isRejecting}
-            >
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowApprovalDialog(false)} disabled={isApproving}>
               Cancel
             </Button>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="ntSecondary"
-                className="border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] hover:bg-[#FEE2E2] hover:text-[#991B1B]"
-                onClick={handleRejectDelivery}
-                disabled={isApproving || isRejecting}
-              >
-                {isRejecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4" />}
-                {isRejecting ? "Rejecting..." : "Reject"}
-              </Button>
-              <Button
-                type="button"
-                variant="ntPrimary"
-                onClick={handleApprovePartialDelivery}
-                disabled={isApproving || isRejecting}
-              >
-                {isApproving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                {isApproving ? "Approving..." : "Approve Delivery"}
-              </Button>
-            </div>
+            <Button 
+              onClick={handleApprovePartialDelivery} 
+              disabled={isApproving}
+              className="bg-green-600 hover:bg-green-700"
+            >
+              {isApproving ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Approving...
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="mr-2 h-4 w-4" />
+                  Approve Delivery
+                </>
+              )}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </OrderPageShell>
+    </main>
   );
 }
 

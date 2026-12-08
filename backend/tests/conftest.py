@@ -5,10 +5,10 @@ import pytest
 os.environ.setdefault("ENVIRONMENT", "development")
 os.environ.setdefault("REQUIRE_AUTH", "true")
 os.environ.setdefault("SECRET_KEY", "test-secret-key-for-pytest-only")
-# Default: in-memory SQLite. Set TEST_DATABASE_URL to run the same tests on PostgreSQL
-# (locking, constraints, sequences). Use a throwaway database: every test creates and drops all tables.
-TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
-os.environ["DATABASE_URL"] = TEST_DATABASE_URL or "sqlite:///:memory:"
+os.environ["DATABASE_URL"] = "sqlite:///:memory:"
+# Pytest must not inherit Compose write-off flags from the API container.
+os.environ["SAMPLE_GIFT_DRAFT_WRITES"] = "yes"
+os.environ["EXPORT_DRAFT_WRITES"] = "yes"
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -21,14 +21,11 @@ from app.models import Employee
 import app.models_platform  # noqa: F401
 from main import app
 
-if TEST_DATABASE_URL:
-    engine = create_engine(TEST_DATABASE_URL, pool_pre_ping=True)
-else:
-    engine = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
+engine = create_engine(
+    "sqlite:///:memory:",
+    connect_args={"check_same_thread": False},
+    poolclass=StaticPool,
+)
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
@@ -40,12 +37,7 @@ def db_session():
         yield session
     finally:
         session.close()
-        if TEST_DATABASE_URL:
-            # Some tables reference each other, so drop_all cannot order them; reset the schema instead.
-            with engine.begin() as conn:
-                conn.exec_driver_sql("DROP SCHEMA public CASCADE; CREATE SCHEMA public;")
-        else:
-            Base.metadata.drop_all(bind=engine)
+        Base.metadata.drop_all(bind=engine)
 
 
 @pytest.fixture(scope="function")
