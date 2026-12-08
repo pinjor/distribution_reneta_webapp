@@ -6,26 +6,37 @@ from app.models import RoleTypeEnum, OrderStatusEnum, ReceiptSourceEnum, Product
 
 # Authentication schemas
 class LoginRequest(BaseModel):
-    email: EmailStr
+    """Login by email (web) or phone number (mobile app). `email` may also carry a phone number."""
+    email: Optional[str] = None
+    phone: Optional[str] = None
     password: str
     remember_me: bool = False
+
+    @property
+    def identifier(self) -> str:
+        return (self.phone or self.email or "").strip()
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str
+
+
+class SetPasswordRequest(BaseModel):
+    new_password: str
+
 
 class SignupRequest(BaseModel):
     employee_id: str
     first_name: str
     last_name: Optional[str] = None
-    email: EmailStr
-    password: str = Field(..., min_length=6)
+    email: Optional[EmailStr] = None
+    password: str = Field(..., min_length=8)
     phone: Optional[str] = None
     department: Optional[str] = None
     designation: Optional[str] = None
     depot_id: Optional[int] = None
-    
-    @validator('password')
-    def password_strength(cls, v):
-        if len(v) < 6:
-            raise ValueError('Password must be at least 6 characters long')
-        return v
+    role: str = "user"
 
 class Token(BaseModel):
     access_token: str
@@ -61,6 +72,7 @@ class DepotSummary(BaseModel):
 
 class UserProfileResponse(UserResponse):
     depot: Optional[DepotSummary] = None
+    photo_url: Optional[str] = None
 
 # Base schemas
 class CompanyBase(BaseModel):
@@ -81,21 +93,17 @@ class CompanyCreate(CompanyBase):
 
 class CompanyUpdate(BaseModel):
     name: Optional[str] = None
-    code: Optional[str] = None
     address: Optional[str] = None
     city: Optional[str] = None
     state: Optional[str] = None
-    country: Optional[str] = None
-    pincode: Optional[str] = None
     phone: Optional[str] = None
     email: Optional[str] = None
-    gstin: Optional[str] = None
     is_active: Optional[bool] = None
 
 class Company(CompanyBase):
     id: int
-    created_at: Optional[datetime] = None
-    updated_at: Optional[datetime] = None
+    created_at: datetime
+    updated_at: datetime
     
     class Config:
         from_attributes = True
@@ -104,7 +112,7 @@ class Company(CompanyBase):
 class DepotBase(BaseModel):
     name: str
     code: str
-    company_id: Optional[int] = None
+    company_id: int
     address: Optional[str] = None
     city: Optional[str] = None
     state: Optional[str] = None
@@ -114,13 +122,10 @@ class DepotBase(BaseModel):
     is_active: bool = True
 
 class DepotCreate(DepotBase):
-    name: str = Field(..., min_length=1)
-    code: str = Field(..., min_length=1)
+    pass
 
 class DepotUpdate(BaseModel):
     name: Optional[str] = None
-    code: Optional[str] = None
-    company_id: Optional[int] = None
     address: Optional[str] = None
     city: Optional[str] = None
     state: Optional[str] = None
@@ -131,8 +136,8 @@ class DepotUpdate(BaseModel):
 
 class Depot(DepotBase):
     id: int
-    created_at: Optional[datetime] = None
-    updated_at: Optional[datetime] = None
+    created_at: datetime
+    updated_at: datetime
     
     class Config:
         from_attributes = True
@@ -148,10 +153,13 @@ class EmployeeBase(BaseModel):
     designation: Optional[str] = None
     depot_id: Optional[int] = None
     role_master_id: Optional[int] = None
+    role: Optional[str] = None
     is_active: bool = True
+    is_blocked: Optional[bool] = False
 
 class EmployeeCreate(EmployeeBase):
-    pass
+    # Optional login password (admin sets it); stored hashed, never returned.
+    password: Optional[str] = None
 
 class EmployeeUpdate(EmployeeBase):
     pass
@@ -186,6 +194,12 @@ class CustomerBase(BaseModel):
     credit_status_credit: bool = True
     payment_days: Optional[int] = None
     is_active: bool = True
+    # Chemist details (also captured by the delivery app)
+    owner_name: Optional[str] = None
+    division: Optional[str] = None
+    district: Optional[str] = None
+    thana: Optional[str] = None
+    image_url: Optional[str] = None
 
 class CustomerCreate(CustomerBase):
     pass
@@ -201,7 +215,7 @@ class Customer(CustomerBase):
 # Vendor schemas
 class VendorBase(BaseModel):
     name: str
-    code: Optional[str] = None
+    code: str
     address: Optional[str] = None
     city: Optional[str] = None
     state: Optional[str] = None
@@ -212,12 +226,10 @@ class VendorBase(BaseModel):
     is_active: bool = True
 
 class VendorCreate(VendorBase):
-    name: str = Field(..., min_length=1)
-    code: Optional[str] = None
+    pass
 
 class VendorUpdate(BaseModel):
     name: Optional[str] = None
-    code: Optional[str] = None
     address: Optional[str] = None
     city: Optional[str] = None
     state: Optional[str] = None
@@ -229,9 +241,75 @@ class VendorUpdate(BaseModel):
 
 class Vendor(VendorBase):
     id: int
+    created_at: datetime
+    updated_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+class ChemistShopBase(BaseModel):
+    name: str
+    code: str
+    owner_name: str
+    license_number: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    address: Optional[str] = None
+    city: Optional[str] = None
+    is_active: bool = True
+
+class ChemistShopCreate(ChemistShopBase):
+    pass
+
+class ChemistShopUpdate(BaseModel):
+    name: Optional[str] = None
+    owner_name: Optional[str] = None
+    license_number: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    address: Optional[str] = None
+    city: Optional[str] = None
+    is_active: Optional[bool] = None
+
+class ChemistShop(ChemistShopBase):
+    id: int
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
-    
+
+    class Config:
+        from_attributes = True
+
+class DoctorBase(BaseModel):
+    name: str
+    code: str
+    specialization: str
+    registration_number: str
+    qualification: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    address: Optional[str] = None
+    city: Optional[str] = None
+    is_active: bool = True
+
+class DoctorCreate(DoctorBase):
+    pass
+
+class DoctorUpdate(BaseModel):
+    name: Optional[str] = None
+    specialization: Optional[str] = None
+    registration_number: Optional[str] = None
+    qualification: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    address: Optional[str] = None
+    city: Optional[str] = None
+    is_active: Optional[bool] = None
+
+class Doctor(DoctorBase):
+    id: int
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+
     class Config:
         from_attributes = True
 
@@ -538,6 +616,28 @@ class OrderItemBase(BaseModel):
 
 class OrderItemCreate(OrderItemBase):
     id: Optional[int] = None
+
+    # Input rules for new or edited lines (responses keep the base model, so old rows still load).
+    @field_validator("quantity")
+    @classmethod
+    def _quantity_positive(cls, value):
+        if value is None or value <= 0:
+            raise ValueError("Quantity must be greater than zero")
+        return value
+
+    @field_validator("free_goods", "trade_price", "unit_price")
+    @classmethod
+    def _not_negative(cls, value):
+        if value is not None and value < 0:
+            raise ValueError("Cannot be negative")
+        return value
+
+    @field_validator("discount_percent")
+    @classmethod
+    def _discount_range(cls, value):
+        if value is not None and (value < 0 or value > 100):
+            raise ValueError("Discount must be between 0 and 100 percent")
+        return value
     
     @validator('batch_number', pre=True, always=True)
     def validate_batch_number(cls, v):
@@ -603,6 +703,9 @@ class Order(OrderBase):
     created_at: datetime
     updated_at: datetime
     items: List[OrderItem]
+    # Latest validation result: VALIDATED, PENDING_APPROVAL (credit/high value; a manager approves) or FAILED
+    validation_status: Optional[str] = None
+    requires_approval: Optional[bool] = None
     # Collection fields
     collection_status: Optional[str] = None
     collection_type: Optional[str] = None
@@ -768,10 +871,6 @@ class AssignedOrderResponse(BaseModel):
         from_attributes = True
 
 
-class AssignedOrderStatusUpdate(BaseModel):
-    status: str
-
-
 # Stock Adjustment schemas
 class StockAdjustmentItemBase(BaseModel):
     product_id: int
@@ -819,80 +918,10 @@ class StockAdjustment(StockAdjustmentBase):
     adjustment_number: str
     submitted_by: Optional[int] = None
     approved_by: Optional[int] = None
-    created_at: Optional[datetime] = None
-    updated_at: Optional[datetime] = None
+    created_at: datetime
+    updated_at: datetime
     items: List[StockAdjustmentItem] = []
     
-    class Config:
-        from_attributes = True
-
-
-class ShippingPointBase(BaseModel):
-    name: str = Field(..., min_length=1)
-    code: str = Field(..., min_length=1)
-    depot_id: int
-    address: Optional[str] = None
-    city: Optional[str] = None
-    state: Optional[str] = None
-    pincode: Optional[str] = None
-    phone: Optional[str] = None
-    is_active: Optional[bool] = True
-
-
-class ShippingPointCreate(ShippingPointBase):
-    pass
-
-
-class ShippingPointUpdate(BaseModel):
-    name: Optional[str] = None
-    code: Optional[str] = None
-    depot_id: Optional[int] = None
-    address: Optional[str] = None
-    city: Optional[str] = None
-    state: Optional[str] = None
-    pincode: Optional[str] = None
-    phone: Optional[str] = None
-    is_active: Optional[bool] = None
-
-
-class ShippingPoint(ShippingPointBase):
-    id: int
-    created_at: Optional[datetime] = None
-    updated_at: Optional[datetime] = None
-
-    class Config:
-        from_attributes = True
-
-
-class RouteMasterBase(BaseModel):
-    name: str = Field(..., min_length=1)
-    depot_id: int
-    stops: Optional[int] = 0
-    distance: Optional[str] = None
-    avg_time: Optional[str] = None
-    status: Optional[str] = "Active"
-
-
-class RouteMasterCreate(RouteMasterBase):
-    route_id: Optional[str] = None
-
-
-class RouteMasterUpdate(BaseModel):
-    name: Optional[str] = None
-    route_id: Optional[str] = None
-    depot_id: Optional[int] = None
-    stops: Optional[int] = None
-    distance: Optional[str] = None
-    avg_time: Optional[str] = None
-    status: Optional[str] = None
-
-
-class RouteMaster(RouteMasterBase):
-    id: int
-    route_id: str
-    created_at: Optional[datetime] = None
-    updated_at: Optional[datetime] = None
-
     class Config:
         from_attributes = True
 
@@ -905,32 +934,26 @@ class ProductReceiptItemBase(BaseModel):
     pack_size: Optional[str] = None
     uom: Optional[str] = None
     expiry_date: Optional[date] = None
-    batch_number: Optional[str] = None
+    batch_number: Optional[str] = None  # Must be numeric if provided
+    
+    @validator('batch_number', pre=True, always=True)
+    def validate_batch_number(cls, v):
+        if v is None or v == "":
+            return None
+        cleaned = str(v).strip()
+        if cleaned and not cleaned.isdigit():
+            raise ValueError('Batch number must be numeric only (digits only)')
+        return cleaned if cleaned else None
+    
     number_of_ifc: Decimal = Decimal("0")
     depot_quantity: Decimal = Decimal("0")
     ifc_per_full_mc: Decimal = Decimal("0")
     number_of_full_mc: Decimal = Decimal("0")
     ifc_in_loose_mc: Decimal = Decimal("0")
 
-    @validator("batch_number", pre=True, always=True)
-    def normalize_batch_number(cls, v):
-        if v is None or v == "":
-            return None
-        cleaned = str(v).strip()
-        return cleaned if cleaned else None
-
 
 class ProductReceiptItemCreate(ProductReceiptItemBase):
     id: Optional[int] = None
-
-    @validator("batch_number", pre=True, always=True)
-    def validate_batch_number(cls, v):
-        if v is None or v == "":
-            return None
-        cleaned = str(v).strip()
-        if cleaned and not cleaned.isdigit():
-            raise ValueError("Batch number must be numeric only (digits only)")
-        return cleaned if cleaned else None
 
 
 class ProductReceiptItem(ProductReceiptItemBase):
@@ -1203,6 +1226,8 @@ class CollectionDeposit(CollectionDepositBase):
     approved: bool
     approved_by: Optional[int] = None
     approved_at: Optional[datetime] = None
+    rejected: bool = False
+    rejected_at: Optional[datetime] = None
     collection_person_name: Optional[str] = None
     approver_name: Optional[str] = None
     created_at: datetime
@@ -1376,10 +1401,22 @@ class MISReportMemoDetail(BaseModel):
 
 
 # Delivery approval schemas
+class DeliveryApprovalItem(BaseModel):
+    order_item_id: int
+    delivered_quantity: Decimal  # paid + free goods handed over
+
+
 class DeliveryApprovalMemo(BaseModel):
     memo_number: str
-    delivered_quantity: int
-    returned_quantity: int
+    # Memo totals (older clients). When items are sent, the per-item quantities are used instead.
+    delivered_quantity: Optional[Decimal] = None
+    returned_quantity: Optional[Decimal] = None
+    # Per-item delivered quantities; required for a partial delivery.
+    items: Optional[List[DeliveryApprovalItem]] = None
+    # When nothing was delivered: POSTPONED (deliver again on a new loading, the default)
+    # or NOT_DELIVERED (customer refused; the goods go back to stock after the return check).
+    outcome: Optional[str] = None
+    reason: Optional[str] = None
 
 
 class DeliveryApprovalRequest(BaseModel):
@@ -1392,6 +1429,99 @@ class DeliveryApprovalResponse(BaseModel):
     loading_number: str
     approved_count: int
     orders_moved_to_collection: List[str]  # List of memo numbers
+    postponed_memos: List[str] = []        # back to the depot, to go on a new loading
+    not_delivered_memos: List[str] = []
+    returns_pending: int = 0               # return checks opened (Delivery Returns screen)
+
+
+class DeliveryAllocationOutcomeCreate(BaseModel):
+    allocation_id: int
+    delivered_quantity: Decimal
+    undelivered_quantity: Decimal
+    delivery_reference: str
+    custody_status: str
+    depot_id: int
+    product_id: int
+    batch_no: str
+
+
+class DeliveryAllocationOutcomeRead(DeliveryAllocationOutcomeCreate):
+    id: int
+    order_id: int
+    order_item_id: int
+    reserved_quantity: Decimal
+    created_by: Optional[int] = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class ReturnVerificationCreate(BaseModel):
+    outcome_id: int
+    expected_return_quantity: Decimal
+    received_quantity: Decimal
+    remarks: Optional[str] = None
+
+
+class ReturnVerificationRead(BaseModel):
+    id: int
+    verification_number: str
+    outcome_id: int
+    order_id: int
+    allocation_id: int
+    product_id: int
+    depot_id: int
+    batch_no: str
+    expected_return_quantity: Decimal
+    received_quantity: Decimal
+    status: str
+    verified_by: Optional[int] = None
+    verified_at: Optional[datetime] = None
+    remarks: Optional[str] = None
+    created_by: Optional[int] = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class ReturnVerifyRequest(BaseModel):
+    received_quantity: Optional[Decimal] = None  # default: the quantity declared at approval
+    remarks: Optional[str] = None
+
+
+class DeliveryReturnRow(BaseModel):
+    id: int
+    verification_number: str
+    order_id: int
+    memo_number: Optional[str] = None
+    customer_name: Optional[str] = None
+    loading_number: Optional[str] = None
+    depot_id: int
+    depot_name: Optional[str] = None
+    product_id: int
+    product_code: Optional[str] = None
+    product_name: Optional[str] = None
+    batch_no: str
+    expected_return_quantity: Decimal
+    received_quantity: Decimal
+    status: str
+    remarks: Optional[str] = None
+    created_at: datetime
+    verified_at: Optional[datetime] = None
+    verified_by_name: Optional[str] = None
+
+
+class DeliveryRejectRequest(BaseModel):
+    loading_number: str
+    reason: str
+
+
+class DeliveryRejectResponse(BaseModel):
+    message: str
+    loading_number: str
+    rejected_count: int
 
 
 class CollectionMemoUpdate(BaseModel):
@@ -1437,7 +1567,7 @@ class MobileAssignedMemo(BaseModel):
 class MobileAcceptMemoRequest(BaseModel):
     memo_number: Optional[str] = None
     order_id: Optional[int] = None
-    user_id: str  # Mobile app user ID
+    user_id: Optional[str] = None  # Ignored: the acting user comes from the JWT
 
 
 class MobileAcceptMemoResponse(BaseModel):
@@ -1523,7 +1653,10 @@ class DriverBase(BaseModel):
     contact: Optional[str] = None
     email: Optional[str] = None
     address: Optional[str] = None
+    vehicle_id: Optional[str] = None
+    route: Optional[str] = None
     status: str = "Available"
+    is_active: bool = True
 
 class DriverCreate(DriverBase):
     pass
@@ -1535,7 +1668,10 @@ class DriverUpdate(BaseModel):
     contact: Optional[str] = None
     email: Optional[str] = None
     address: Optional[str] = None
+    vehicle_id: Optional[str] = None
+    route: Optional[str] = None
     status: Optional[str] = None
+    is_active: Optional[bool] = None
 
 class Driver(DriverBase):
     id: int
@@ -1703,315 +1839,32 @@ class TransportReportResponse(BaseModel):
     monthly_stats: List[dict]
     expenses_by_trip: List[dict] = []  # Expenses grouped by trip number
 
-
-class DoctorBase(BaseModel):
-    name: str = Field(..., min_length=1)
-    specialization: str = Field(..., min_length=1)
-    registration_number: str = Field(..., min_length=1)
-    qualification: Optional[str] = None
-    email: Optional[str] = None
-    phone: Optional[str] = None
-    address: Optional[str] = None
-    city: Optional[str] = None
-    is_active: Optional[bool] = True
-
-
-class DoctorCreate(DoctorBase):
-    code: Optional[str] = None
-
-
-class DoctorUpdate(BaseModel):
-    name: Optional[str] = None
-    specialization: Optional[str] = None
-    registration_number: Optional[str] = None
-    qualification: Optional[str] = None
-    email: Optional[str] = None
-    phone: Optional[str] = None
-    address: Optional[str] = None
-    city: Optional[str] = None
-    is_active: Optional[bool] = None
-    code: Optional[str] = None
-
-
-class Doctor(DoctorBase):
-    id: int
-    code: str
-    created_at: Optional[datetime] = None
-    updated_at: Optional[datetime] = None
-
-    class Config:
-        from_attributes = True
-
-
-class DoctorList(BaseModel):
-    items: List[Doctor]
-
-
-class ChemistShopBase(BaseModel):
-    name: str = Field(..., min_length=1)
-    owner_name: str = Field(..., min_length=1)
-    license_number: Optional[str] = None
-    email: Optional[str] = None
-    phone: Optional[str] = None
-    address: Optional[str] = None
-    city: Optional[str] = None
-    is_active: Optional[bool] = True
-
-
-class ChemistShopCreate(ChemistShopBase):
-    code: Optional[str] = None
-
-
-class ChemistShopUpdate(BaseModel):
-    name: Optional[str] = None
-    owner_name: Optional[str] = None
-    license_number: Optional[str] = None
-    email: Optional[str] = None
-    phone: Optional[str] = None
-    address: Optional[str] = None
-    city: Optional[str] = None
-    is_active: Optional[bool] = None
-    code: Optional[str] = None
-
-
-class ChemistShop(ChemistShopBase):
-    id: int
-    code: str
-    created_at: Optional[datetime] = None
-    updated_at: Optional[datetime] = None
-
-    class Config:
-        from_attributes = True
-
-
-class ChemistShopList(BaseModel):
-    items: List[ChemistShop]
-
-
-SAMPLE_GIFT_RECIPIENT_TYPES = (
-    "Doctor",
-    "Pharmacy",
-    "Hospital",
-    "Distributor",
-    "Partner",
-    "Other",
-)
-SAMPLE_GIFT_DOCUMENT_KINDS = ("sample", "gift")
-SAMPLE_GIFT_STATUSES = ("Draft",)
-
-
-class SampleGiftDeliveryItemCreate(BaseModel):
+# ---------------------------------------------------------------- sample/gift and export (stock out)
+class StockOutItemCreate(BaseModel):
     product_id: int
     quantity: Decimal = Field(..., gt=0)
-    gift_type: Optional[str] = Field(None, max_length=100)
-
-
-class SampleGiftDeliveryItemResponse(BaseModel):
-    id: int
-    product_id: int
-    product_name: Optional[str] = None
-    quantity: Decimal
+    batch_number: Optional[str] = None  # empty: chosen earliest-expiry first at approval
+    expiry_date: Optional[date] = None  # informational; the batch's own expiry is used
+    unit_price: Optional[Decimal] = Field(default=None, ge=0)
     gift_type: Optional[str] = None
-    created_at: Optional[datetime] = None
-
-    class Config:
-        from_attributes = True
+    hsn_code: Optional[str] = None
 
 
-class SampleGiftDeliveryCreate(BaseModel):
-    delivery_number: Optional[str] = Field(None, max_length=50)
-    depot_id: Optional[int] = None
-    document_kind: str = Field(..., min_length=1, max_length=20)
-    gift_type: Optional[str] = Field(None, max_length=100)
-    occasion: Optional[str] = Field(None, max_length=255)
+class StockOutCreate(BaseModel):
+    delivery_type: str  # SAMPLE_GIFT | EXPORT (also accepts sample_gift / export)
     delivery_date: date
-    recipient_name: str = Field(..., min_length=1, max_length=255)
-    recipient_type: str = Field(..., min_length=1, max_length=50)
-    recipient_address: Optional[str] = None
-    recipient_phone: Optional[str] = Field(None, max_length=50)
-    recipient_email: Optional[str] = Field(None, max_length=255)
-    remarks: Optional[str] = None
-    items: List[SampleGiftDeliveryItemCreate]
-
-    @validator("document_kind")
-    def validate_document_kind(cls, value):
-        kind = (value or "").strip().lower()
-        if kind not in SAMPLE_GIFT_DOCUMENT_KINDS:
-            raise ValueError("document_kind must be 'sample' or 'gift'")
-        return kind
-
-    @validator("recipient_name")
-    def validate_recipient_name(cls, value):
-        name = (value or "").strip()
-        if not name:
-            raise ValueError("recipient_name is required")
-        return name
-
-    @validator("recipient_type")
-    def validate_recipient_type(cls, value):
-        if value not in SAMPLE_GIFT_RECIPIENT_TYPES:
-            raise ValueError(
-                "recipient_type must be one of: " + ", ".join(SAMPLE_GIFT_RECIPIENT_TYPES)
-            )
-        return value
-
-    @validator("items")
-    def validate_items(cls, value):
-        if not value:
-            raise ValueError("At least one line item is required")
-        return value
-
-
-class SampleGiftDeliveryUpdate(SampleGiftDeliveryCreate):
-    pass
-
-
-class SampleGiftDeliveryResponse(BaseModel):
-    id: int
-    delivery_number: str
-    depot_id: int
-    document_kind: str
-    gift_type: Optional[str] = None
-    occasion: Optional[str] = None
-    status: str
-    delivery_date: date
-    recipient_name: str
-    recipient_type: str
+    depot_id: Optional[int] = None  # admins choose; other users always use their own depot
+    delivery_number: Optional[str] = None  # ignored: numbers come from the server
+    recipient_name: Optional[str] = None
+    recipient_type: Optional[str] = None
     recipient_address: Optional[str] = None
     recipient_phone: Optional[str] = None
     recipient_email: Optional[str] = None
-    remarks: Optional[str] = None
-    created_by: Optional[int] = None
-    created_at: Optional[datetime] = None
-    updated_at: Optional[datetime] = None
-    total_items: int = 0
-    total_quantity: Decimal = Decimal("0")
-
-    class Config:
-        from_attributes = True
-
-
-class SampleGiftDeliveryDetailResponse(SampleGiftDeliveryResponse):
-    items: List[SampleGiftDeliveryItemResponse] = []
-
-
-EXPORT_INCOTERMS = ("FOB", "CIF", "CFR", "EXW", "DDP")
-EXPORT_PAYMENT_TERMS = ("LC", "TT", "DP", "DA", "Advance")
-
-
-class ExportDeliveryItemCreate(BaseModel):
-    product_id: int
-    quantity: Decimal = Field(..., gt=0)
-    unit_price: Decimal = Field(Decimal("0"), ge=0)
-    batch_number: Optional[str] = Field(None, max_length=100)
-    expiry_date: Optional[date] = None
-    hsn_code: Optional[str] = Field(None, max_length=50)
-
-    @validator("batch_number", "hsn_code", pre=True)
-    def empty_item_str(cls, value):
-        if value is None or (isinstance(value, str) and not value.strip()):
-            return None
-        return value.strip() if isinstance(value, str) else value
-
-
-class ExportDeliveryItemResponse(BaseModel):
-    id: int
-    product_id: int
-    product_name: Optional[str] = None
-    batch_number: Optional[str] = None
-    expiry_date: Optional[date] = None
-    quantity: Decimal
-    unit_price: Decimal
-    line_total: Decimal
-    hsn_code: Optional[str] = None
-    created_at: Optional[datetime] = None
-
-    class Config:
-        from_attributes = True
-
-
-class ExportDeliveryCreate(BaseModel):
-    delivery_number: Optional[str] = Field(None, max_length=50)
-    depot_id: Optional[int] = None
-    delivery_date: date
-    destination_country: str = Field(..., min_length=1, max_length=100)
-    port_of_loading: str = Field(..., min_length=1, max_length=150)
-    port_of_discharge: str = Field(..., min_length=1, max_length=150)
-    shipping_line: Optional[str] = Field(None, max_length=150)
-    container_number: Optional[str] = Field(None, max_length=50)
-    bl_number: Optional[str] = Field(None, max_length=100)
-    invoice_number: Optional[str] = Field(None, max_length=100)
-    lc_number: Optional[str] = Field(None, max_length=100)
-    incoterms: Optional[str] = Field(None, max_length=20)
-    payment_terms: Optional[str] = Field(None, max_length=50)
-    remarks: Optional[str] = None
-    items: List[ExportDeliveryItemCreate]
-
-    @validator(
-        "destination_country",
-        "port_of_loading",
-        "port_of_discharge",
-    )
-    def required_trimmed(cls, value):
-        text = (value or "").strip()
-        if not text:
-            raise ValueError("This field is required")
-        return text
-
-    @validator(
-        "shipping_line",
-        "container_number",
-        "bl_number",
-        "invoice_number",
-        "lc_number",
-        "remarks",
-        pre=True,
-    )
-    def empty_optional(cls, value):
-        if value is None or (isinstance(value, str) and not value.strip()):
-            return None
-        return value.strip() if isinstance(value, str) else value
-
-    @validator("incoterms", pre=True)
-    def validate_incoterms(cls, value):
-        if value is None or (isinstance(value, str) and not value.strip()):
-            return None
-        code = value.strip().upper()
-        if code not in EXPORT_INCOTERMS:
-            raise ValueError("incoterms must be one of: " + ", ".join(EXPORT_INCOTERMS))
-        return code
-
-    @validator("payment_terms", pre=True)
-    def validate_payment_terms(cls, value):
-        if value is None or (isinstance(value, str) and not value.strip()):
-            return None
-        code = value.strip()
-        if code not in EXPORT_PAYMENT_TERMS:
-            raise ValueError(
-                "payment_terms must be one of: " + ", ".join(EXPORT_PAYMENT_TERMS)
-            )
-        return code
-
-    @validator("items")
-    def validate_items(cls, value):
-        if not value:
-            raise ValueError("At least one line item is required")
-        return value
-
-
-class ExportDeliveryUpdate(ExportDeliveryCreate):
-    pass
-
-
-class ExportDeliveryResponse(BaseModel):
-    id: int
-    delivery_number: str
-    depot_id: int
-    status: str
-    delivery_date: date
-    destination_country: str
-    port_of_loading: str
-    port_of_discharge: str
+    gift_type: Optional[str] = None
+    occasion: Optional[str] = None
+    destination_country: Optional[str] = None
+    port_of_loading: Optional[str] = None
+    port_of_discharge: Optional[str] = None
     shipping_line: Optional[str] = None
     container_number: Optional[str] = None
     bl_number: Optional[str] = None
@@ -2020,127 +1873,81 @@ class ExportDeliveryResponse(BaseModel):
     incoterms: Optional[str] = None
     payment_terms: Optional[str] = None
     remarks: Optional[str] = None
-    created_by: Optional[int] = None
-    created_at: Optional[datetime] = None
-    updated_at: Optional[datetime] = None
-    total_items: int = 0
-    total_quantity: Decimal = Decimal("0")
-    total_value: Decimal = Decimal("0")
-
-    class Config:
-        from_attributes = True
+    items: List[StockOutItemCreate]
 
 
-class ExportDeliveryDetailResponse(ExportDeliveryResponse):
-    items: List[ExportDeliveryItemResponse] = []
+class StockOutCancelRequest(BaseModel):
+    reason: str
 
 
-class DraftWorkflowActionRequest(BaseModel):
-    """Isolated Submit/Approve/Reject body. Production does not mount these routes."""
+# ---------------------------------------------------------------- delivery app (docs/MOBILE_API.md)
+class MobileAcceptRequest(BaseModel):
+    order_ids: List[int] = Field(..., min_length=1, max_length=200)
 
+
+class MobileCheckInRequest(BaseModel):
+    latitude: Optional[float] = Field(None, ge=-90, le=90)
+    longitude: Optional[float] = Field(None, ge=-180, le=180)
+
+
+class MobileLocationPing(BaseModel):
+    latitude: float = Field(..., ge=-90, le=90)
+    longitude: float = Field(..., ge=-180, le=180)
+    accuracy: Optional[float] = Field(None, ge=0, le=100000)
+
+
+class MobileDeliveryLine(BaseModel):
+    order_item_id: int
+    delivered_quantity: Decimal = Field(..., ge=0)
+
+
+class MobileDeliveryReport(BaseModel):
+    outcome: str  # FULL, PARTIAL, POSTPONED, NOT_DELIVERED
+    items: List[MobileDeliveryLine] = []
     reason: Optional[str] = None
-    remarks: Optional[str] = None
+    collected_amount: Decimal = Field(Decimal("0"), ge=0)
+    payment_mode: Optional[str] = "cash"  # cash, credit
+    credit_due_date: Optional[date] = None
+    latitude: Optional[float] = Field(None, ge=-90, le=90)
+    longitude: Optional[float] = Field(None, ge=-180, le=180)
 
 
-class IsolatedReserveRequest(BaseModel):
-    """Isolated inventory reserve body. Production does not mount these routes."""
-
-    idempotency_key: str = Field(..., min_length=1, max_length=128)
-    remarks: Optional[str] = Field(None, max_length=500)
-
-
-class IsolatedReservationLineResponse(BaseModel):
-    document_item_id: int
-    product_id: int
-    requested_quantity: Decimal
-    reserved_quantity: Decimal
+class MobileCollectRequest(BaseModel):
+    amount: Decimal = Field(..., ge=0)  # 0 only with credit_due_date: the balance goes on credit
+    note: Optional[str] = None
+    credit_due_date: Optional[date] = None
 
 
-class IsolatedReservationSliceResponse(BaseModel):
-    lot_id: int
-    batch_no: str
-    expiry_date: Optional[date] = None
-    allocated_quantity: Decimal
-    depot_id: int
-    product_id: Optional[int] = None
-    document_item_id: Optional[int] = None
+class MobileDepositRequest(BaseModel):
+    method: str  # BRAC, bKash, Nagad, Rocket
+    amount: Decimal = Field(..., ge=0)
+    transaction_number: str = Field(..., min_length=1, max_length=100)
+    attachment_url: Optional[str] = None
+    note: Optional[str] = None
+    deposit_date: Optional[date] = None
 
 
-class IsolatedReservationResponse(BaseModel):
-    reservation_id: str
-    document_kind: str
-    document_id: int
-    depot_id: Optional[int] = None
-    status: str
-    idempotency_key: str
-    created_by: Optional[int] = None
-    created_at: Optional[datetime] = None
-    released_by: Optional[int] = None
-    released_at: Optional[datetime] = None
-    remarks: Optional[str] = None
-    lines: List[IsolatedReservationLineResponse] = []
-    slices: List[IsolatedReservationSliceResponse] = []
+class MobileProfileUpdate(BaseModel):
+    first_name: Optional[str] = Field(None, min_length=1, max_length=100)
+    last_name: Optional[str] = Field(None, max_length=100)
+    email: Optional[EmailStr] = None
+    photo_url: Optional[str] = None
 
 
-class IsolatedFulfillmentActionRequest(BaseModel):
-    idempotency_key: str = Field(..., min_length=1, max_length=128)
-    remarks: Optional[str] = Field(None, max_length=500)
+class MobileChemistActive(BaseModel):
+    active: bool
 
 
-class IsolatedPickSliceInput(BaseModel):
-    lot_id: int
-    picked_quantity: Decimal
-
-
-class IsolatedConfirmPickRequest(IsolatedFulfillmentActionRequest):
-    slices: List[IsolatedPickSliceInput]
-
-
-class IsolatedDispatchRequest(IsolatedFulfillmentActionRequest):
-    transport_ref: Optional[str] = Field(None, max_length=150)
-
-
-class IsolatedDeliveryConfirmRequest(IsolatedFulfillmentActionRequest):
-    receiver_name: Optional[str] = Field(None, max_length=255)
-    delivered_quantity: Optional[Decimal] = None
-    confirmation_date: Optional[date] = None
-    pod_ref: Optional[str] = Field(None, max_length=150)
-
-
-class IsolatedDeliveryFailRequest(IsolatedFulfillmentActionRequest):
-    reason: str = Field(..., min_length=1, max_length=500)
-
-
-class IsolatedFulfillmentSliceResponse(BaseModel):
-    lot_id: int
-    batch_no: str
-    expiry_date: Optional[date] = None
-    reserved_quantity: Decimal
-    picked_quantity: Decimal
-
-
-class IsolatedFulfillmentResponse(BaseModel):
-    fulfillment_id: str
-    reservation_id: str
-    document_kind: str
-    document_id: int
-    depot_id: int
-    status: str
-    issued_quantity: Decimal
-    dispatch_id: Optional[str] = None
-    delivery_id: Optional[str] = None
-    transport_ref: Optional[str] = None
-    receiver_name: Optional[str] = None
-    delivered_quantity: Optional[Decimal] = None
-    pod_ref: Optional[str] = None
-    fail_reason: Optional[str] = None
-    remarks: Optional[str] = None
-    slices: List[IsolatedFulfillmentSliceResponse] = []
-
-
-class IsolatedFulfillmentAuditResponse(BaseModel):
-    action: str
-    actor_id: Optional[int] = None
-    from_status: Optional[str] = None
-    to_status: str
-    created_at: Optional[datetime] = None
+class MobileChemistWrite(BaseModel):
+    code: Optional[str] = Field(None, max_length=50)  # legacy code; set on create only, generated if blank
+    name: str = Field(..., min_length=1, max_length=255)
+    type: Optional[str] = Field(None, max_length=50)
+    phone: Optional[str] = Field(None, max_length=50)
+    email: Optional[EmailStr] = None
+    owner_name: Optional[str] = Field(None, max_length=255)
+    address: Optional[str] = None
+    city: Optional[str] = Field(None, max_length=100)
+    division: Optional[str] = Field(None, max_length=100)
+    district: Optional[str] = Field(None, max_length=100)
+    thana: Optional[str] = Field(None, max_length=100)
+    image_url: Optional[str] = None

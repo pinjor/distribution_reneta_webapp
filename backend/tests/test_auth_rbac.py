@@ -55,4 +55,6 @@ def test_reports_registry(client, auth_headers):
     resp = client.get("/api/reports/registry", headers=auth_headers)
     assert resp.status_code == 200
     reports = resp.json()
-    assert len(reports) >= 60
+    # Only the launch reports are listed (placeholders are registered but hidden).
+    assert len(reports) == 11
+    assert all(report["id"] != "target_vs_achievement" for report in reports)

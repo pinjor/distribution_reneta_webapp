@@ -1,12 +1,13 @@
-import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Bell, LogOut, Moon, Sun, User, Warehouse } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { User, Moon, Sun, LogOut, Warehouse, ChevronRight, ChevronDown } from "lucide-react";
+import { cn } from "@/lib/utils";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { SidebarTrigger } from "@/components/ui/sidebar";
@@ -19,65 +20,25 @@ import {
   formatRoleLabel,
 } from "@/contexts/AuthContext";
 import { apiEndpoints } from "@/lib/api";
-import { cn } from "@/lib/utils";
-
-type DeskNotice = {
-  id: string;
-  title: string;
-  body: string;
-  read: boolean;
-};
-
-const DESK_NOTICES: DeskNotice[] = [
-  {
-    id: "expiry",
-    title: "Expiry Alert",
-    body: "5 batches expiring in next 7 days",
-    read: false,
-  },
-  {
-    id: "stock",
-    title: "Low Stock Warning",
-    body: "Product XYZ below minimum threshold",
-    read: false,
-  },
-];
+import { resolvePageTitle } from "@/lib/menuNavigation";
+import { NotificationsDropdown } from "@/components/layout/NotificationsDropdown";
 
 export function AppHeader() {
   const { theme, toggleTheme } = useTheme();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const isDashboard = pathname === "/";
-  const isCockpit = pathname === "/distribution/cockpit" || pathname === "/orders/distribution-cockpit";
-  const isStockReceipt = pathname === "/warehouse/receipt";
-  const isStockManagement = pathname === "/warehouse/maintenance";
-  const isAdjustStockEntry = pathname === "/warehouse/adjustment/new";
-  const isAdjustmentWorkList = pathname === "/warehouse/adjustment/request";
-  const isReceiveFactory = pathname === "/receive/factory";
-  const isReceiveDepot = pathname === "/receive/depot";
-  const isReceiveReturn = pathname === "/receive/return";
-  const isOpeningStock = pathname === "/receive/opening-stock" || pathname.startsWith("/receive/opening-stock/");
+  const pageMeta = resolvePageTitle(pathname);
+  const hidePageTitle = pathname.startsWith("/orders");
+  const reduceMotion = useReducedMotion();
+  const titleTransition = reduceMotion
+    ? { duration: 0 }
+    : { duration: 0.22, ease: [0.22, 1, 0.36, 1] as const };
 
   const displayName = getUserDisplayName(user);
-  const dashboardName = user?.first_name
-    ? `${user.first_name}${user.last_name ? ` ${user.last_name}` : ""}`
-    : "there";
   const initials = getUserInitials(user);
   const roleLabel = formatRoleLabel(user?.role);
   const depotLabel = user?.depot?.name ?? (user?.role?.toLowerCase() === "admin" ? "All Depots" : "No depot assigned");
-  const [notices, setNotices] = useState(DESK_NOTICES);
-  const unreadCount = notices.filter((notice) => !notice.read).length;
-
-  const markNoticeRead = (id: string) => {
-    setNotices((current) =>
-      current.map((notice) => (notice.id === id ? { ...notice, read: true } : notice)),
-    );
-  };
-
-  const markAllNoticesRead = () => {
-    setNotices((current) => current.map((notice) => ({ ...notice, read: true })));
-  };
 
   const handleSignOut = async () => {
     try {
@@ -90,233 +51,179 @@ export function AppHeader() {
   };
 
   return (
-    <header className="sticky top-0 z-30 w-full border-b border-[#D5E1F2] bg-white/95 shadow-[0_10px_28px_-22px_rgba(12,76,161,0.7)] backdrop-blur-sm dark:border-white/10 dark:bg-card">
-      <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-6">
-        <div className="flex items-center gap-3 min-w-0">
-          <SidebarTrigger className="h-9 w-9 rounded-xl text-[#0C4CA1] hover:bg-[#E7EEF8] hover:text-[#08357A]" />
-          <AppBrand variant="header" className="lg:hidden" />
-          {isDashboard && (
-            <div className="min-w-0">
-              <h1 className="truncate text-base font-bold leading-tight tracking-tight text-[#0B1B33] dark:text-foreground">
-                {dashboardName}
-              </h1>
-            </div>
-          )}
-          {isCockpit && (
-            <div className="min-w-0">
-              <h1 className="truncate text-base font-bold leading-tight tracking-tight text-[#0B1B33] dark:text-foreground">
-                Distribution Cockpit
-              </h1>
-            </div>
-          )}
-          {isStockReceipt && (
-            <div className="min-w-0">
-              <h1 className="truncate text-base font-bold leading-tight tracking-tight text-[#0B1B33] dark:text-foreground">
-                Stock Receipt
-              </h1>
-            </div>
-          )}
-          {isStockManagement && (
-            <div className="min-w-0">
-              <h1 className="truncate text-base font-bold leading-tight tracking-tight text-[#0B1B33] dark:text-foreground">
-                Stock Management
-              </h1>
-            </div>
-          )}
-          {isAdjustStockEntry && (
-            <div className="min-w-0">
-              <h1 className="truncate text-base font-bold leading-tight tracking-tight text-[#0B1B33] dark:text-foreground">
-                Adjust Stock Entry
-              </h1>
-            </div>
-          )}
-          {isAdjustmentWorkList && (
-            <div className="min-w-0">
-              <h1 className="truncate text-base font-bold leading-tight tracking-tight text-[#0B1B33] dark:text-foreground">
-                Stock Adjustment Work List
-              </h1>
-            </div>
-          )}
-          {isReceiveFactory && (
-            <div className="min-w-0">
-              <h1 className="truncate text-base font-bold leading-tight tracking-tight text-[#0B1B33] dark:text-foreground">
-                Receive From Factory
-              </h1>
-            </div>
-          )}
-          {isReceiveDepot && (
-            <div className="min-w-0">
-              <h1 className="truncate text-base font-bold leading-tight tracking-tight text-[#0B1B33] dark:text-foreground">
-                Receive From Depot
-              </h1>
-            </div>
-          )}
-          {isReceiveReturn && (
-            <div className="min-w-0">
-              <h1 className="truncate text-base font-bold leading-tight tracking-tight text-[#0B1B33] dark:text-foreground">
-                Stock Return Receive
-              </h1>
-            </div>
-          )}
-          {isOpeningStock && (
-            <div className="min-w-0">
-              <h1 className="truncate text-base font-bold leading-tight tracking-tight text-[#0B1B33] dark:text-foreground">
-                Opening Stock
-              </h1>
-            </div>
-          )}
+    <header className="sticky top-0 z-30 w-full border-b bg-card shadow-sm transition-colors backdrop-blur-sm">
+      <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+          <SidebarTrigger className="shrink-0" />
+          <AppBrand variant="header" className="lg:hidden shrink-0" />
+          <div className="relative min-w-0 flex-1 overflow-hidden">
+            {!hidePageTitle && (
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={pathname}
+                  initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={reduceMotion ? undefined : { opacity: 0, y: -8 }}
+                  transition={titleTransition}
+                >
+                  <h1
+                    className="truncate text-base sm:text-lg md:text-[1.25rem] font-semibold leading-tight tracking-tight text-foreground"
+                    title={pageMeta.title}
+                  >
+                    {pageMeta.title}
+                  </h1>
+                  {pageMeta.description ? (
+                    <p className="mt-0.5 hidden truncate text-xs leading-tight text-muted-foreground sm:block">
+                      {pageMeta.description}
+                    </p>
+                  ) : null}
+                </motion.div>
+              </AnimatePresence>
+            )}
+          </div>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3">
-          <Button
-            variant="ghost"
-            size="icon"
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={theme === "dark"}
+            aria-label={theme === "light" ? "Switch to dark mode" : "Switch to light mode"}
             onClick={toggleTheme}
-            className="h-9 w-9 rounded-xl text-[#0C4CA1] hover:bg-[#E7EEF8] hover:text-[#08357A]"
-            aria-label="Toggle theme"
+            className={cn(
+              "inline-flex h-9 shrink-0 items-center rounded-full bg-[#EAF2FC] p-0.5 dark:bg-[#1B304D]",
+              "transition-colors duration-150",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C4DA1]/40 focus-visible:ring-offset-2",
+              "motion-reduce:transition-none",
+            )}
           >
-            {theme === "light" ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
-          </Button>
-
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <div className="relative inline-flex">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-9 w-9 rounded-xl text-[#0C4CA1] hover:bg-[#E7EEF8] hover:text-[#08357A]"
-                  aria-label="Notifications"
-                >
-                  <Bell className="h-5 w-5" />
-                </Button>
-                {unreadCount > 0 && (
-                  <span className="pointer-events-none absolute -top-0.5 -right-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#0C4CA1] px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white dark:ring-card">
-                    {unreadCount}
-                  </span>
-                )}
-              </div>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="end"
-              sideOffset={10}
-              className="w-[360px] overflow-hidden rounded-2xl border border-[#D5E1F2] bg-white p-0 text-[#0B1B33] shadow-[0_24px_50px_-28px_rgba(12,76,161,0.55)] dark:border-white/10 dark:bg-card dark:text-foreground"
+            <span
+              className={cn(
+                "flex h-8 w-8 items-center justify-center rounded-full",
+                theme === "light" ? "bg-white text-amber-500 shadow-sm" : "text-[#A9B8CC]",
+              )}
             >
-              <div className="flex items-center justify-between gap-3 border-b border-[#E4ECF6] px-4 py-3 dark:border-white/10">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#0B1B33] dark:text-foreground">Notifications</p>
-                  <p className="mt-0.5 text-[11px] text-[#5C7190] dark:text-muted-foreground">
-                    {unreadCount} unread
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={markAllNoticesRead}
-                  disabled={unreadCount === 0}
-                  className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-[#0C4CA1] hover:bg-[#E7EEF8] disabled:cursor-default disabled:text-[#8AA0BE] disabled:hover:bg-transparent"
-                >
-                  Read all
-                </button>
-              </div>
-              <ul>
-                {notices.map((notice) => (
-                  <li key={notice.id} className="border-b border-[#E4ECF6] last:border-b-0 dark:border-white/10">
-                    <div className={cn("flex gap-3 px-4 py-3", !notice.read && "bg-[#F7FAFE] dark:bg-white/5")}>
-                      <span
-                        className={cn(
-                          "mt-1.5 h-2 w-2 shrink-0 rounded-full",
-                          notice.read ? "bg-transparent" : "bg-[#0C4CA1]",
-                        )}
-                        aria-hidden
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-3">
-                          <p
-                            className={cn(
-                              "text-sm leading-tight",
-                              notice.read
-                                ? "font-medium text-[#5C7190] dark:text-muted-foreground"
-                                : "font-semibold text-[#0B1B33] dark:text-foreground",
-                            )}
-                          >
-                            {notice.title}
-                          </p>
-                          {!notice.read && (
-                            <button
-                              type="button"
-                              onClick={() => markNoticeRead(notice.id)}
-                              className="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-[#0C4CA1] hover:bg-white"
-                            >
-                              Mark read
-                            </button>
-                          )}
-                        </div>
-                        <p className="mt-1 text-xs leading-relaxed text-[#5C7190] dark:text-muted-foreground">
-                          {notice.body}
-                        </p>
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              <Sun className="h-4 w-4" fill={theme === "light" ? "currentColor" : "none"} strokeWidth={2.25} aria-hidden />
+            </span>
+            <span
+              className={cn(
+                "flex h-8 w-8 items-center justify-center rounded-full",
+                theme === "dark" ? "bg-[#0C4DA1] text-white shadow-sm" : "text-[#64748B]",
+              )}
+            >
+              <Moon className="h-4 w-4" fill={theme === "dark" ? "currentColor" : "none"} strokeWidth={2.25} aria-hidden />
+            </span>
+          </button>
+
+          <NotificationsDropdown />
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="h-10 gap-2 overflow-visible rounded-full px-2 hover:bg-[#E7EEF8] sm:px-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0C4CA1]">
-                  <span className="text-sm font-bold text-white">{initials}</span>
-                </div>
-                <div className="hidden md:flex flex-col items-start text-left min-w-0">
-                  <span className="max-w-[140px] truncate text-sm font-semibold leading-tight text-[#0B1B33] dark:text-foreground">
-                    {displayName}
-                  </span>
-                  <span className="max-w-[140px] truncate text-[11px] leading-tight text-[#2C4A73] dark:text-muted-foreground">
-                    {depotLabel}
-                  </span>
-                </div>
-              </Button>
+              <button
+                type="button"
+                aria-label={`Account menu for ${displayName}`}
+                className={cn(
+                  "group inline-flex h-10 max-w-full items-center gap-2 rounded-full py-0 pl-0.5 pr-1.5 sm:pr-2.5",
+                  "bg-[#EAF2FC] text-left",
+                  "transition-colors duration-150",
+                  "hover:bg-[#d5e6fa]",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C4DA1]/40 focus-visible:ring-offset-2",
+                  "dark:bg-[#1B304D] dark:hover:bg-[#243a5c]",
+                  "motion-reduce:transition-none",
+                )}
+              >
+                <span
+                  className="flex h-9 w-9 min-w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#0C4DA1] text-[13px] font-bold leading-none text-white dark:bg-[#70ADFF] dark:text-[#0B1220]"
+                  aria-hidden
+                >
+                  {initials}
+                </span>
+                <span
+                  className="hidden min-w-0 max-w-[140px] truncate text-[13px] font-semibold leading-none text-[#0C4DA1] sm:inline dark:text-[#70ADFF]"
+                  title={displayName}
+                >
+                  {displayName}
+                </span>
+                <ChevronDown
+                  className="h-4 w-4 shrink-0 text-[#0C4DA1] transition-transform duration-150 group-data-[state=open]:rotate-180 dark:text-[#70ADFF] motion-reduce:transition-none"
+                  aria-hidden
+                />
+              </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="end"
-              sideOffset={10}
-              className="w-[280px] rounded-2xl border border-[#D5E1F2] bg-white p-2 text-[#0B1B33] shadow-[0_24px_50px_-28px_rgba(12,76,161,0.55)] dark:border-white/10 dark:bg-card dark:text-foreground"
+              sideOffset={8}
+              collisionPadding={12}
+              className={cn(
+                "w-[min(292px,calc(100vw-1.5rem))] overflow-hidden rounded-[14px] border border-border bg-white p-0 text-foreground shadow-lg dark:bg-[#151F30]",
+                "duration-150 data-[state=closed]:duration-150",
+                "motion-reduce:animate-none motion-reduce:transition-none",
+              )}
             >
               <DropdownMenuLabel className="p-0 font-normal">
-                <div className="flex items-center gap-3 rounded-xl bg-[#E7EDF7] px-3 py-3 dark:bg-white/5">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#0C4CA1] text-sm font-bold text-white">
-                    {initials}
+                <div className="bg-[#0C4DA1] px-3.5 py-3.5 dark:bg-[#173B71]">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/18 ring-1 ring-white/25">
+                      <span className="text-sm font-bold tracking-wide text-white">{initials}</span>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold leading-tight text-white" title={displayName}>
+                        {displayName}
+                      </p>
+                      <p className="mt-0.5 truncate text-xs leading-tight text-white/75" title={roleLabel}>
+                        {roleLabel}
+                      </p>
+                    </div>
                   </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold leading-tight text-[#0B1B33] dark:text-foreground">
-                      {displayName}
-                    </p>
-                    <p className="mt-1 truncate text-xs font-medium text-[#0C4CA1]">{roleLabel}</p>
-                    <p className="mt-1 flex items-center gap-1 truncate text-[11px] text-[#2C4A73] dark:text-muted-foreground">
-                      <Warehouse className="h-3 w-3 shrink-0" />
-                      {depotLabel}
-                    </p>
-                  </div>
+                  <p className="mt-2.5 flex min-w-0 items-center gap-1.5 text-xs leading-tight text-white/80">
+                    <Warehouse className="h-3.5 w-3.5 shrink-0 text-white/90" aria-hidden />
+                    <span className="truncate" title={depotLabel}>{depotLabel}</span>
+                  </p>
                 </div>
               </DropdownMenuLabel>
-              <DropdownMenuItem
-                className="mt-2 cursor-pointer rounded-xl px-2.5 py-2 text-[#0B1B33] focus:bg-[#E7EEF8] focus:text-[#0C4CA1] dark:text-foreground"
-                onClick={() => navigate("/profile")}
-              >
-                <span className="mr-2.5 flex h-8 w-8 items-center justify-center rounded-lg bg-[#E7EEF8] text-[#0C4CA1]">
-                  <User className="h-4 w-4" />
-                </span>
-                My Profile
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className="cursor-pointer rounded-xl px-2.5 py-2 text-[#9B2335] focus:bg-[#FDECEC] focus:text-[#9B2335]"
-                onClick={handleSignOut}
-              >
-                <span className="mr-2.5 flex h-8 w-8 items-center justify-center rounded-lg bg-[#FDECEC] text-[#9B2335]">
-                  <LogOut className="h-4 w-4" />
-                </span>
-                Sign Out
-              </DropdownMenuItem>
+
+              <div className="bg-white px-1.5 py-1.5 dark:bg-[#151F30]">
+                <DropdownMenuItem
+                  onClick={() => navigate("/profile")}
+                  className={cn(
+                    "cursor-pointer gap-2.5 rounded-lg px-2 py-2 text-sm font-medium text-[#1E293B] dark:text-[#F1F5F9]",
+                    "transition-colors duration-150",
+                    "focus:bg-[#EAF2FC] focus:text-[#1E293B]",
+                    "data-[highlighted]:bg-[#EAF2FC] data-[highlighted]:text-[#1E293B]",
+                    "dark:focus:bg-[#1B304D] dark:focus:text-[#F1F5F9]",
+                    "dark:data-[highlighted]:bg-[#1B304D] dark:data-[highlighted]:text-[#F1F5F9]",
+                    "motion-reduce:transition-none",
+                  )}
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#EAF2FC] dark:bg-[#1B304D]">
+                    <User className="h-4 w-4 text-[#0C4DA1] dark:text-[#70ADFF]" aria-hidden />
+                  </span>
+                  <span className="flex-1">My Profile</span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-[#64748B] dark:text-[#A9B8CC]" aria-hidden />
+                </DropdownMenuItem>
+              </div>
+
+              <DropdownMenuSeparator className="mx-0 my-0 bg-[#E2E8F0] dark:bg-[#2C3B50]" />
+
+              <div className="bg-white px-1.5 py-1.5 dark:bg-[#151F30]">
+                <DropdownMenuItem
+                  onClick={handleSignOut}
+                  className={cn(
+                    "cursor-pointer gap-2.5 rounded-lg px-2 py-2 text-sm font-medium text-rose-700 dark:text-rose-300",
+                    "transition-colors duration-150",
+                    "focus:bg-rose-50 focus:text-rose-700",
+                    "data-[highlighted]:bg-rose-50 data-[highlighted]:text-rose-700",
+                    "dark:focus:bg-rose-950/40 dark:focus:text-rose-300",
+                    "dark:data-[highlighted]:bg-rose-950/40 dark:data-[highlighted]:text-rose-300",
+                    "motion-reduce:transition-none",
+                  )}
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-rose-50 dark:bg-rose-950/40">
+                    <LogOut className="h-4 w-4" aria-hidden />
+                  </span>
+                  Sign Out
+                </DropdownMenuItem>
+              </div>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

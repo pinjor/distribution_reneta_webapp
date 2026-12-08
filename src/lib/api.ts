@@ -1,4 +1,5 @@
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost/api';
+// Prefer same-origin /api (nginx). Absolute URLs still work when set via VITE_API_URL.
+const API_URL = import.meta.env.VITE_API_URL || '/api';
 
 const buildQuery = (params?: Record<string, any>): string => {
   if (!params || Object.keys(params).length === 0) return "";
@@ -9,6 +10,22 @@ const buildQuery = (params?: Record<string, any>): string => {
   });
   const queryString = searchParams.toString();
   return queryString ? `?${queryString}` : "";
+};
+
+/** FastAPI returns `detail` as a string, or as a list of {loc, msg} for validation (422) errors. */
+const formatErrorDetail = (detail: unknown): string | undefined => {
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    const parts = detail
+      .map((item: any) => {
+        if (!item || typeof item !== "object") return String(item ?? "");
+        const field = Array.isArray(item.loc) ? item.loc.filter((p: unknown) => p !== "body" && p !== "query").join(".") : "";
+        return field ? `${field}: ${item.msg}` : item.msg;
+      })
+      .filter(Boolean);
+    return parts.length ? parts.join("; ") : undefined;
+  }
+  return undefined;
 };
 
 class ApiClient {
@@ -31,55 +48,56 @@ class ApiClient {
     return headers;
   }
 
-  private async request(endpoint: string, options: RequestInit = {}): Promise<any> {
+  /** Send a request and throw a readable Error for any non-2xx response. Returns the raw Response. */
+  private async send(endpoint: string, options: RequestInit = {}): Promise<Response> {
     const url = `${this.baseUrl}${endpoint}`;
-    const config: RequestInit = {
-      ...options,
-      headers: {
-        ...this.getAuthHeaders(),
-        ...options.headers,
-      },
+    const headers: Record<string, string> = {
+      ...(this.getAuthHeaders() as Record<string, string>),
+      ...((options.headers as Record<string, string>) || {}),
     };
+    // The browser sets the multipart boundary itself.
+    if (typeof FormData !== "undefined" && options.body instanceof FormData) delete headers["Content-Type"];
+    const config: RequestInit = { ...options, headers };
 
     try {
       const response = await fetch(url, config);
       
       if (!response.ok) {
         if (response.status === 401) {
-          localStorage.removeItem("token");
-          sessionStorage.removeItem("token");
-          localStorage.removeItem("user");
-          if (typeof window !== "undefined" && !window.location.pathname.includes("/login")) {
+          let authMessage = "Authentication required";
+          try {
+            const contentType = response.headers.get("Content-Type") || "";
+            if (contentType.includes("application/json")) {
+              const body = await response.json();
+              if (typeof body?.detail === "string" && body.detail.trim()) {
+                authMessage = body.detail;
+              }
+            }
+          } catch {
+            // keep default message
+          }
+
+          const onAuthPage =
+            typeof window !== "undefined" &&
+            (window.location.pathname.includes("/login") ||
+              window.location.pathname.includes("/signup"));
+
+          // Don't wipe / bounce mid-login; still clear stale session elsewhere
+          if (!onAuthPage) {
+            localStorage.removeItem("token");
+            sessionStorage.removeItem("token");
+            localStorage.removeItem("user");
             window.location.href = "/login";
           }
-          throw new Error("Authentication required");
+
+          const authError = new Error(authMessage);
+          (authError as any).status = 401;
+          throw authError;
         }
         if (response.status === 403) {
-          const error = new Error("You do not have permission to perform this action");
-          (error as any).status = 403;
-          throw error;
-        }
-        if (response.status === 409) {
-          let conflict = "This document cannot be updated";
-          try {
-            const body = await response.json();
-            const detail = body?.detail;
-            conflict =
-              typeof detail === "string"
-                ? detail
-                : typeof detail?.message === "string"
-                  ? detail.message
-                  : conflict;
-            const error = new Error(conflict);
-            (error as any).status = 409;
-            (error as any).details = body;
-            throw error;
-          } catch (inner: any) {
-            if (inner?.status === 409) throw inner;
-            const error = new Error(conflict);
-            (error as any).status = 409;
-            throw error;
-          }
+          const forbidden = new Error("You do not have permission to perform this action");
+          (forbidden as any).status = 403;
+          throw forbidden;
         }
 
         let message = `Request failed with status ${response.status}`;
@@ -89,29 +107,10 @@ class ApiClient {
           if (contentType.includes("application/json")) {
             const body = await response.json();
             errorDetails = body;
-            const detail = body?.detail;
-            const formatValidationMsg = (entry: any) =>
-              String(entry?.msg || "")
-                .replace(/^Value error,\s*/i, "")
-                .trim();
-            message =
-              typeof detail === "string"
-                ? detail
-                : typeof detail?.message === "string"
-                  ? detail.message
-                  : Array.isArray(detail)
-                    ? detail.map(formatValidationMsg).filter(Boolean).join("; ") || JSON.stringify(detail)
-                    : body?.message || body?.error || (detail ? JSON.stringify(detail) : JSON.stringify(body)) || message;
+            message = formatErrorDetail(body?.detail) || body?.message || body?.error || JSON.stringify(body) || message;
           } else {
             const text = await response.text();
-            if (text && /<\s*html/i.test(text)) {
-              message =
-                response.status === 502 || response.status === 503 || response.status === 504
-                  ? "This service is unavailable (bad gateway). Retry after the Opening Stock API is running."
-                  : `Request failed with status ${response.status}`;
-            } else if (text) {
-              message = text;
-            }
+            if (text) message = text;
           }
         } catch (parseError) {
           console.warn("Failed to parse error response", parseError);
@@ -123,16 +122,65 @@ class ApiClient {
         console.error(`API Error [${response.status}]:`, errorDetails || message);
         throw error;
       }
-      const contentType = response.headers.get("Content-Type") || "";
-      if (contentType.includes("application/json")) {
-        return await response.json();
-      }
-      return await response.text();
+      return response;
     } catch (error: any) {
       console.error('API request failed:', error);
       
       throw error;
     }
+  }
+
+  private async request(endpoint: string, options: RequestInit = {}): Promise<any> {
+    const response = await this.send(endpoint, options);
+    const contentType = response.headers.get("Content-Type") || "";
+    if (contentType.includes("application/json")) {
+      return await response.json();
+    }
+    return await response.text();
+  }
+
+  /**
+   * Download a file (PDF, CSV) through the same auth and error handling as every other call,
+   * and save it with `filename` (the server's Content-Disposition name wins when present).
+   */
+  async download(
+    endpoint: string,
+    filename: string,
+    options: { method?: "GET" | "POST"; body?: any } = {},
+  ): Promise<void> {
+    const response = await this.send(endpoint, {
+      method: options.method || "GET",
+      ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+    });
+    const disposition = response.headers.get("Content-Disposition") || "";
+    const match = /filename*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
+    const name = match ? decodeURIComponent(match[1]) : filename;
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
+  }
+
+  /** Upload one file as multipart form data (field "file"). */
+  async upload(endpoint: string, file: File): Promise<any> {
+    const form = new FormData();
+    form.append("file", file);
+    return this.request(endpoint, { method: "POST", body: form });
+  }
+
+  /** Open a signed-in-only file (e.g. a deposit slip at /api/files/...) in a new tab. */
+  async openFile(url: string): Promise<void> {
+    const endpoint = url.startsWith("/api/") ? url.slice(4) : url;
+    const response = await this.send(endpoint, { method: "GET" });
+    const blob = await response.blob();
+    const objectUrl = window.URL.createObjectURL(blob);
+    window.open(objectUrl, "_blank", "noopener");
+    window.setTimeout(() => window.URL.revokeObjectURL(objectUrl), 60_000);
   }
 
   async get(endpoint: string): Promise<any> {
@@ -168,7 +216,9 @@ export const apiEndpoints = {
     signup: (data: any) => api.post('/auth/signup', data),
     me: () => api.get('/auth/me'),
     logout: () => api.post('/auth/logout', {}),
-    refresh: () => api.post('/auth/refresh'),
+    refresh: () => api.post('/auth/refresh', {}),
+    permissions: () => api.get('/auth/permissions'),
+    changePassword: (data: { current_password: string; new_password: string }) => api.post('/auth/change-password', data),
   },
   
   // Dashboard
@@ -199,12 +249,12 @@ export const apiEndpoints = {
     create: (data: any) => api.post('/employees', data),
     update: (id: number, data: any) => api.put(`/employees/${id}`, data),
     delete: (id: number) => api.delete(`/employees/${id}`),
+    setPassword: (id: number, newPassword: string) => api.post(`/employees/${id}/set-password`, { new_password: newPassword }),
+    roles: () => api.get('/employees/roles'),
   },
   
   customers: {
     getAll: () => api.get('/customers'),
-    getById: (id: number) => api.get(`/customers/${id}`),
-    getByCode: (code: string) => api.get(`/customers/code/${code}`),
     create: (data: any) => api.post('/customers', data),
     update: (id: number, data: any) => api.put(`/customers/${id}`, data),
     delete: (id: number) => api.delete(`/customers/${id}`),
@@ -212,18 +262,9 @@ export const apiEndpoints = {
   
   vendors: {
     getAll: () => api.get('/vendors'),
-    getById: (id: number) => api.get(`/vendors/${id}`),
     create: (data: any) => api.post('/vendors', data),
     update: (id: number, data: any) => api.put(`/vendors/${id}`, data),
     delete: (id: number) => api.delete(`/vendors/${id}`),
-  },
-
-  doctors: {
-    getAll: (params?: Record<string, any>) => api.get(`/doctors${buildQuery(params)}`),
-    getById: (id: number) => api.get(`/doctors/${id}`),
-    create: (data: any) => api.post('/doctors', data),
-    update: (id: number, data: any) => api.put(`/doctors/${id}`, data),
-    delete: (id: number) => api.delete(`/doctors/${id}`),
   },
 
   chemistShops: {
@@ -233,9 +274,17 @@ export const apiEndpoints = {
     update: (id: number, data: any) => api.put(`/chemist-shops/${id}`, data),
     delete: (id: number) => api.delete(`/chemist-shops/${id}`),
   },
+
+  doctors: {
+    getAll: (params?: Record<string, any>) => api.get(`/doctors${buildQuery(params)}`),
+    getById: (id: number) => api.get(`/doctors/${id}`),
+    create: (data: any) => api.post('/doctors', data),
+    update: (id: number, data: any) => api.put(`/doctors/${id}`, data),
+    delete: (id: number) => api.delete(`/doctors/${id}`),
+  },
   
   products: {
-    getAll: () => api.get('/products'),
+    getAll: (params?: Record<string, any>) => api.get(`/products${buildQuery(params)}`),
     getById: (id: number) => api.get(`/products/${id}`),
     create: (data: any) => api.post('/products', data),
     update: (id: number, data: any) => api.put(`/products/${id}`, data),
@@ -243,11 +292,7 @@ export const apiEndpoints = {
   },
   
   shippingPoints: {
-    getAll: (params?: Record<string, any>) => api.get(`/shipping-points${buildQuery(params)}`),
-    getById: (id: number) => api.get(`/shipping-points/${id}`),
-    create: (data: any) => api.post('/shipping-points', data),
-    update: (id: number, data: any) => api.put(`/shipping-points/${id}`, data),
-    delete: (id: number) => api.delete(`/shipping-points/${id}`),
+    getAll: () => api.get('/shipping-points'),
   },
   
   routeShippingPoints: {
@@ -262,7 +307,7 @@ export const apiEndpoints = {
   },
   
   uoms: {
-    getAll: () => api.get('/uoms'),
+    getAll: (params?: Record<string, any>) => api.get(`/uoms${buildQuery(params)}`),
     getById: (id: number) => api.get(`/uoms/${id}`),
     create: (data: any) => api.post('/uoms', data),
     update: (id: number, data: any) => api.put(`/uoms/${id}`, data),
@@ -270,7 +315,7 @@ export const apiEndpoints = {
   },
   
   primaryPackagings: {
-    getAll: () => api.get('/primary-packagings'),
+    getAll: (params?: Record<string, any>) => api.get(`/primary-packagings${buildQuery(params)}`),
     getById: (id: number) => api.get(`/primary-packagings/${id}`),
     create: (data: any) => api.post('/primary-packagings', data),
     update: (id: number, data: any) => api.put(`/primary-packagings/${id}`, data),
@@ -278,7 +323,7 @@ export const apiEndpoints = {
   },
   
   priceSetups: {
-    getAll: () => api.get('/price-setups'),
+    getAll: (params?: Record<string, any>) => api.get(`/price-setups${buildQuery(params)}`),
     getById: (id: number) => api.get(`/price-setups/${id}`),
     create: (data: any) => api.post('/price-setups', data),
     update: (id: number, data: any) => api.put(`/price-setups/${id}`, data),
@@ -286,7 +331,12 @@ export const apiEndpoints = {
   },
   
   roleMasters: {
-    getAll: (roleType?: string) => api.get(roleType ? `/role-masters/?role_type=${roleType}` : '/role-masters/'),
+    getAll: (roleTypeOrParams?: string | Record<string, any>) => {
+      if (typeof roleTypeOrParams === "string") {
+        return api.get(`/role-masters/${buildQuery({ role_type: roleTypeOrParams })}`);
+      }
+      return api.get(`/role-masters/${buildQuery(roleTypeOrParams)}`);
+    },
     getById: (id: number) => api.get(`/role-masters/${id}`),
     create: (data: any) => api.post('/role-masters/', data),
     update: (id: number, data: any) => api.put(`/role-masters/${id}`, data),
@@ -303,6 +353,8 @@ export const apiEndpoints = {
     getById: (id: number | string) => api.get(`/orders/${id}`),
     create: (data: any) => api.post('/orders', data),
     update: (id: number | string, data: any) => api.put(`/orders/${id}`, data),
+    cancel: (id: number | string, reason: string) =>
+      api.post(`/orders/${id}/transition-status`, { event_code: 'CANCEL', reason }),
     submit: (id: number | string) => api.post(`/orders/${id}/submit`, {}),
     validate: (data: any) => api.post('/orders/validate', data),
     delete: (id: number | string) => api.delete(`/orders/${id}`),
@@ -316,28 +368,27 @@ export const apiEndpoints = {
     assignRouteWise: (data: any) => api.post('/orders/route-wise/assign', data),
     validateRouteWise: (data: any) => api.post('/orders/route-wise/validate', data),
     getAssigned: (params?: Record<string, any>) => api.get(`/orders/assigned${buildQuery(params)}`),
-    updateAssignedStatus: (id: number, data: any) => api.put(`/orders/assigned/${id}/status`, data),
     createAssignedFromBarcodes: (data: { memo_numbers: string[]; employee_id: number; vehicle_id: number }) => 
       api.post('/orders/assigned/from-barcodes', data),
-    approveDelivery: (data: { loading_number: string; memos: Array<{ memo_number: string; delivered_quantity: number; returned_quantity: number }> }) => 
+    approveDelivery: (data: {
+      loading_number: string;
+      memos: Array<{
+        memo_number: string;
+        delivered_quantity: number;
+        returned_quantity: number;
+        items?: Array<{ order_item_id: number; delivered_quantity: number }>;
+        outcome?: "POSTPONED" | "NOT_DELIVERED";
+        reason?: string;
+      }>;
+    }) => 
       api.post('/orders/assigned/approve-delivery', data),
+    rejectDelivery: (data: { loading_number: string; reason: string }) =>
+      api.post('/orders/assigned/reject-delivery', data),
     getMISReport: (params?: Record<string, any>) => api.get(`/orders/mis-report${buildQuery(params)}`),
     getMISReportDetail: (memoId: number | string) => api.get(`/orders/mis-report/${memoId}`),
     getRemainingCashList: (params?: Record<string, any>) => api.get(`/orders/remaining-cash-list${buildQuery(params)}`),
     collectRemainingCash: (loadingNumber: string, payload?: any) => api.post(`/orders/remaining-cash/collect/${loadingNumber}`, payload || {}),
     approveCollectionByLoading: (loadingNumber: string) => api.post(`/orders/collection-approval/approve-loading/${loadingNumber}`, {}),
-  },
-
-  openingStock: {
-    summary: () => api.get("/opening-stock/summary"),
-    getAll: (params?: Record<string, any>) => api.get(`/opening-stock${buildQuery(params)}`),
-    getById: (id: number | string) => api.get(`/opening-stock/${id}`),
-    history: (id: number | string) => api.get(`/opening-stock/${id}/history`),
-    create: (data: any) => api.post("/opening-stock", data),
-    update: (id: number | string, data: any) => api.patch(`/opening-stock/${id}`, data),
-    submit: (id: number | string) => api.post(`/opening-stock/${id}/submit`, {}),
-    approve: (id: number | string) => api.post(`/opening-stock/${id}/approve`, {}),
-    reject: (id: number | string, reason: string) => api.post(`/opening-stock/${id}/reject`, { reason }),
   },
 
   productReceipts: {
@@ -350,26 +401,25 @@ export const apiEndpoints = {
     report: (id: number | string) => api.get(`/product-receipts/${id}/report`),
   },
 
-  draftModules: {
-    capabilities: () => api.get("/draft-modules/capabilities"),
+  deliveryReturns: {
+    getAll: (params?: Record<string, any>) => api.get(`/delivery-returns${buildQuery(params)}`),
+    verify: (id: number | string, data: { received_quantity?: number; remarks?: string }) =>
+      api.post(`/delivery-returns/${id}/verify`, data),
   },
 
-  sampleGiftDeliveries: {
-    getAll: (params?: Record<string, any>) => api.get(`/sample-gift-deliveries${buildQuery(params)}`),
-    getById: (id: number | string) => api.get(`/sample-gift-deliveries/${id}`),
-    create: (data: any) => api.post('/sample-gift-deliveries', data),
-    update: (id: number | string, data: any) => api.put(`/sample-gift-deliveries/${id}`, data),
-  },
-
-  exportDeliveries: {
-    getAll: (params?: Record<string, any>) => api.get(`/export-deliveries${buildQuery(params)}`),
-    getById: (id: number | string) => api.get(`/export-deliveries/${id}`),
-    create: (data: any) => api.post('/export-deliveries', data),
-    update: (id: number | string, data: any) => api.put(`/export-deliveries/${id}`, data),
+  // Sample/gift and export: stock out with no sale. Approve moves the stock (earliest expiry first).
+  stockOut: {
+    getAll: (deliveryType: "SAMPLE_GIFT" | "EXPORT", params?: Record<string, any>) =>
+      api.get(`/stock-out${buildQuery({ ...(params || {}), delivery_type: deliveryType })}`),
+    getById: (id: number | string) => api.get(`/stock-out/${id}`),
+    create: (data: any) => api.post('/stock-out', data),
+    approve: (id: number | string) => api.post(`/stock-out/${id}/approve`, {}),
+    deliver: (id: number | string) => api.post(`/stock-out/${id}/deliver`, {}),
+    cancel: (id: number | string, reason: string) => api.post(`/stock-out/${id}/cancel`, { reason }),
   },
 
   orderDeliveries: {
-    getAll: (params?: Record<string, any>) => api.get(`/order-deliveries${buildQuery(params)}`),
+    getAll:(params?: Record<string, any>) => api.get(`/order-deliveries${buildQuery(params)}`),
     getById: (id: number | string) => api.get(`/order-deliveries/${id}`),
     create: (data: any) => api.post('/order-deliveries', data),
     createFromOrder: (orderId: number | string, params?: Record<string, any>) =>
@@ -394,13 +444,14 @@ export const apiEndpoints = {
   },
   
   drivers: {
-    getAll: () => api.get('/drivers'),
+    getAll: (params?: Record<string, any>) => api.get(`/drivers${buildQuery(params)}`),
     create: (data: any) => api.post('/drivers', data),
+    update: (id: number, data: any) => api.put(`/drivers/${id}`, data),
+    delete: (id: number) => api.delete(`/drivers/${id}`),
   },
   
   routes: {
     getAll: () => api.get('/routes'),
-    getById: (id: number) => api.get(`/routes/${id}`),
     create: (data: any) => api.post('/routes', data),
     update: (id: number, data: any) => api.put(`/routes/${id}`, data),
     delete: (id: number) => api.delete(`/routes/${id}`),
@@ -425,6 +476,8 @@ export const apiEndpoints = {
     getAll: () => api.get('/stock/adjustments'),
     create: (data: any) => api.post('/stock/adjustments', data),
     getById: (id: number) => api.get(`/stock/adjustments/${id}`),
+    delete: (id: number) => api.delete(`/stock/adjustments/${id}`),
+    approve: (id: number) => api.post(`/stock/adjustments/${id}/approve`, {}),
   },
   
   stockMaintenance: {
@@ -468,8 +521,9 @@ export const apiEndpoints = {
     getAll: (params?: Record<string, any>) => api.get(`/depot-transfers${buildQuery(params)}`),
     getById: (id: number) => api.get(`/depot-transfers/${id}`),
     create: (data: any) => api.post('/depot-transfers', data),
-    approve: (id: number, approvedBy: number) => api.post(`/depot-transfers/${id}/approve`, { approved_by: approvedBy }),
-    receive: (id: number, receivedBy: number) => api.post(`/depot-transfers/${id}/receive`, { received_by: receivedBy }),
+    // The approver / receiver is the logged-in user (taken from the token by the backend).
+    approve: (id: number) => api.post(`/depot-transfers/${id}/approve`, {}),
+    receive: (id: number) => api.post(`/depot-transfers/${id}/receive`, {}),
   },
   
   billing: {
@@ -478,9 +532,14 @@ export const apiEndpoints = {
       getById: (id: number) => api.get(`/billing/deposits/${id}`),
       create: (data: any) => api.post('/billing/deposits', data),
       update: (id: number, data: any) => api.put(`/billing/deposits/${id}`, data),
-      approve: (id: number, approverId: number) => api.post(`/billing/deposits/${id}/approve?approver_id=${approverId}`, {}),
-      receiveRemaining: (id: number, amount: number, receivedBy: number, notes?: string) => 
-        api.post(`/billing/deposits/${id}/receive-remaining?received_amount=${amount}&received_by=${receivedBy}${notes ? `&receipt_notes=${encodeURIComponent(notes)}` : ''}`, {}),
+      // The approver is the logged-in user (taken from the token by the backend).
+      approve: (id: number) => api.post(`/billing/deposits/${id}/approve`, {}),
+      reject: (id: number) => api.post(`/billing/deposits/${id}/reject`, {}),
+      // Cash this person collected that is not in any deposit yet (the deposit total must equal it).
+      undepositedSummary: (collectionPersonId: number) =>
+        api.get(`/billing/undeposited-summary${buildQuery({ collection_person_id: collectionPersonId })}`),
+      receiveRemaining: (id: number, amount: number, notes?: string) =>
+        api.post(`/billing/deposits/${id}/receive-remaining${buildQuery({ received_amount: amount, receipt_notes: notes })}`, {}),
     },
     transactions: {
       getAll: (params?: Record<string, any>) => api.get(`/billing/transactions${buildQuery(params)}`),
@@ -519,7 +578,7 @@ export const apiEndpoints = {
       assign: (data: any) => api.post('/transport/trips/assign', data),
       update: (id: number, data: any) => api.put(`/transport/trips/${id}`, data),
       delete: (id: number) => api.delete(`/transport/trips/${id}`),
-      backfillFromOrders: () => api.post('/transport/trips/backfill-from-orders'),
+      backfillFromOrders: () => api.post('/transport/trips/backfill-from-orders', {}),
     },
     expenses: {
       getAll: (params?: { route_id?: number; trip_number?: string }) => {
@@ -571,6 +630,8 @@ export const apiEndpoints = {
     get: (id: number) => api.get(`/reconciliation/${id}`),
     createFromAssignment: (loadingNumber: string) => api.post(`/reconciliation/create-from-assignment/${loadingNumber}`, {}),
     verify: (id: number) => api.post(`/reconciliation/${id}/verify`, {}),
+    resolveVariance: (id: number, varianceId: number, note: string) =>
+      api.post(`/reconciliation/${id}/variances/${varianceId}/resolve`, { note }),
     approve: (id: number) => api.post(`/reconciliation/${id}/approve`, {}),
     reject: (id: number, reason: string) => api.post(`/reconciliation/${id}/reject`, { reason }),
     dayEndStatus: (depotId?: number) => api.get(`/reconciliation/day-end-closing/status${depotId ? `?depot_id=${depotId}` : ''}`),
@@ -603,10 +664,45 @@ export const apiEndpoints = {
     retry: (queueId: number) => api.post(`/sync/failures/${queueId}/retry`, {}),
   },
 
+  receivables: {
+    // Outstanding per customer (approved deliveries not fully paid), net of open credit notes.
+    customers: (params?: Record<string, any>) => api.get(`/receivables/customers${buildQuery(params)}`),
+    customerMemos: (customerCode: string) => api.get(`/receivables/customers/${encodeURIComponent(customerCode)}/memos`),
+    creditNotes: (params?: Record<string, any>) => api.get(`/receivables/credit-notes${buildQuery(params)}`),
+    adjustCreditNote: (id: number, note: string) => api.post(`/receivables/credit-notes/${id}/adjust`, { note }),
+  },
+
+  performance: {
+    // Delivery persons' monthly targets with actuals for the month (month = "YYYY-MM").
+    targets: (params?: Record<string, any>) => api.get(`/performance/targets${buildQuery(params)}`),
+    saveTarget: (data: Record<string, any>) => api.put("/performance/targets", data),
+  },
+
+  tracking: {
+    // Last position of each delivery person today, and one person's trail for a day.
+    live: (params?: Record<string, any>) => api.get(`/tracking/live${buildQuery(params)}`),
+    trail: (employeeId: number, params?: Record<string, any>) => api.get(`/tracking/trail/${employeeId}${buildQuery(params)}`),
+  },
+
+  imports: {
+    // Excel/CSV go-live data: validate -> preview -> commit (all-or-nothing).
+    kinds: () => api.get('/imports'),
+    template: (kind: string) => api.download(`/imports/${kind}/template`, `${kind}_template.csv`),
+    preview: (kind: string, file: File) => api.upload(`/imports/${kind}/preview`, file),
+    commit: (kind: string, file: File) => api.upload(`/imports/${kind}/commit`, file),
+  },
+
+  files: {
+    // Deposit slips and photos; returns { url } to store on the record.
+    upload: (kind: "deposit" | "chemist" | "profile", file: File) => api.upload(`/files/${kind}`, file),
+    open: (url: string) => api.openFile(url),
+  },
+
   platformReports: {
     registry: () => api.get('/reports/registry'),
     run: (reportId: string, params?: Record<string, any>) => api.get(`/reports/${reportId}${buildQuery(params)}`),
-    exportCsv: (reportId: string) => `${API_URL}/reports/${reportId}/export`,
+    exportCsv: (reportId: string, params?: Record<string, any>) =>
+      api.download(`/reports/${reportId}/export${buildQuery(params)}`, `${reportId}.csv`),
   },
 
   authPermissions: () => api.get('/auth/permissions'),

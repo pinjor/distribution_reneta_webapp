@@ -1,13 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
-from app.core.deps import require_role
 from app.database import get_db
 from app.models import UOM
 from app.schemas import UOMCreate, UOMUpdate, UOM as UOMSchema
 
 router = APIRouter()
-WRITE_ROLES = require_role("admin", "manager")
 
 def generate_uom_code(db: Session) -> str:
     """Generate a unique UOM code in format UOM-XXXX"""
@@ -41,8 +39,11 @@ def generate_uom_code(db: Session) -> str:
     return code
 
 @router.get("/", response_model=List[UOMSchema])
-def get_uoms(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
-    uoms = db.query(UOM).filter(UOM.is_active == True).offset(skip).limit(limit).all()
+def get_uoms(skip: int = 0, limit: int = 10000, include_inactive: bool = False, db: Session = Depends(get_db)):
+    query = db.query(UOM)
+    if not include_inactive:
+        query = query.filter(UOM.is_active == True)
+    uoms = query.order_by(UOM.name.asc(), UOM.code.asc()).offset(skip).limit(limit).all()
     return uoms
 
 @router.get("/{uom_id}", response_model=UOMSchema)
@@ -53,7 +54,7 @@ def get_uom(uom_id: int, db: Session = Depends(get_db)):
     return uom
 
 @router.post("/", response_model=UOMSchema)
-def create_uom(uom: UOMCreate, db: Session = Depends(get_db), _user=Depends(WRITE_ROLES)):
+def create_uom(uom: UOMCreate, db: Session = Depends(get_db)):
     # Auto-generate code if not provided
     if not uom.code:
         uom.code = generate_uom_code(db)
@@ -70,7 +71,7 @@ def create_uom(uom: UOMCreate, db: Session = Depends(get_db), _user=Depends(WRIT
     return db_uom
 
 @router.put("/{uom_id}", response_model=UOMSchema)
-def update_uom(uom_id: int, uom: UOMUpdate, db: Session = Depends(get_db), _user=Depends(WRITE_ROLES)):
+def update_uom(uom_id: int, uom: UOMUpdate, db: Session = Depends(get_db)):
     db_uom = db.query(UOM).filter(UOM.id == uom_id).first()
     if not db_uom:
         raise HTTPException(status_code=404, detail="UOM not found")
@@ -90,7 +91,7 @@ def update_uom(uom_id: int, uom: UOMUpdate, db: Session = Depends(get_db), _user
     return db_uom
 
 @router.delete("/{uom_id}")
-def delete_uom(uom_id: int, db: Session = Depends(get_db), _user=Depends(WRITE_ROLES)):
+def delete_uom(uom_id: int, db: Session = Depends(get_db)):
     db_uom = db.query(UOM).filter(UOM.id == uom_id).first()
     if not db_uom:
         raise HTTPException(status_code=404, detail="UOM not found")

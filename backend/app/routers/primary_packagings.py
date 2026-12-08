@@ -1,13 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
-from app.core.deps import require_role
 from app.database import get_db
 from app.models import PrimaryPackaging
 from app.schemas import PrimaryPackagingCreate, PrimaryPackagingUpdate, PrimaryPackaging as PrimaryPackagingSchema
 
 router = APIRouter()
-WRITE_ROLES = require_role("admin", "manager")
 
 def generate_primary_packaging_code(db: Session) -> str:
     """Generate a unique PrimaryPackaging code in format PP-XXXX"""
@@ -41,8 +39,11 @@ def generate_primary_packaging_code(db: Session) -> str:
     return code
 
 @router.get("/", response_model=List[PrimaryPackagingSchema])
-def get_primary_packagings(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
-    packagings = db.query(PrimaryPackaging).filter(PrimaryPackaging.is_active == True).offset(skip).limit(limit).all()
+def get_primary_packagings(skip: int = 0, limit: int = 10000, include_inactive: bool = False, db: Session = Depends(get_db)):
+    query = db.query(PrimaryPackaging)
+    if not include_inactive:
+        query = query.filter(PrimaryPackaging.is_active == True)
+    packagings = query.order_by(PrimaryPackaging.name.asc(), PrimaryPackaging.code.asc()).offset(skip).limit(limit).all()
     return packagings
 
 @router.get("/{packaging_id}", response_model=PrimaryPackagingSchema)
@@ -53,7 +54,7 @@ def get_primary_packaging(packaging_id: int, db: Session = Depends(get_db)):
     return packaging
 
 @router.post("/", response_model=PrimaryPackagingSchema)
-def create_primary_packaging(packaging: PrimaryPackagingCreate, db: Session = Depends(get_db), _user=Depends(WRITE_ROLES)):
+def create_primary_packaging(packaging: PrimaryPackagingCreate, db: Session = Depends(get_db)):
     # Auto-generate code if not provided
     if not packaging.code:
         packaging.code = generate_primary_packaging_code(db)
@@ -70,7 +71,7 @@ def create_primary_packaging(packaging: PrimaryPackagingCreate, db: Session = De
     return db_packaging
 
 @router.put("/{packaging_id}", response_model=PrimaryPackagingSchema)
-def update_primary_packaging(packaging_id: int, packaging: PrimaryPackagingUpdate, db: Session = Depends(get_db), _user=Depends(WRITE_ROLES)):
+def update_primary_packaging(packaging_id: int, packaging: PrimaryPackagingUpdate, db: Session = Depends(get_db)):
     db_packaging = db.query(PrimaryPackaging).filter(PrimaryPackaging.id == packaging_id).first()
     if not db_packaging:
         raise HTTPException(status_code=404, detail="PrimaryPackaging not found")
@@ -90,7 +91,7 @@ def update_primary_packaging(packaging_id: int, packaging: PrimaryPackagingUpdat
     return db_packaging
 
 @router.delete("/{packaging_id}")
-def delete_primary_packaging(packaging_id: int, db: Session = Depends(get_db), _user=Depends(WRITE_ROLES)):
+def delete_primary_packaging(packaging_id: int, db: Session = Depends(get_db)):
     db_packaging = db.query(PrimaryPackaging).filter(PrimaryPackaging.id == packaging_id).first()
     if not db_packaging:
         raise HTTPException(status_code=404, detail="PrimaryPackaging not found")

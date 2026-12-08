@@ -184,8 +184,9 @@ export default function OrderDeliveryDetail() {
           const productId = safeNumber(row.product_id ?? row.productId ?? row.product?.id, 0);
           if (!productId) return;
           const rawId = Number(row.id);
-          if (!Number.isFinite(rawId)) return;
-          const entryId = rawId;
+          const entryId = Number.isFinite(rawId)
+            ? rawId
+            : Number(`${productId}${Math.floor(Math.random() * 10000)}`);
           const depotCandidate = safeNumber(row.depot_id ?? row.depotId ?? row.depot?.id, Number.NaN);
           const entry: LedgerEntry = {
             id: entryId,

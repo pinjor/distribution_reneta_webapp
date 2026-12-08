@@ -2,7 +2,7 @@
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.deps import require_auth, require_permission, require_role
@@ -10,7 +10,8 @@ from app.database import get_db
 from app.models import Employee, Order
 from app.models_platform import OrderValidationRun, ValidationRuleConfig
 from app.services.order_validation_service import OrderValidationService
-from app.core.depot_scope import apply_depot_code_filter, hide_order
+from app.core.depot_scope import apply_depot_code_filter, ensure_order_visible
+from app.services.status_service import StatusTransitionService
 
 router = APIRouter()
 
@@ -20,7 +21,8 @@ class BatchValidateRequest(BaseModel):
 
 
 class ApproveExceptionRequest(BaseModel):
-    reason: str
+    # Kept in the audit log: why the order may go ahead.
+    reason: str = Field(..., min_length=3, max_length=500, pattern=r"\S")
 
 
 class RejectValidationRequest(BaseModel):
@@ -42,7 +44,7 @@ def validate_single_order(
     order = db.query(Order).options(joinedload(Order.items)).filter(Order.id == order_id).first()
     if not order:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
-    hide_order(db, user, order, detail="Order not found")
+    ensure_order_visible(db, user, order)
     run = OrderValidationService.validate_order(db, order, user)
     return {"order_id": order_id, "validation_run_id": run.id, "status": run.validation_status.value}
 
@@ -59,8 +61,13 @@ def batch_validate(
         if not order:
             results.append({"order_id": oid, "error": "not found"})
             continue
-        hide_order(db, user, order, detail="Order not found")
-        run = OrderValidationService.validate_order(db, order, user)
+        try:
+            ensure_order_visible(db, user, order)
+            run = OrderValidationService.validate_order(db, order, user)
+        except HTTPException as exc:
+            db.rollback()
+            results.append({"order_id": oid, "error": exc.detail})
+            continue
         results.append({"order_id": oid, "validation_run_id": run.id, "status": run.validation_status.value})
     return {"results": results}
 
@@ -76,8 +83,6 @@ def get_validation_result(
         .filter(OrderValidationRun.order_id == order_id, OrderValidationRun.is_current == True)
         .first()
     )
-    order = db.query(Order).filter(Order.id == order_id).first()
-    hide_order(db, user, order, detail="No validation result")
     if not run:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No validation result")
     return {
@@ -107,7 +112,7 @@ def approve_exception(
     order = db.query(Order).filter(Order.id == order_id).first()
     if not order:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
-    hide_order(db, user, order, detail="Order not found")
+    ensure_order_visible(db, user, order)
     run = OrderValidationService.approve_exception(db, order, user, payload.reason)
     return {"order_id": order_id, "status": run.validation_status.value}
 
@@ -126,11 +131,11 @@ def reject_validation(
     order = db.query(Order).filter(Order.id == order_id).first()
     if not order:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
-    hide_order(db, user, order, detail="Order not found")
+    ensure_order_visible(db, user, order)
+    StatusTransitionService.ensure_allowed(order, "REJECT")
     StockReservationService.release_for_order(db, order_id, user)
-    order.validated = False
     order.validation_status = ValidationStatusEnum.REJECTED.value
-    order.delivery_status = "REJECTED"
+    StatusTransitionService.transition(db, order, "REJECT", user, force=True, reason=payload.reason)
     AuditService.log_rejection(db, "order", str(order_id), user, payload.reason)
     db.commit()
     return {"order_id": order_id, "status": "REJECTED"}

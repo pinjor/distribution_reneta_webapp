@@ -12,19 +12,23 @@ from app.schemas import (
     ProductItemStockDetail as ProductItemStockDetailSchema,
     ProductItemStockDetailCreate
 )
-from app.core.deps import require_permission
-from app.core.depot_scope import apply_depot_id_filter, assign_depot_for_write, coerce_depot_id_param, hide_foreign_depot
+from app.core.deps import require_auth
+from app.core.depot_scope import apply_depot_id_filter, coerce_depot_id_param, ensure_depot_id_visible
+from app.services.stock_movement_service import StockMovementService
+
+# Quantities change only through StockMovementService (receipts, adjustments, transfers, delivery).
+_QUANTITY_FIELDS = ("gross_stock_receive", "issue", "stock_qty", "adjusted_stock_in_qty", "adjusted_stock_out_qty")
 
 router = APIRouter()
 
 @router.get("/", response_model=List[ProductItemStockSchema])
 def get_product_item_stock(
     skip: int = 0,
-    limit: int = 100,
+    limit: int = 10000,
     product_id: Optional[int] = Query(None),
     depot_id: Optional[int] = Query(None),
     db: Session = Depends(get_db),
-    user: Employee = Depends(require_permission("inventory.read")),
+    user: Employee = Depends(require_auth),
 ):
     """Get all product item stock records"""
     query = db.query(ProductItemStock)
@@ -41,28 +45,20 @@ def get_product_item_stock(
     return stock_records
 
 @router.get("/{stock_id}", response_model=ProductItemStockSchema)
-def get_product_item_stock_by_id(
-    stock_id: int,
-    db: Session = Depends(get_db),
-    user: Employee = Depends(require_permission("inventory.read")),
-):
+def get_product_item_stock_by_id(stock_id: int, db: Session = Depends(get_db), user: Employee = Depends(require_auth)):
     """Get a specific product item stock record with details"""
     stock = db.query(ProductItemStock).filter(ProductItemStock.id == stock_id).first()
     if not stock:
         raise HTTPException(status_code=404, detail="Product item stock not found")
-    hide_foreign_depot(user, stock.depot_id)
+    ensure_depot_id_visible(user, stock.depot_id, "Product item stock not found")
     return stock
 
 @router.post("/", response_model=ProductItemStockSchema)
 def create_product_item_stock(
     stock_data: ProductItemStockCreate,
-    db: Session = Depends(get_db),
-    user: Employee = Depends(require_permission("inventory.write")),
+    db: Session = Depends(get_db)
 ):
     """Create a new product item stock record"""
-    stock_data = stock_data.model_copy(update={
-        "depot_id": assign_depot_for_write(user, stock_data.depot_id),
-    })
     # Verify product exists
     product = db.query(Product).filter(Product.id == stock_data.product_id).first()
     if not product:
@@ -77,7 +73,12 @@ def create_product_item_stock(
     if existing:
         raise HTTPException(status_code=400, detail="Stock record already exists for this product and depot")
     
-    stock = ProductItemStock(**stock_data.dict())
+    if stock_data.depot_id is None:
+        raise HTTPException(status_code=400, detail="Depot is required")
+    data = stock_data.dict()
+    for field in _QUANTITY_FIELDS:
+        data[field] = Decimal("0")  # stock is added by receiving batches, never typed in
+    stock = ProductItemStock(**data)
     db.add(stock)
     db.commit()
     db.refresh(stock)
@@ -87,21 +88,24 @@ def create_product_item_stock(
 def update_product_item_stock(
     stock_id: int,
     stock_data: ProductItemStockUpdate,
-    db: Session = Depends(get_db),
-    user: Employee = Depends(require_permission("inventory.write")),
+    db: Session = Depends(get_db)
 ):
     """Update a product item stock record"""
     stock = db.query(ProductItemStock).filter(ProductItemStock.id == stock_id).first()
     if not stock:
         raise HTTPException(status_code=404, detail="Product item stock not found")
-    hide_foreign_depot(user, stock.depot_id)
-    changes = stock_data.model_dump(exclude_unset=True)
-    if "depot_id" in changes:
-        changes["depot_id"] = assign_depot_for_write(user, changes.get("depot_id"))
-        stock_data = stock_data.model_copy(update={"depot_id": changes["depot_id"]})
     
-    for key, value in stock_data.dict().items():
-        setattr(stock, key, value)
+    data = stock_data.dict()
+    changed = [f for f in _QUANTITY_FIELDS if Decimal(str(data.get(f) or 0)) != Decimal(str(getattr(stock, f) or 0))]
+    if changed:
+        raise HTTPException(
+            status_code=400,
+            detail="Stock quantities can only change through receipts, adjustments or transfers",
+        )
+    if data.get("product_id") != stock.product_id or data.get("depot_id") != stock.depot_id:
+        raise HTTPException(status_code=400, detail="Product and depot of a stock record cannot change")
+    stock.product_code = data["product_code"]
+    stock.sku_code = data["sku_code"]
     
     db.commit()
     db.refresh(stock)
@@ -110,14 +114,12 @@ def update_product_item_stock(
 @router.get("/{stock_id}/details", response_model=List[ProductItemStockDetailSchema])
 def get_stock_details(
     stock_id: int,
-    db: Session = Depends(get_db),
-    user: Employee = Depends(require_permission("inventory.read")),
+    db: Session = Depends(get_db)
 ):
     """Get all batch details for a product item stock"""
     stock = db.query(ProductItemStock).filter(ProductItemStock.id == stock_id).first()
     if not stock:
         raise HTTPException(status_code=404, detail="Product item stock not found")
-    hide_foreign_depot(user, stock.depot_id)
     
     return stock.details
 
@@ -125,13 +127,10 @@ def get_stock_details(
 def create_stock_detail(
     stock_id: int,
     detail_data: ProductItemStockDetailCreate,
-    db: Session = Depends(get_db),
-    user: Employee = Depends(require_permission("inventory.write")),
+    db: Session = Depends(get_db)
 ):
     """Create a new batch detail for product item stock"""
     stock = db.query(ProductItemStock).filter(ProductItemStock.id == stock_id).first()
-    if stock:
-        hide_foreign_depot(user, stock.depot_id)
     if not stock:
         raise HTTPException(status_code=404, detail="Product item stock not found")
     
@@ -159,20 +158,20 @@ def create_stock_detail(
     if existing:
         raise HTTPException(status_code=400, detail="Batch already exists for this stock record")
     
-    # Update detail_data with cleaned batch number
-    detail_data_dict = detail_data.dict(exclude={"item_code"})
-    detail_data_dict["batch_no"] = batch_no_clean
-    
-    detail = ProductItemStockDetail(
-        item_code=stock_id,
-        **detail_data_dict
+    if stock.depot_id is None:
+        raise HTTPException(status_code=400, detail="Stock record has no depot")
+    # Opening/received stock goes through the movement service (batch, header and ledger together).
+    detail = StockMovementService.receive(
+        db,
+        product_id=stock.product_id,
+        depot_id=stock.depot_id,
+        batch_no=batch_no_clean,
+        quantity=detail_data.quantity,
+        expiry_date=detail_data.expiry_date,
     )
-    db.add(detail)
-    
-    # Update stock quantities
-    stock.stock_qty += detail.quantity
-    stock.gross_stock_receive += detail.quantity
-    
+    if detail_data.manufacturing_date:
+        detail.manufacturing_date = detail_data.manufacturing_date
+
     db.commit()
     db.refresh(detail)
     return detail
@@ -181,16 +180,13 @@ def create_stock_detail(
 def get_product_stock_summary(
     product_id: int,
     depot_id: Optional[int] = Query(None),
-    db: Session = Depends(get_db),
-    user: Employee = Depends(require_permission("inventory.read")),
+    db: Session = Depends(get_db)
 ):
     """Get stock summary for a product across all depots or specific depot"""
     query = db.query(ProductItemStock).filter(ProductItemStock.product_id == product_id)
-    effective_depot = coerce_depot_id_param(user, depot_id)
-    if effective_depot:
-        query = query.filter(ProductItemStock.depot_id == effective_depot)
-    else:
-        query = apply_depot_id_filter(query, user, ProductItemStock.depot_id)
+    
+    if depot_id:
+        query = query.filter(ProductItemStock.depot_id == depot_id)
     
     stock_records = query.all()
     

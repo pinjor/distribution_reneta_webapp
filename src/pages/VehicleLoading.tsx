@@ -17,6 +17,7 @@ import { apiEndpoints } from "@/lib/api";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { localDateString } from "@/lib/dates";
 
 interface LoadingChallan {
   id: number;
@@ -38,6 +39,7 @@ interface LoadingChallan {
       name: string;
       code: string;
     };
+    items?: Array<{ product_name?: string; name?: string; quantity?: number }>;
   }>;
   created_at?: string;
 }
@@ -83,13 +85,33 @@ export default function VehicleLoading() {
       const challan = challans.find((c) => c.id === challanId);
       if (!challan) return;
 
-      const allInvoices = await apiEndpoints.invoices.getAll();
-      const list = Array.isArray(allInvoices) ? allInvoices : [];
-      const related = list.filter((inv: any) => {
-        const loading = inv.loading_number || inv.loading_no || inv.challan_id;
-        return loading === challan.loading_no || loading === challanId || inv.challan_id === challanId;
+      // Per-customer summary of the challan's memos (values come from the loading itself).
+      const customerGroups: Record<number, any[]> = {};
+      
+      challan.deliveries?.forEach((delivery: any) => {
+        // Assuming delivery has customer info or we need to fetch it
+        const customerId = delivery.customer?.id || delivery.customer_id;
+        if (!customerGroups[customerId]) {
+          customerGroups[customerId] = [];
+        }
+        customerGroups[customerId].push(delivery);
       });
-      setInvoices((prev) => ({ ...prev, [challanId]: related }));
+
+      const customerInvoices: Invoice[]= Object.entries(customerGroups).map(([customerId, deliveries]) => {
+        const totalAmount = deliveries.reduce((sum, d) => sum + Number(d.value || 0), 0);
+        const firstDelivery = deliveries[0];
+        return {
+          id: parseInt(customerId) * 1000 + challanId, // display key only
+          invoice_number: `INV-${challan.loading_no || challan.order_number}-${customerId}`,
+          invoice_date: challan.loading_date || localDateString(),
+          customer_id: parseInt(customerId),
+          customer_name: firstDelivery.customer?.name || `Customer ${customerId}`,
+          amount: totalAmount,
+          status: "Pending",
+        };
+      });
+
+      setInvoices((prev) => ({ ...prev, [challanId]: customerInvoices }));
     } catch (error) {
       console.error("Failed to load invoices", error);
       toast({ title: "Unable to load invoices", variant: "destructive" });
@@ -142,7 +164,7 @@ export default function VehicleLoading() {
         const invoice: Invoice = {
           id: parseInt(customerId) * 1000 + challanId,
           invoice_number: `INV-${challan.loading_no || challan.order_number}-${customerId}-${Date.now()}`,
-          invoice_date: challan.loading_date || new Date().toISOString().split('T')[0],
+          invoice_date: challan.loading_date || localDateString(),
           customer_id: parseInt(customerId),
           customer_name: firstDelivery.customer?.name || `Customer ${customerId}`,
           amount: totalAmount,

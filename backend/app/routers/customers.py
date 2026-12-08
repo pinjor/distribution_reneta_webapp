@@ -1,14 +1,12 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
-from app.core.deps import require_role
 from app.database import get_db
-from app.models import Customer, Invoice, Order, RouteStop, StockIssuance
-from app.models_platform import CustomerCreditBalance
+from app.models import Customer
 from app.schemas import CustomerCreate, Customer as CustomerSchema
+from app.services.master_code_service import assign_code
 
 router = APIRouter()
-WRITE_ROLES = require_role("admin", "manager")
 
 def generate_customer_code(db: Session) -> str:
     """Generate a unique customer code in format CUST-XXXX"""
@@ -60,29 +58,12 @@ def get_customer_by_code(code: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Customer not found")
     return customer
 
-
-@router.get("/{customer_id}", response_model=CustomerSchema)
-def get_customer(customer_id: int, db: Session = Depends(get_db)):
-    customer = db.query(Customer).filter(Customer.id == customer_id).first()
-    if not customer:
-        raise HTTPException(status_code=404, detail="Customer not found")
-    return customer
-
 @router.post("/", response_model=CustomerSchema)
-def create_customer(
-    customer: CustomerCreate,
-    db: Session = Depends(get_db),
-    _user=Depends(WRITE_ROLES),
-):
+def create_customer(customer: CustomerCreate, db: Session = Depends(get_db)):
     customer_data = customer.model_dump()
     
-    # Auto-generate code if not provided
-    if not customer_data.get("code"):
-        customer_data["code"] = generate_customer_code(db)
-    else:
-        # Check if provided code already exists
-        if db.query(Customer).filter(Customer.code == customer_data["code"]).first():
-            raise HTTPException(status_code=400, detail=f"Customer with code {customer_data['code']} already exists")
+    # Empty or taken auto code (CUST-NNNN): the next free one. A typed custom code must be unique.
+    customer_data["code"] = assign_code(db, Customer.code, "CUST", customer_data.get("code"), "Customer")
 
     if not customer_data.get("sold_to_party"):
         customer_data["sold_to_party"] = customer_data.get("address")
@@ -94,12 +75,7 @@ def create_customer(
     return db_customer
 
 @router.put("/{customer_id}", response_model=CustomerSchema)
-def update_customer(
-    customer_id: int,
-    customer: CustomerCreate,
-    db: Session = Depends(get_db),
-    _user=Depends(WRITE_ROLES),
-):
+def update_customer(customer_id: int, customer: CustomerCreate, db: Session = Depends(get_db)):
     db_customer = db.query(Customer).filter(Customer.id == customer_id).first()
     if not db_customer:
         raise HTTPException(status_code=404, detail="Customer not found")
@@ -126,38 +102,24 @@ def update_customer(
     return db_customer
 
 @router.delete("/{customer_id}")
-def delete_customer(
-    customer_id: int,
-    db: Session = Depends(get_db),
-    _user=Depends(WRITE_ROLES),
-):
+def delete_customer(customer_id: int, db: Session = Depends(get_db)):
     db_customer = db.query(Customer).filter(Customer.id == customer_id).first()
     if not db_customer:
         raise HTTPException(status_code=404, detail="Customer not found")
-    refs = [
-        (db.query(Invoice).filter(Invoice.customer_id == customer_id).first(), "invoices"),
-        (db.query(StockIssuance).filter(StockIssuance.customer_id == customer_id).first(), "stock issuances"),
-        (db.query(RouteStop).filter(RouteStop.customer_id == customer_id).first(), "route stops"),
-        (
-            db.query(CustomerCreditBalance).filter(CustomerCreditBalance.customer_id == customer_id).first(),
-            "credit balances",
-        ),
-        (
-            db.query(Order)
-            .filter(
-                (Order.customer_id == str(customer_id))
-                | (Order.customer_id == (db_customer.code or ""))
-            )
-            .first(),
-            "orders",
-        ),
-    ]
-    for row, label in refs:
-        if row is not None:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail=f"Cannot delete customer: it is referenced by {label}",
-            )
+
+    # A customer with orders is deactivated, never deleted (their memos and dues must stay readable).
+    from sqlalchemy import or_
+    from app.models import Order
+
+    has_orders = db.query(Order.id).filter(
+        or_(Order.customer_code == db_customer.code, Order.customer_id == db_customer.code,
+            Order.customer_id == str(db_customer.id))
+    ).first() is not None
+    if has_orders:
+        db_customer.is_active = False
+        db.commit()
+        return {"message": "Customer has orders, so it was deactivated instead of deleted", "deactivated": True}
+
     db.delete(db_customer)
     db.commit()
     return {"message": "Customer deleted successfully"}

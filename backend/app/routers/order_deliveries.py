@@ -9,7 +9,7 @@ from sqlalchemy import asc
 from app.database import get_db
 from app import models, schemas
 from app.core.deps import require_auth
-from app.core.depot_scope import apply_depot_code_filter, hide_order
+from app.core.depot_scope import apply_depot_code_filter
 from app.services.order_lifecycle_service import build_order_lifecycle_steps
 
 router = APIRouter()
@@ -150,19 +150,17 @@ def build_delivery_items(
                 status="Allocated",
             )
             delivery_items.append(new_item)
-            ledger.available_quantity = float(ledger.available_quantity or 0) - allocated_qty
-            ledger.reserved_quantity = float(ledger.reserved_quantity or 0) + allocated_qty
+            # Planning only: stock is reserved by order validation and moved by StockMovementService.
+            # This legacy screen must not change the stock ledger.
             remaining -= allocated_qty
 
     return delivery_items
 
 
-def get_delivery(db: Session, delivery_id: int, user: models.Employee) -> models.OrderDelivery:
+def get_delivery(db: Session, delivery_id: int) -> models.OrderDelivery:
     delivery = db.query(models.OrderDelivery).filter(models.OrderDelivery.id == delivery_id).first()
     if not delivery:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Delivery order not found")
-    order = db.query(models.Order).filter(models.Order.id == delivery.order_id).first()
-    hide_order(db, user, order, detail="Delivery order not found", missing_ok=False)
     return delivery
 
 
@@ -211,13 +209,12 @@ def list_order_deliveries(
 
 
 @router.get("/{delivery_id}", response_model=schemas.OrderDelivery)
-def retrieve_order_delivery(
-    delivery_id: int,
-    db: Session = Depends(get_db),
-    user: models.Employee = Depends(require_auth),
-) -> schemas.OrderDelivery:
+def retrieve_order_delivery(delivery_id: int, db: Session = Depends(get_db), user: models.Employee = Depends(require_auth)) -> schemas.OrderDelivery:
     from sqlalchemy.orm import joinedload
-    delivery = get_delivery(db, delivery_id, user)
+    from app.core.depot_scope import order_visible_to
+    delivery = db.query(models.OrderDelivery).options(joinedload(models.OrderDelivery.order)).filter(models.OrderDelivery.id == delivery_id).first()
+    if not delivery or (delivery.order is not None and not order_visible_to(db, user, delivery.order)):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Delivery order not found")
     # Include order_number in response
     delivery_dict = schemas.OrderDelivery.model_validate(delivery).model_dump()
     delivery_dict["order_number"] = delivery.order.order_number if delivery.order else None
@@ -225,12 +222,7 @@ def retrieve_order_delivery(
 
 
 @router.post("/from-order/{identifier}", response_model=schemas.OrderDelivery, status_code=status.HTTP_201_CREATED)
-def create_from_order(
-    identifier: str,
-    delivery_date: Optional[date] = None,
-    db: Session = Depends(get_db),
-    user: models.Employee = Depends(require_auth),
-) -> schemas.OrderDelivery:
+def create_from_order(identifier: str, delivery_date: Optional[date] = None, db: Session = Depends(get_db)) -> schemas.OrderDelivery:
     order: Optional[models.Order] = None
     if identifier.isdigit():
         order = db.query(models.Order).filter(models.Order.id == int(identifier)).first()
@@ -246,7 +238,6 @@ def create_from_order(
             order = delivery.order
     if not order:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
-    hide_order(db, user, order, detail="Order not found")
     delivery_number = generate_delivery_number()
     customer = None
     if order.customer_code:
@@ -268,13 +259,7 @@ def create_from_order(
 
 
 @router.post("", response_model=schemas.OrderDelivery, status_code=status.HTTP_201_CREATED)
-def create_order_delivery(
-    payload: schemas.OrderDeliveryCreate,
-    db: Session = Depends(get_db),
-    user: models.Employee = Depends(require_auth),
-) -> schemas.OrderDelivery:
-    parent = db.query(models.Order).filter(models.Order.id == payload.order_id).first()
-    hide_order(db, user, parent, detail="Order not found", missing_ok=False)
+def create_order_delivery(payload: schemas.OrderDeliveryCreate, db: Session = Depends(get_db)) -> schemas.OrderDelivery:
     delivery_number = payload.delivery_number or generate_delivery_number()
     delivery = models.OrderDelivery(
         order_id=payload.order_id,
@@ -318,13 +303,8 @@ def create_order_delivery(
 
 
 @router.put("/{delivery_id}", response_model=schemas.OrderDelivery)
-def update_order_delivery(
-    delivery_id: int,
-    payload: schemas.OrderDeliveryUpdate,
-    db: Session = Depends(get_db),
-    user: models.Employee = Depends(require_auth),
-) -> schemas.OrderDelivery:
-    delivery = get_delivery(db, delivery_id, user)
+def update_order_delivery(delivery_id: int, payload: schemas.OrderDeliveryUpdate, db: Session = Depends(get_db)) -> schemas.OrderDelivery:
+    delivery = get_delivery(db, delivery_id)
 
     for field, value in payload.model_dump(exclude={"items"}, exclude_unset=True).items():
         setattr(delivery, field, value)
@@ -369,32 +349,16 @@ def update_order_delivery(
 
 
 @router.delete("/{delivery_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_order_delivery(
-    delivery_id: int,
-    db: Session = Depends(get_db),
-    user: models.Employee = Depends(require_auth),
-) -> None:
-    delivery = get_delivery(db, delivery_id, user)
-    for item in delivery.items:
-        ledger = (
-            db.query(models.StockLedger)
-            .filter(models.StockLedger.product_id == item.product_id, models.StockLedger.batch == item.batch_number)
-            .first()
-        )
-        if ledger:
-            ledger.available_quantity = float(ledger.available_quantity or 0) + float(item.delivery_quantity or 0)
-            ledger.reserved_quantity = max(0.0, float(ledger.reserved_quantity or 0) - float(item.delivery_quantity or 0))
+def delete_order_delivery(delivery_id: int, db: Session = Depends(get_db)) -> None:
+    delivery = get_delivery(db, delivery_id)
+    # Delivery orders never moved stock (see build_delivery_items), so deleting one changes no stock.
     db.delete(delivery)
     db.commit()
 
 
 @router.post("/{delivery_id}/advance", response_model=schemas.OrderDelivery)
-def advance_delivery_status(
-    delivery_id: int,
-    db: Session = Depends(get_db),
-    user: models.Employee = Depends(require_auth),
-) -> schemas.OrderDelivery:
-    delivery = get_delivery(db, delivery_id, user)
+def advance_delivery_status(delivery_id: int, db: Session = Depends(get_db)) -> schemas.OrderDelivery:
+    delivery = get_delivery(db, delivery_id)
     order = [
         models.DeliveryStatusEnum.DRAFT,
         models.DeliveryStatusEnum.PACKING,
@@ -416,11 +380,7 @@ def advance_delivery_status(
 
 
 @router.get("/tracking/{identifier}", response_model=schemas.DeliveryTrackingResponse)
-def track_order(
-    identifier: str,
-    db: Session = Depends(get_db),
-    user: models.Employee = Depends(require_auth),
-) -> schemas.DeliveryTrackingResponse:
+def track_order(identifier: str, db: Session = Depends(get_db)) -> schemas.DeliveryTrackingResponse:
     order: Optional[models.Order] = None
     delivery: Optional[models.OrderDelivery] = None
 
@@ -436,7 +396,6 @@ def track_order(
             order = delivery.order
     if not order:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
-    hide_order(db, user, order, detail="Order not found")
 
     if not delivery:
         delivery = (
