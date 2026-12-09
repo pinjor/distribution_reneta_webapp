@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { PackagePlus, Plus, Trash2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -166,6 +167,7 @@ export default function OpeningStockForm() {
 
   return (
     <main className="p-6 space-y-6">
+      <PageHeader title={id ? "Edit Opening Stock" : "New Opening Stock"} subtitle="Enter each product, batch, expiry and quantity, then submit for approval" icon={PackagePlus} />
       <Card className={cardClass}>
         <CardHeader className="pb-4">
           <CardTitle className="flex items-center gap-3 text-lg font-semibold">
@@ -173,9 +175,9 @@ export default function OpeningStockForm() {
               <PackagePlus className="h-4 w-4" />
             </div>
             <div>
-              <span className="block text-[#0C4CA1]">{id ? "Edit Opening Stock Draft" : "New Opening Stock Request"}</span>
+              <span className="block text-[#0C4CA1]">Request details</span>
               <span className="text-sm font-normal text-[#2C4A73]">
-                Drafts do not change available, reserved, or physical stock.
+                A draft does not change stock. Stock is posted only when an administrator approves.
               </span>
             </div>
           </CardTitle>

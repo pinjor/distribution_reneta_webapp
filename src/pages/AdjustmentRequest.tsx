@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Search, Printer, Trash2, CheckCircle } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -246,6 +247,7 @@ export default function AdjustmentRequest() {
 
   return (
     <div className="space-y-6 p-6">
+      <PageHeader title="Approve Adjustments" subtitle="Approve or delete pending stock adjustments" icon={CheckCircle} />
       {/* Filter Section */}
       <Card className="card-elevated overflow-hidden border border-[#D5E1F2] bg-white shadow-[0_16px_40px_-28px_rgba(12,76,161,0.45)]">
         <CardHeader className="pb-4">
@@ -254,9 +256,9 @@ export default function AdjustmentRequest() {
               <CheckCircle className="h-4 w-4" />
             </div>
             <div>
-              <span className="block text-[#0C4CA1]">Stock Adjustment Work List</span>
+              <span className="block text-[#0C4CA1]">Find adjustments</span>
               <span className="text-sm font-normal text-[#2C4A73]">
-                Review, search, and submit stock adjustment requests.
+                Filter by store, date or voucher number.
               </span>
             </div>
           </CardTitle>

@@ -400,14 +400,12 @@ export default function ReceiveFormPage({ sourceType, title }: ReceiveFormPagePr
 
   return (
     <main className="p-6 space-y-6">
-      {!useDashboardChrome && (
-        <PageHeader
-          title={title}
-          subtitle="Record product receipts and generate printable reports."
-          icon={PackagePlus}
-          variant="blue"
-        />
-      )}
+      <PageHeader
+        title={title}
+        subtitle="Record product receipts and generate printable reports."
+        icon={PackagePlus}
+        variant="blue"
+      />
 
       <Card className={cardClass}>
         <CardHeader className="pb-4">
@@ -418,9 +416,9 @@ export default function ReceiveFormPage({ sourceType, title }: ReceiveFormPagePr
                   <PackagePlus className="h-4 w-4" />
                 </div>
                 <div>
-                  <span className="block text-[#0C4CA1]">{title}</span>
+                  <span className="block text-[#0C4CA1]">Receipt details</span>
                   <span className="text-sm font-normal text-[#2C4A73]">
-                    Record product receipts and generate printable reports.
+                    Where the goods came from, when, and how they arrived.
                   </span>
                 </div>
               </>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
+import { PageHeader } from "@/components/layout/PageHeader";
 import {
   ArrowUpRight,
   ClipboardList,
@@ -18,9 +19,9 @@ import { getCockpitSections, type MenuNavItem } from "@/lib/menuNavigation";
 import { usePermissions } from "@/hooks/usePermissions";
 
 const SECTION_ICONS: Record<string, LucideIcon> = {
-  "Inventory Management": Warehouse,
-  "Stock Receive": Package,
-  "Order Management": ClipboardList,
+  "Stock": Warehouse,
+  "Stock In": Package,
+  "Orders": ClipboardList,
 };
 
 function CockpitLink({ item }: { item: MenuNavItem }) {
@@ -54,7 +55,7 @@ export default function DistributionCockpit() {
   const sections = useMemo(() => getCockpitSections(permissions), [permissions]);
   const shortcutCount = sections.reduce((sum, section) => sum + section.items.length, 0);
   const inventoryCount = sections
-    .filter((section) => /inventory|stock receive|warehouse/i.test(section.title))
+    .filter((section) => /^stock|inventory|warehouse|transfers/i.test(section.title))
     .reduce((sum, section) => sum + section.items.length, 0);
   const orderCount = sections
     .filter((section) => /order|billing|transport/i.test(section.title))
@@ -68,6 +69,7 @@ export default function DistributionCockpit() {
 
   return (
     <div className="space-y-6">
+      <PageHeader title="Distribution Cockpit" subtitle="Every screen you can use, grouped by area" icon={LayoutGrid} />
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Button
           size="sm"

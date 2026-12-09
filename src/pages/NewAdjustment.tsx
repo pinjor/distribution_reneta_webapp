@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { PlusCircle, Trash2 } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -347,6 +348,7 @@ export default function NewAdjustment() {
 
   return (
     <div className="space-y-6 p-6">
+      <PageHeader title="New Adjustment" subtitle="Correct stock for damage, expiry, loss or a count difference" icon={PlusCircle} />
       {/* Form Section */}
       <Card className="card-elevated overflow-hidden border border-[#D5E1F2] bg-white shadow-[0_16px_40px_-28px_rgba(12,76,161,0.45)]">
         <CardHeader className="pb-4">
@@ -355,9 +357,9 @@ export default function NewAdjustment() {
               <PlusCircle className="h-4 w-4" />
             </div>
             <div>
-              <span className="block text-[#0C4CA1]">Adjust Stock Entry</span>
+              <span className="block text-[#0C4CA1]">Adjustment details</span>
               <span className="text-sm font-normal text-[#2C4A73]">
-                Create and submit stock adjustment entries.
+                Pick the store and date, then add the products to correct.
               </span>
             </div>
           </CardTitle>

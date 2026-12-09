@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { format } from "date-fns";
 import { PackagePlus } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -102,6 +103,7 @@ export default function OpeningStockDetail() {
 
   return (
     <main className="p-6 space-y-6">
+      <PageHeader title="Opening Stock Request" subtitle="One opening stock request and its history" icon={PackagePlus} />
       <div className="flex flex-wrap items-center justify-end gap-2">
         {row.status === "Draft" && (
           <Button variant="outline" size="sm" className={outlineBtn} onClick={() => navigate(`/receive/opening-stock/${row.id}/edit`)}>Edit Draft</Button>

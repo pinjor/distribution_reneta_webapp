@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Package, ClipboardList, AlertCircle, Layers, Warehouse } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -319,6 +320,7 @@ export default function StockMaintenance() {
       className="space-y-6"
     >
       <div className="space-y-6">
+      <PageHeader title="Stock on Hand" subtitle="Stock by product and batch, with expiry dates" icon={Warehouse} />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {activeTab === "products" ? (
             <>

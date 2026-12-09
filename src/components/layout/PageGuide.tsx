@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { guideFor } from "@/lib/pageGuides";
 import { canAccessMenuPath } from "@/lib/menuNavigation";
 import { useAuth } from "@/contexts/AuthContext";
+import { FlowStepper } from "@/components/layout/FlowStepper";
 
 const STORE_KEY = "dms.guide.collapsed";
 
@@ -61,6 +62,9 @@ export function PageGuide() {
             <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
           </Button>
         )}
+      </div>
+      <div className="mt-2">
+        <FlowStepper pathname={pathname} />
       </div>
       {!isCollapsed && (
         <ol className="mt-2 grid gap-1.5 text-sm leading-relaxed text-[#2C4A73] dark:text-muted-foreground sm:grid-cols-2 xl:grid-cols-3">

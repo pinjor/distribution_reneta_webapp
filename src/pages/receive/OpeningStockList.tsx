@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { format } from "date-fns";
 import { Eye, Pencil, PackagePlus, RefreshCw, Send, ClipboardList, Clock, CheckCircle, XCircle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -112,6 +113,7 @@ export default function OpeningStockList() {
 
   return (
     <main className="p-6 space-y-6">
+      <PageHeader title="Opening Stock" subtitle="Enter the first stock count of a depot for approval" icon={PackagePlus} />
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Button
           variant="outline"
