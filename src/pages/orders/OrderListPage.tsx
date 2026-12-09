@@ -647,10 +647,6 @@ export default function OrderListPage() {
               <Button type="button" variant="ntSecondary" className="!h-8" onClick={() => navigate("/orders/new")}>
                 Create new order
               </Button>
-              <Button type="button" variant="ntSecondary" className="!h-8" onClick={() => navigate("/warehouse/maintenance")}>
-                <Package className="h-3.5 w-3.5" />
-                Stock Management
-              </Button>
             </div>
           </div>
 

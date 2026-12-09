@@ -30,8 +30,8 @@ const STATUS_META: Record<
     Icon: CheckCircle2,
   },
   current: {
-    badge: "bg-brand-from/15 text-brand-deep border-brand-from/50",
-    ring: "border-brand-from shadow-[0_12px_40px_rgba(0,150,214,0.45)]",
+    badge: "bg-[#E7EEF8] text-[#0C4CA1] border-[#0C4CA1]/40",
+    ring: "border-[#0C4CA1] shadow-[0_12px_40px_rgba(12,76,161,0.45)]",
     Icon: MoveRight,
   },
   pending: {
@@ -77,7 +77,7 @@ export function OrderLifecyclePipeline3D({ steps, className }: OrderLifecyclePip
           aria-hidden
         >
           <motion.div
-            className="h-full rounded-full bg-gradient-to-r from-brand-from via-brand-to to-brand-deep"
+            className="h-full rounded-full bg-[#0C4CA1]"
             initial={{ width: 0 }}
             animate={{ width: `${progressPct}%` }}
             transition={{ duration: 1.2, ease: "easeOut" }}
@@ -155,7 +155,7 @@ function LifecycleIconNode({
       >
         {isCurrent && (
           <motion.span
-            className="absolute inset-0 rounded-2xl bg-brand-from/25 blur-xl"
+            className="absolute inset-0 rounded-2xl bg-[#0C4CA1]/25 blur-xl"
             animate={{ opacity: [0.4, 0.75, 0.4], scale: [0.9, 1.15, 0.9] }}
             transition={{ duration: 2, repeat: Infinity }}
           />
@@ -181,7 +181,7 @@ function LifecycleIconNode({
             className={cn(
               "absolute -bottom-2 -right-2 flex h-7 w-7 items-center justify-center rounded-full border-2 bg-background shadow-md",
               step.status === "completed" && "text-emerald-600 border-emerald-300",
-              step.status === "current" && "text-brand-from border-brand-from/40",
+              step.status === "current" && "text-[#0C4CA1] border-[#0C4CA1]/40",
               step.status === "pending" && "text-muted-foreground border-border",
             )}
           >
@@ -202,7 +202,7 @@ function LifecycleStepLabels({
 
   return (
     <div className="flex flex-col items-center text-center px-1">
-      <span className="text-[10px] font-bold uppercase tracking-wider text-brand-from/80">
+      <span className="text-[10px] font-bold uppercase tracking-wider text-[#2C4A73]">
         Step {step.id}
       </span>
       <span className="mt-0.5 text-xs sm:text-sm font-semibold leading-tight text-foreground">

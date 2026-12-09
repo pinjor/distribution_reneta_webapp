@@ -21,6 +21,7 @@ import {
 } from "@/contexts/AuthContext";
 import { apiEndpoints } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { usePageTitle } from "@/components/layout/pageTitle";
 
 type DeskNotice = {
   id: string;
@@ -48,6 +49,7 @@ export function AppHeader() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const isDashboard = pathname === "/";
+  const pageTitle = usePageTitle(pathname);
 
   const displayName = getUserDisplayName(user);
   const dashboardName = user?.first_name
@@ -108,12 +110,23 @@ export function AppHeader() {
         <div className="flex items-center gap-3 min-w-0">
           <SidebarTrigger className="h-9 w-9 rounded-xl text-[#0C4CA1] hover:bg-[#E7EEF8] hover:text-[#08357A]" />
           <AppBrand variant="header" className="lg:hidden" />
-          {isDashboard && (
+          {isDashboard ? (
             <div className="min-w-0">
               <h1 className="truncate text-base font-bold leading-tight tracking-tight text-[#0B1B33] dark:text-foreground">
                 {dashboardName}
               </h1>
             </div>
+          ) : (
+            pageTitle && (
+              <div className="min-w-0">
+                <h1 className="truncate text-base font-bold leading-tight tracking-tight text-[#0C4CA1] dark:text-foreground">
+                  {pageTitle.title}
+                </h1>
+                {pageTitle.subtitle && (
+                  <p className="hidden truncate text-xs text-[#2C4A73] dark:text-muted-foreground md:block">{pageTitle.subtitle}</p>
+                )}
+              </div>
+            )
           )}
         </div>
 

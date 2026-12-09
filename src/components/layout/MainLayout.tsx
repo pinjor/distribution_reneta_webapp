@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AppSidebar } from "./AppSidebar";
 import { AppHeader } from "./AppHeader";
+import { PageTitleProvider } from "./pageTitle";
 import { useAuth } from "@/contexts/AuthContext";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 
@@ -59,6 +60,7 @@ export function MainLayout({ children }: MainLayoutProps) {
   }
 
   return (
+    <PageTitleProvider>
     <SidebarProvider>
       <AppSidebar />
       <SidebarInset className="h-svh min-h-0 min-w-0 overflow-hidden">
@@ -72,5 +74,6 @@ export function MainLayout({ children }: MainLayoutProps) {
         </div>
       </SidebarInset>
     </SidebarProvider>
+    </PageTitleProvider>
   );
 }

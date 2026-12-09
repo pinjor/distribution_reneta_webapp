@@ -124,11 +124,11 @@ export default function OrderTrackingPage() {
             transition={{ duration: 0.45 }}
             className="space-y-6"
           >
-            <Card className="overflow-hidden border-2 border-brand-from/25 shadow-lg">
-              <CardHeader className="border-b bg-gradient-to-r from-brand-tile-from via-white to-brand-tile-to">
+            <Card className="overflow-hidden card-elevated border border-[#D5E1F2] bg-white shadow-[0_16px_40px_-28px_rgba(12,76,161,0.45)]">
+              <CardHeader className="border-b border-[#D5E1F2] bg-white">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                   <div>
-                    <CardTitle className="text-xl sm:text-2xl font-bold text-brand-deep">
+                    <CardTitle className="text-xl sm:text-2xl font-bold text-[#0C4CA1]">
                       {tracking.order_number || `Order #${tracking.order_id}`}
                     </CardTitle>
                     <div className="mt-2 flex flex-wrap gap-2 text-sm text-muted-foreground">
@@ -152,16 +152,16 @@ export default function OrderTrackingPage() {
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <Badge className="bg-gradient-to-r from-brand-from to-brand-to text-white border-0 px-3 py-1 text-sm shadow-md">
+                    <Badge className="bg-[#0C4CA1] text-white border-0 px-3 py-1 text-sm shadow-md">
                       Stage: {tracking.current_stage_label || currentDef?.title}
                     </Badge>
-                    <Badge variant="outline" className="border-brand-from/40 text-brand-deep">
+                    <Badge variant="outline" className="border-[#0C4CA1]/40 text-[#0C4CA1]">
                       {completedSteps} / 8 complete
                     </Badge>
                   </div>
                 </div>
               </CardHeader>
-              <CardContent className="p-6 sm:p-8 bg-gradient-to-b from-white to-brand-tile-from/30">
+              <CardContent className="p-6 sm:p-8 bg-white">
                 <OrderLifecyclePipeline3D steps={tracking.steps} />
               </CardContent>
             </Card>

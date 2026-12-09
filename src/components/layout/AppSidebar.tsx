@@ -84,7 +84,7 @@ export function AppSidebar() {
                     <SidebarMenuItem>
                       <CollapsibleTrigger asChild>
                         <SidebarMenuButton
-                          className={`flex h-auto min-h-8 items-center gap-3 overflow-visible px-4 py-3 rounded-button transition-colors [&>span:last-child]:whitespace-normal [&>span:last-child]:overflow-visible ${
+                          className={`flex h-auto min-h-8 items-center gap-3 overflow-visible px-3 py-3 rounded-button transition-colors [&>span:last-child]:whitespace-normal [&>span:last-child]:overflow-visible ${
                             isParentActive(item.subItems)
                               ? "bg-sidebar-accent text-sidebar-accent-foreground"
                               : "hover:bg-sidebar-accent text-sidebar-foreground"
@@ -116,7 +116,7 @@ export function AppSidebar() {
                                   <SidebarMenuSubItem>
                                     <CollapsibleTrigger asChild>
                                       <SidebarMenuSubButton
-                                        className={`${subButtonFitClass} flex items-center gap-2 px-3 py-2 pl-10 rounded-button transition-colors ${
+                                        className={`${subButtonFitClass} flex items-center gap-2 px-2 py-2 pl-3 rounded-button transition-colors ${
                                           isParentActive(subItem.subItems)
                                             ? "bg-sidebar-accent text-sidebar-accent-foreground"
                                             : "hover:bg-sidebar-accent/50 text-sidebar-foreground"
@@ -167,7 +167,7 @@ export function AppSidebar() {
                                    >
                                      <NavLink
                                        to={subItem.path}
-                                       className={`flex items-center gap-2 px-3 py-2 pl-10 rounded-button transition-colors ${
+                                       className={`flex items-center gap-2 px-2 py-2 pl-3 rounded-button transition-colors ${
                                          isActive(subItem.path)
                                            ? "bg-sidebar-primary text-sidebar-primary-foreground font-medium"
                                            : "hover:bg-sidebar-accent/50 text-sidebar-foreground"
@@ -190,7 +190,7 @@ export function AppSidebar() {
                     <SidebarMenuButton asChild isActive={isActive(item.path || "")}>
                       <NavLink
                         to={item.path || "/"}
-                        className={`flex items-center gap-3 px-4 py-3 rounded-button transition-colors ${
+                        className={`flex items-center gap-3 px-3 py-3 rounded-button transition-colors ${
                           isActive(item.path || "")
                             ? "bg-sidebar-primary text-sidebar-primary-foreground"
                             : "hover:bg-sidebar-accent text-sidebar-foreground"

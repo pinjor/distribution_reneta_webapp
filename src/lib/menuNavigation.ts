@@ -104,7 +104,7 @@ export const SIDEBAR_MENU: readonly SidebarItem[] = [
     ],
   },
   {
-    title: "Transfers, Samples & Exports",
+    title: "Transfers & Samples",
     icon: Truck,
     subItems: [
       { title: "Depot Transfer", icon: Warehouse, path: "/delivery/depot", description: "Send stock to another depot", permission: "inventory.read" },
