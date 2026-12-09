@@ -1950,7 +1950,7 @@ SAMPLE_GIFT_RECIPIENT_TYPES = (
     "Other",
 )
 SAMPLE_GIFT_DOCUMENT_KINDS = ("sample", "gift")
-SAMPLE_GIFT_STATUSES = ("Draft",)
+SAMPLE_GIFT_STATUSES = ("Draft", "Submitted", "Approved", "Delivered", "Rejected", "Cancelled")
 
 
 class SampleGiftDeliveryItemCreate(BaseModel):
@@ -2039,13 +2039,39 @@ class SampleGiftDeliveryResponse(BaseModel):
     updated_at: Optional[datetime] = None
     total_items: int = 0
     total_quantity: Decimal = Decimal("0")
+    # Workflow (app/services/document_stock_out.py)
+    submitted_by: Optional[int] = None
+    submitted_at: Optional[datetime] = None
+    approved_by: Optional[int] = None
+    approved_at: Optional[datetime] = None
+    delivered_by: Optional[int] = None
+    delivered_at: Optional[datetime] = None
+    closed_by: Optional[int] = None
+    closed_at: Optional[datetime] = None
+    close_reason: Optional[str] = None
 
     class Config:
         from_attributes = True
 
 
+class DocumentStockAllocationResponse(BaseModel):
+    item_id: int
+    product_id: int
+    product_name: Optional[str] = None
+    batch_number: str
+    expiry_date: Optional[date] = None
+    quantity: Decimal
+
+
+class DocumentActionRequest(BaseModel):
+    """Reason for reject or cancel (required there)."""
+    reason: Optional[str] = None
+
+
 class SampleGiftDeliveryDetailResponse(SampleGiftDeliveryResponse):
     items: List[SampleGiftDeliveryItemResponse] = []
+    # Batches issued at approval (one row per item and batch)
+    allocations: List[DocumentStockAllocationResponse] = []
 
 
 EXPORT_INCOTERMS = ("FOB", "CIF", "CFR", "EXW", "DDP")
@@ -2179,6 +2205,16 @@ class ExportDeliveryResponse(BaseModel):
     total_items: int = 0
     total_quantity: Decimal = Decimal("0")
     total_value: Decimal = Decimal("0")
+    # Workflow (app/services/document_stock_out.py)
+    submitted_by: Optional[int] = None
+    submitted_at: Optional[datetime] = None
+    approved_by: Optional[int] = None
+    approved_at: Optional[datetime] = None
+    delivered_by: Optional[int] = None
+    delivered_at: Optional[datetime] = None
+    closed_by: Optional[int] = None
+    closed_at: Optional[datetime] = None
+    close_reason: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -2186,6 +2222,8 @@ class ExportDeliveryResponse(BaseModel):
 
 class ExportDeliveryDetailResponse(ExportDeliveryResponse):
     items: List[ExportDeliveryItemResponse] = []
+    # Batches issued at approval (one row per item and batch)
+    allocations: List[DocumentStockAllocationResponse] = []
 
 
 class DraftWorkflowActionRequest(BaseModel):

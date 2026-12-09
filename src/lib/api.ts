@@ -269,6 +269,8 @@ export const apiEndpoints = {
   // Dashboard
   dashboard: {
     kpis: () => api.get('/dashboard/kpis'),
+    // What the signed-in user should act on now (role- and depot-scoped).
+    notifications: () => api.get('/dashboard/notifications'),
   },
   
   // Masters
@@ -474,6 +476,12 @@ export const apiEndpoints = {
     getById: (id: number | string) => api.get(`/sample-gift-deliveries/${id}`),
     create: (data: any) => api.post('/sample-gift-deliveries', data),
     update: (id: number | string, data: any) => api.put(`/sample-gift-deliveries/${id}`, data),
+    // Workflow: Draft -> Submitted -> Approved (stock leaves the depot) -> Delivered; Rejected / Cancelled with a reason.
+    submit: (id: number | string) => api.post(`/sample-gift-deliveries/${id}/submit`, {}),
+    approve: (id: number | string) => api.post(`/sample-gift-deliveries/${id}/approve`, {}),
+    deliver: (id: number | string) => api.post(`/sample-gift-deliveries/${id}/deliver`, {}),
+    reject: (id: number | string, reason: string) => api.post(`/sample-gift-deliveries/${id}/reject`, { reason }),
+    cancel: (id: number | string, reason: string) => api.post(`/sample-gift-deliveries/${id}/cancel`, { reason }),
   },
 
   exportDeliveries: {
@@ -481,6 +489,12 @@ export const apiEndpoints = {
     getById: (id: number | string) => api.get(`/export-deliveries/${id}`),
     create: (data: any) => api.post('/export-deliveries', data),
     update: (id: number | string, data: any) => api.put(`/export-deliveries/${id}`, data),
+    // Workflow: Draft -> Submitted -> Approved (stock leaves the depot) -> Delivered; Rejected / Cancelled with a reason.
+    submit: (id: number | string) => api.post(`/export-deliveries/${id}/submit`, {}),
+    approve: (id: number | string) => api.post(`/export-deliveries/${id}/approve`, {}),
+    deliver: (id: number | string) => api.post(`/export-deliveries/${id}/deliver`, {}),
+    reject: (id: number | string, reason: string) => api.post(`/export-deliveries/${id}/reject`, { reason }),
+    cancel: (id: number | string, reason: string) => api.post(`/export-deliveries/${id}/cancel`, { reason }),
   },
 
   deliveryReturns: {

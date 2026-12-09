@@ -1,4 +1,9 @@
-"""Opening stock request/review. Physical inventory posting is intentionally disabled."""
+"""Opening stock requests: Draft -> Pending Approval -> Approved (posted to stock) or Rejected.
+
+Approval posts every line through app/services/opening_balance_service.py, the same path as
+Data Import's opening_stock kind. Both share the guard: no opening stock for a depot/product
+that already has stock history or another pending or approved opening request.
+"""
 from __future__ import annotations
 
 from datetime import date, datetime
@@ -11,18 +16,16 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.depot_scope import apply_depot_id_filter, hide_foreign_depot, is_admin
 from app.models import Depot, Employee, Product, ProductItemStock, ProductItemStockDetail, StockLedger
+from app.services import opening_balance_service
 from app.models_opening_stock import (
+    OpeningStockPostingReference,
     OpeningStockApprovalHistory,
     OpeningStockRequest,
     OpeningStockRequestItem,
 )
 
 STATUSES = ("Draft", "Pending Approval", "Approved", "Rejected")
-POSTING_POLICY_MESSAGE = (
-    "Opening stock approval is recorded. Physical posting to ProductItemStock, "
-    "ProductItemStockDetail and StockLedger is blocked until Finance/Warehouse "
-    "signs the inventory source-of-truth and posting design."
-)
+POSTING_POLICY_MESSAGE = "Not posted yet: stock is posted when an administrator approves the request."
 
 
 class OpeningStockError(HTTPException):
@@ -33,6 +36,14 @@ class OpeningStockError(HTTPException):
 def tables_ready(db: Session) -> bool:
     names = set(sa_inspect(db.bind).get_table_names())
     return "opening_stock_requests" in names
+
+
+def pending_or_approved_request_number(db: Session, depot_id: int, product_id: int) -> Optional[str]:
+    """Request number already holding this depot/product's opening stock (Data Import uses this guard)."""
+    if not tables_ready(db):
+        return None
+    blocking = _blocking_opening(db, depot_id, product_id)
+    return blocking.request_number if blocking else None
 
 
 def require_tables(db: Session) -> None:
@@ -121,7 +132,7 @@ def serialize(row: OpeningStockRequest, *, detail: bool = False) -> dict:
             }
             for h in (row.history or [])
         ]
-        payload["inventoryPosted"] = False
+        payload["inventoryPosted"] = row.posting_status == "posted"
     return payload
 
 
@@ -161,6 +172,9 @@ def _validate_items(db: Session, depot_id: int, opening_date: date, items: list[
         batch = str(raw.get("batchNumber") or "").strip()
         if not batch:
             raise OpeningStockError(400, "VALIDATION_ERROR", "batchNumber is required")
+        if not batch.isdigit():
+            # Same rule as receipts, adjustments and Data Import (other batches never show in the pickers).
+            raise OpeningStockError(400, "VALIDATION_ERROR", "Batch number must be digits only")
         key = (product_id, batch)
         if key in seen:
             raise OpeningStockError(400, "DUPLICATE_LINE", "Duplicate product/batch in this request")
@@ -364,7 +378,7 @@ def submit_request(db: Session, user: Employee, request_id: int) -> dict:
 def approve_request(db: Session, user: Employee, request_id: int) -> dict:
     require_tables(db)
     if not is_admin(user):
-        raise OpeningStockError(403, "APPROVAL_FORBIDDEN", "Only admin may approve opening stock until policy is signed")
+        raise OpeningStockError(403, "APPROVAL_FORBIDDEN", "Only an administrator can approve opening stock")
     query = db.query(OpeningStockRequest).filter(OpeningStockRequest.id == request_id)
     if db.bind and db.bind.dialect.name != "sqlite":
         query = query.with_for_update()
@@ -381,10 +395,27 @@ def approve_request(db: Session, user: Employee, request_id: int) -> dict:
     row = _load(db, request_id, user)
     items_as_dicts = [{"product_id": i.product_id} for i in row.items]
     assert_opening_eligible(db, row.depot_id, items_as_dicts, exclude_id=row.id)
-    _add_history(db, row, user, "approved", "Approved", POSTING_POLICY_MESSAGE)
+    # Post every line to stock (all or nothing: one commit below).
+    for item in row.items:
+        opening_balance_service.post(
+            db, user,
+            product_id=item.product_id,
+            product_code=item.product.code if getattr(item, "product", None) else None,
+            depot_id=row.depot_id,
+            batch_number=item.batch_number,
+            quantity=item.quantity,
+            expiry_date=item.expiry_date,
+            manufacturing_date=item.manufacturing_date,
+            reference=row.request_number,
+        )
+    db.add(OpeningStockPostingReference(
+        request_id=row.id, posted=True, simulation_only=False,
+        note=f"Posted {len(row.items)} line(s) to stock", created_at=datetime.utcnow(),
+    ))
+    _add_history(db, row, user, "approved", "Approved", "Posted to stock")
     row.status = "Approved"
-    row.posting_status = "not_posted"
-    row.posting_blocked_reason = POSTING_POLICY_MESSAGE
+    row.posting_status = "posted"
+    row.posting_blocked_reason = None
     row.reviewed_by = user.id
     row.reviewed_at = datetime.utcnow()
     row.updated_at = datetime.utcnow()
@@ -395,7 +426,7 @@ def approve_request(db: Session, user: Employee, request_id: int) -> dict:
 def reject_request(db: Session, user: Employee, request_id: int, reason: str) -> dict:
     require_tables(db)
     if not is_admin(user):
-        raise OpeningStockError(403, "APPROVAL_FORBIDDEN", "Only admin may reject opening stock until policy is signed")
+        raise OpeningStockError(403, "APPROVAL_FORBIDDEN", "Only an administrator can reject opening stock")
     reason = (reason or "").strip()
     if not reason:
         raise OpeningStockError(400, "VALIDATION_ERROR", "Rejection reason is required")

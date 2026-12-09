@@ -13,8 +13,6 @@ import DataImport from "./pages/settings/DataImport";
 import DeliveryReturns from "./pages/receive/DeliveryReturns";
 import DeliveryTracking from "./pages/transport/DeliveryTracking";
 import DeliveryTargets from "./pages/transport/DeliveryTargets";
-import StockReceipt from "./pages/StockReceipt";
-import StockIssuance from "./pages/StockIssuance";
 import OrderEntry from "./pages/orders/OrderEntry";
 import OrderListPage from "./pages/orders/OrderListPage";
 import RouteWiseOrderList from "./pages/orders/RouteWiseOrderList";
@@ -47,11 +45,7 @@ import StockMaintenance from "./pages/StockMaintenance";
 import StockAdjustment from "./pages/StockAdjustment";
 import NewAdjustment from "./pages/NewAdjustment";
 import AdjustmentRequest from "./pages/AdjustmentRequest";
-import Vehicles from "./pages/Vehicles";
-import Drivers from "./pages/Drivers";
-import RoutePlanning from "./pages/RoutePlanning";
 import Reconciliation from "./pages/Reconciliation";
-import Masters from "./pages/Masters";
 import DepotDeliveryList from "./pages/delivery/DepotDeliveryList";
 import DepotDeliveryForm from "./pages/delivery/DepotDeliveryForm";
 import DepotDeliveryDetail from "./pages/delivery/DepotDeliveryDetail";
@@ -96,8 +90,9 @@ const router = createBrowserRouter(
               {/* Accounts are created by an administrator (Master Data > Employees); no public sign-up. */}
               <Route path="/signup" element={<Navigate to="/login" replace />} />
               <Route path="/" element={<MainLayout><Dashboard /></MainLayout>} />
-              <Route path="/warehouse/receipt" element={<MainLayout><StockReceipt /></MainLayout>} />
-              <Route path="/warehouse/issuance" element={<MainLayout><StockIssuance /></MainLayout>} />
+              {/* Legacy screens: superseded by Stock Receive and the order delivery screens (code kept). */}
+              <Route path="/warehouse/receipt" element={<Navigate to="/receive/list" replace />} />
+              <Route path="/warehouse/issuance" element={<Navigate to="/orders/delivery" replace />} />
               <Route path="/orders/new" element={<MainLayout><OrderEntry /></MainLayout>} />
               <Route path="/orders" element={<MainLayout><OrderListPage /></MainLayout>} />
               <Route path="/orders/route-wise" element={<MainLayout><RouteWiseOrderList /></MainLayout>} />
@@ -146,13 +141,14 @@ const router = createBrowserRouter(
               <Route path="/warehouse/adjustment" element={<MainLayout><StockAdjustment /></MainLayout>} />
               <Route path="/warehouse/adjustment/new" element={<MainLayout><NewAdjustment /></MainLayout>} />
               <Route path="/warehouse/adjustment/request" element={<MainLayout><AdjustmentRequest /></MainLayout>} />
-              <Route path="/distribution/vehicles" element={<MainLayout><Vehicles /></MainLayout>} />
-              <Route path="/distribution/drivers" element={<MainLayout><Drivers /></MainLayout>} />
-              <Route path="/distribution/routes" element={<MainLayout><RoutePlanning /></MainLayout>} />
+              {/* Legacy duplicates of Transport and Master Data screens (code kept). */}
+              <Route path="/distribution/vehicles" element={<Navigate to="/transport/vehicles" replace />} />
+              <Route path="/distribution/drivers" element={<Navigate to="/transport/drivers" replace />} />
+              <Route path="/distribution/routes" element={<Navigate to="/settings/route-shipping-points" replace />} />
               <Route path="/distribution/reconciliation" element={<MainLayout><Reconciliation /></MainLayout>} />
               <Route path="/platform/audit-logs" element={<MainLayout><AuditLogsPage /></MainLayout>} />
               <Route path="/platform/reports" element={<MainLayout><ReportCenterPage /></MainLayout>} />
-              <Route path="/masters" element={<MainLayout><Masters /></MainLayout>} />
+              <Route path="/masters" element={<Navigate to="/distribution/cockpit" replace />} />
               <Route path="/settings/company" element={<MainLayout><Company /></MainLayout>} />
               <Route path="/settings/depot" element={<MainLayout><Depot /></MainLayout>} />
               <Route path="/settings/employees" element={<MainLayout><Employees /></MainLayout>} />

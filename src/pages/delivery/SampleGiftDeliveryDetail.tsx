@@ -11,6 +11,8 @@ import { apiEndpoints } from "@/lib/api";
 import { canShowDraftEdit } from "@/lib/draftDocumentUi";
 import { useDraftCapabilities } from "@/hooks/useDraftCapabilities";
 import { DraftWorkflowSlot } from "@/components/delivery/DraftWorkflowSlot";
+import { DocumentWorkflowActions } from "@/components/delivery/DocumentWorkflowActions";
+import { IssuedBatchesCard, type IssuedBatch } from "@/components/delivery/IssuedBatchesCard";
 
 interface SampleGiftDelivery {
   id: number;
@@ -26,6 +28,10 @@ interface SampleGiftDelivery {
   document_kind?: string;
   occasion?: string;
   remarks?: string;
+  close_reason?: string | null;
+  approved_at?: string | null;
+  delivered_at?: string | null;
+  allocations?: IssuedBatch[];
   items?: Array<{
     product_name?: string;
     product_id: number;
@@ -136,7 +142,7 @@ export default function SampleGiftDeliveryDetail() {
               onClick={() => navigate(`/delivery/sample-gift/${delivery.id}/preview`)}
             >
               <Printer className="h-4 w-4 mr-2" />
-              Preview Draft
+              {delivery.status === "Draft" || delivery.status === "Submitted" ? "Preview Draft" : "Print"}
             </Button>
             <Button
               variant="secondary"
@@ -146,6 +152,11 @@ export default function SampleGiftDeliveryDetail() {
               <ArrowLeft className="h-4 w-4 mr-2" />
               Back
             </Button>
+            <DocumentWorkflowActions
+              document={delivery}
+              workflow={apiEndpoints.sampleGiftDeliveries}
+              onChanged={(updated) => setDelivery(updated)}
+            />
             <DraftWorkflowSlot />
           </div>
         )}
@@ -246,6 +257,15 @@ export default function SampleGiftDeliveryDetail() {
           </Table>
         </CardContent>
       </Card>
+      {delivery.close_reason && (
+        <Card className="border border-red-200 bg-red-50">
+          <CardContent className="py-4 text-sm text-red-700">
+            <span className="font-semibold">{delivery.status} reason:</span> {delivery.close_reason}
+          </CardContent>
+        </Card>
+      )}
+
+      <IssuedBatchesCard allocations={delivery.allocations} />
     </main>
   );
 }

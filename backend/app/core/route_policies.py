@@ -310,6 +310,7 @@ _add("POST", "/api/sync/push", _p("sync.write"))
 _add("POST", "/api/sync/failures/{queue_id}/retry", _p("sync.write"))
 for _path in ("/api/sync/pull", "/api/sync/status", "/api/sync/failures"):
     _add("GET", _path, _p("sync.read"))
+_add("GET", "/api/dashboard/notifications", AUTH)
 _add("GET", "/api/reports/registry", _p("reports.read"))
 _add("GET", "/api/reports/{report_id}", _p("reports.read"))
 _add("GET", "/api/reports/{report_id}/export", _p("reports.export"))
@@ -321,6 +322,11 @@ for _base in ("/api/sample-gift-deliveries", "/api/export-deliveries"):
     _add("GET", f"{_base}/{{delivery_id}}", INV_R)
     _add("POST", _base, INV_W)
     _add("PUT", f"{_base}/{{delivery_id}}", INV_W)
+    # Workflow: the service also requires admin/manager and forbids approving one's own document.
+    for _action in ("submit", "deliver", "cancel"):
+        _add("POST", f"{_base}/{{delivery_id}}/{_action}", INV_W)
+    for _action in ("approve", "reject"):
+        _add("POST", f"{_base}/{{delivery_id}}/{_action}", INV_A)
 _add("GET", "/api/draft-modules/capabilities", AUTH)
 # Opening stock requests: review only; posting to stock is disabled in the service.
 # The service checks the role for each action (create, submit, approve, reject).

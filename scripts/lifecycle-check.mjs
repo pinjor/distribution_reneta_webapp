@@ -332,8 +332,39 @@ async function main() {
   record('36c delivery target saved and listed with actuals', target.status === 200 && targetRow?.target_deliveries === 40,
     targetRow ? `target 40, delivered ${targetRow.actual_deliveries}` : errText(target.status === 200 ? targets : target));
 
+  // Sample/Gift and Export: draft -> submit -> approve (stock out, earliest expiry first) -> delivered; reject.
+  token = adminToken;
+  const docDepot = batch.depot_id || me.depot_id;
+  const sg = await call('POST', '/sample-gift-deliveries', {
+    document_kind: 'sample', delivery_date: today, depot_id: docDepot, recipient_name: 'Dr. Lifecycle',
+    recipient_type: 'Doctor', items: [{ product_id: product.id, quantity: '2' }],
+  });
+  if (record('38 sample/gift draft created', sg.status === 201, sg.status === 201 ? sg.data.delivery_number : errText(sg))) {
+    const sgSubmit = await call('POST', `/sample-gift-deliveries/${sg.data.id}/submit`, {});
+    const sgApprove = await call('POST', `/sample-gift-deliveries/${sg.data.id}/approve`, {});
+    const issued = list(sgApprove.data?.allocations).reduce((sum, a) => sum + Number(a.quantity), 0);
+    record('38b sample/gift approved: stock issued', sgSubmit.status === 200 && sgApprove.status === 200 && issued === 2,
+      sgApprove.status === 200 ? `issued ${issued} from ${list(sgApprove.data.allocations).map((a) => a.batch_number).join(', ')}` : errText(sgApprove.status === 200 ? sgSubmit : sgApprove));
+    const sgDeliver = await call('POST', `/sample-gift-deliveries/${sg.data.id}/deliver`, {});
+    record('38c sample/gift marked delivered', sgDeliver.status === 200 && sgDeliver.data?.status === 'Delivered', sgDeliver.data?.status || errText(sgDeliver));
+  }
+  const ex = await call('POST', '/export-deliveries', {
+    delivery_date: today, depot_id: docDepot, destination_country: 'Malaysia', port_of_loading: 'Chattogram',
+    port_of_discharge: 'Port Klang', items: [{ product_id: product.id, quantity: '1', unit_price: '1.00' }],
+  });
+  if (record('39 export draft created', ex.status === 201, ex.status === 201 ? ex.data.delivery_number : errText(ex))) {
+    await call('POST', `/export-deliveries/${ex.data.id}/submit`, {});
+    const noReason = await call('POST', `/export-deliveries/${ex.data.id}/reject`, {});
+    const exReject = await call('POST', `/export-deliveries/${ex.data.id}/reject`, { reason: 'lifecycle-check' });
+    record('39b export rejected only with a reason, no stock moved', noReason.status === 400 && exReject.data?.status === 'Rejected'
+      && list(exReject.data?.allocations).length === 0, exReject.data?.status || errText(exReject));
+  }
+  const notices = await call('GET', '/dashboard/notifications');
+  record('40 notifications for the signed-in user', notices.status === 200 && Array.isArray(notices.data?.items),
+    notices.status === 200 ? notices.data.items.map((n) => `${n.id}:${n.count}`).join(', ') || 'none' : errText(notices));
+
   const consistency = await call('GET', '/stock/maintenance/consistency-check');
-  record('37 stock consistency check', consistency.status === 200 && consistency.data?.ok === true,
+  record('41 stock consistency check', consistency.status === 200 && consistency.data?.ok === true,
     consistency.status === 200 ? `${consistency.data.checked_batches} batches, ${consistency.data.issue_count} issue(s)` : errText(consistency));
 }
 

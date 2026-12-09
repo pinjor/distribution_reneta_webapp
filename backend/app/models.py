@@ -565,16 +565,13 @@ class Order(Base):
     credit_due_date = Column(Date, nullable=True)  # when an unpaid (credit) balance must be paid
     # Customer credit notes applied to this memo (not cash): the money still owed is due - this - collected.
     credit_note_amount = Column(Numeric(15, 2), nullable=True, default=0)
-    delivery_rejected = Column(Boolean, default=False)
-    delivery_rejected_at = Column(DateTime, nullable=True)
-    delivery_rejected_reason = Column(Text, nullable=True)
     # Depot confirmed the van's delivery results and stock was posted (docs/STATUS_MODEL.md).
     delivery_approved_at = Column(DateTime, nullable=True)
     delivery_approved_by = Column(Integer, ForeignKey("employees.id"), nullable=True)
     notes = Column(Text)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-    delivery_rejected = Column(Boolean, nullable=True, server_default=text("false"))
+    delivery_rejected = Column(Boolean, nullable=True, default=False, server_default=text("false"))
     delivery_rejected_at = Column(DateTime, nullable=True)
     delivery_rejected_reason = Column(Text, nullable=True)
 
@@ -1093,12 +1090,10 @@ class CollectionDeposit(Base):
     approved = Column(Boolean, default=False)
     approved_by = Column(Integer, ForeignKey("employees.id"), nullable=True)
     approved_at = Column(DateTime, nullable=True)
-    rejected = Column(Boolean, default=False)
+    rejected = Column(Boolean, nullable=True, default=False, server_default=text("false"))
     rejected_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-    rejected = Column(Boolean, nullable=True, server_default=text("false"))
-    rejected_at = Column(DateTime, nullable=True)
 
     collection_person = relationship("Employee", foreign_keys=[collection_person_id])
     approver = relationship("Employee", foreign_keys=[approved_by])
@@ -1241,6 +1236,16 @@ class SampleGiftDelivery(Base):
     created_by = Column(Integer, ForeignKey("employees.id"))
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    # Workflow (app/services/document_stock_out.py): Draft -> Submitted -> Approved (stock out) -> Delivered
+    submitted_by = Column(Integer, ForeignKey("employees.id"))
+    submitted_at = Column(DateTime)
+    approved_by = Column(Integer, ForeignKey("employees.id"))
+    approved_at = Column(DateTime)
+    delivered_by = Column(Integer, ForeignKey("employees.id"))
+    delivered_at = Column(DateTime)
+    closed_by = Column(Integer, ForeignKey("employees.id"))  # rejected or cancelled by
+    closed_at = Column(DateTime)
+    close_reason = Column(Text)
 
     depot = relationship("Depot")
     creator = relationship("Employee", foreign_keys=[created_by])
@@ -1299,6 +1304,16 @@ class ExportDelivery(Base):
     created_by = Column(Integer, ForeignKey("employees.id"))
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    # Workflow (app/services/document_stock_out.py): Draft -> Submitted -> Approved (stock out) -> Delivered
+    submitted_by = Column(Integer, ForeignKey("employees.id"))
+    submitted_at = Column(DateTime)
+    approved_by = Column(Integer, ForeignKey("employees.id"))
+    approved_at = Column(DateTime)
+    delivered_by = Column(Integer, ForeignKey("employees.id"))
+    delivered_at = Column(DateTime)
+    closed_by = Column(Integer, ForeignKey("employees.id"))  # rejected or cancelled by
+    closed_at = Column(DateTime)
+    close_reason = Column(Text)
 
     depot = relationship("Depot")
     creator = relationship("Employee", foreign_keys=[created_by])
@@ -1332,4 +1347,26 @@ class ExportDeliveryItem(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
     delivery = relationship("ExportDelivery", back_populates="items")
+    product = relationship("Product")
+
+
+class DocumentStockAllocation(Base):
+    """Batches issued when a Sample/Gift or Export document is approved (one row per item and batch)."""
+    __tablename__ = "document_stock_allocations"
+    __table_args__ = (
+        CheckConstraint("quantity > 0", name="ck_document_stock_allocation_quantity_positive"),
+        Index("ix_document_stock_allocations_document", "document_type", "document_id"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    document_type = Column(String(20), nullable=False)  # sample_gift | export
+    document_id = Column(Integer, nullable=False)
+    item_id = Column(Integer, nullable=False)
+    product_id = Column(Integer, ForeignKey("products.id"), nullable=False)
+    depot_id = Column(Integer, ForeignKey("depots.id"), nullable=False)
+    batch_number = Column(String(100), nullable=False)
+    expiry_date = Column(Date)
+    quantity = Column(Numeric(12, 2), nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
     product = relationship("Product")

@@ -38,7 +38,7 @@ def _env_flag(name: str, *, default_off_in_production: bool, environment: str) -
     if raw is None:
         if default_off_in_production:
             return environment.lower() not in ("production", "prod")
-        return False
+        return True
     return raw.strip().lower() in ("true", "yes", "1", "on")
 
 
@@ -76,16 +76,16 @@ class Settings:
         )
         self.require_auth: bool = os.getenv("REQUIRE_AUTH", "true").lower() == "true"
         self.integration_sandbox: bool = os.getenv("INTEGRATION_SANDBOX", "true").lower() == "true"
-        # Draft writes: off in production unless explicitly enabled.
-        # Role gate (admin/manager) is separate. orders.write mapping is not approved.
+        # Sample/Gift and Export writes: on by default (approved for go-live 2026-12-09; set =no to switch off).
+        # Role gate (admin/manager) is separate.
         self.sample_gift_draft_writes = _env_flag(
             "SAMPLE_GIFT_DRAFT_WRITES",
-            default_off_in_production=True,
+            default_off_in_production=False,
             environment=self.environment,
         )
         self.export_draft_writes = _env_flag(
             "EXPORT_DRAFT_WRITES",
-            default_off_in_production=True,
+            default_off_in_production=False,
             environment=self.environment,
         )
         self.cors_origins: list[str] = _parse_cors_origins(os.getenv("CORS_ORIGINS"))

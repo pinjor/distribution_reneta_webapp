@@ -4,7 +4,8 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.auth import get_password_hash
-from app.models import Depot, Employee, Product, ProductItemStock, StockLedger
+from app.models import Depot, Employee, Product, ProductItemStock, ProductItemStockDetail, StockLedger
+from app.services import stock_consistency_service
 from app.models_opening_stock import OpeningStockRequest
 
 
@@ -83,7 +84,7 @@ def admin_b(db_session: Session):
     return user
 
 
-def _line(product_id, qty=500, batch="B1", expiry=None, mfg=None, uom="PCS"):
+def _line(product_id, qty=500, batch="1001", expiry=None, mfg=None, uom="PCS"):
     expiry = expiry or (date.today() + timedelta(days=400)).isoformat()
     return {
         "productId": product_id,
@@ -117,7 +118,7 @@ def test_create_edit_submit_reject(client, admin_user, admin_b, catalog, warehou
 
     patched = client.patch(
         f"/api/opening-stock/{request_id}",
-        json={"remarks": "updated", "items": [_line(catalog["product"].id, qty=80, batch="B2")]},
+        json={"remarks": "updated", "items": [_line(catalog["product"].id, qty=80, batch="1002")]},
         headers=user_h,
     )
     assert patched.status_code == 200
@@ -153,7 +154,7 @@ def test_unauthorized_and_self_approval(client, admin_user, catalog, warehouse_u
     db_session.add(other_product)
     db_session.commit()
     db_session.refresh(other_product)
-    admin_creates = _create(client, _headers(client, "admin@test.com", "admin123"), catalog, items=[_line(other_product.id, batch="SELF")])
+    admin_creates = _create(client, _headers(client, "admin@test.com", "admin123"), catalog, items=[_line(other_product.id, batch="1003")])
     admin_id = admin_creates.json()["id"]
     client.post(f"/api/opening-stock/{admin_id}/submit", headers=_headers(client, "admin@test.com", "admin123"))
     self_approve = client.post(f"/api/opening-stock/{admin_id}/approve", headers=_headers(client, "admin@test.com", "admin123"))
@@ -190,7 +191,7 @@ def test_duplicate_and_history_block(client, admin_user, catalog, warehouse_user
     user_h = _headers(client, "os-user@test.com", "user123")
     first = _create(client, user_h, catalog)
     client.post(f"/api/opening-stock/{first.json()['id']}/submit", headers=user_h)
-    second = _create(client, user_h, catalog, items=[_line(catalog["product"].id, batch="B9")])
+    second = _create(client, user_h, catalog, items=[_line(catalog["product"].id, batch="1009")])
     assert second.status_code == 409
     assert second.json()["detail"]["code"] == "OPENING_ALREADY_EXISTS"
 
@@ -200,7 +201,7 @@ def test_duplicate_and_history_block(client, admin_user, catalog, warehouse_user
     db_session.refresh(product_b)
     db_session.add(StockLedger(product_id=product_b.id, depot_id=catalog["a"].id, quantity=0, available_quantity=0, batch="OLD"))
     db_session.commit()
-    historic = _create(client, user_h, catalog, items=[_line(product_b.id, batch="NEW")])
+    historic = _create(client, user_h, catalog, items=[_line(product_b.id, batch="1010")])
     assert historic.status_code == 409
     assert historic.json()["detail"]["code"] == "STOCK_HISTORY_EXISTS"
 
@@ -228,7 +229,7 @@ def test_expiry_and_quantity_validation(client, catalog, warehouse_user):
     assert unknown.status_code == 422
 
 
-def test_approve_does_not_post_and_is_idempotent(client, admin_user, admin_b, catalog, warehouse_user, db_session):
+def test_approve_posts_once_and_is_idempotent(client, admin_user, admin_b, catalog, warehouse_user, db_session):
     user_h = _headers(client, "os-user@test.com", "user123")
     created = _create(client, user_h, catalog)
     request_id = created.json()["id"]
@@ -238,13 +239,18 @@ def test_approve_does_not_post_and_is_idempotent(client, admin_user, admin_b, ca
     assert first.status_code == 200
     body = first.json()
     assert body["status"] == "Approved"
-    assert body["postingStatus"] == "not_posted"
-    assert body["inventoryPosted"] is False
+    assert body["postingStatus"] == "posted"
+    assert body["inventoryPosted"] is True
+    # Approving again posts nothing more.
     second = client.post(f"/api/opening-stock/{request_id}/approve", headers=admin2)
     assert second.status_code == 200
-    assert db_session.query(ProductItemStock).count() == 0
-    assert db_session.query(StockLedger).count() == 0
-    assert db_session.query(OpeningStockRequest).filter_by(id=request_id).one().posting_status == "not_posted"
+    assert db_session.query(ProductItemStock).count() == 1
+    detail = db_session.query(ProductItemStockDetail).one()
+    assert detail.batch_no == "1001" and detail.quantity == 500 and detail.available_quantity == 500
+    assert detail.source_type == "OPENING"
+    assert db_session.query(OpeningStockRequest).filter_by(id=request_id).one().posting_status == "posted"
+    report = stock_consistency_service.check(db_session)
+    assert report["ok"], report["issues"]
 
 
 def test_summary_and_pagination(client, admin_user, catalog, warehouse_user):

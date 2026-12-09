@@ -13,7 +13,7 @@ def test_opening_stock_alembic_is_not_production_head():
     production.set_main_option("script_location", str(backend / "alembic"))
     heads = ScriptDirectory.from_config(production).get_heads()
     # new-version chain (d4 -> f2 -> f3) continued by the v1 chain (0001 ... 0008)
-    assert heads == ["0008_credit_targets_tracking"]
+    assert heads == ["0010_opening_stock_tables"]
     os_config = Config(str(backend / "alembic_opening_stock.ini"))
     os_config.set_main_option("script_location", str(backend / "alembic_opening_stock"))
     os_heads = ScriptDirectory.from_config(os_config).get_heads()

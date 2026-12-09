@@ -89,15 +89,15 @@ export function DraftPreviewPage({
     <main className="p-6 space-y-6">
       <div className="draft-print-actions print:hidden">
         <PageHeader
-          title={title}
-          subtitle="Internal Draft preview. Not for dispatch."
+          title={view && !view.watermark ? view.title : title}
+          subtitle={view && !view.watermark ? "Issued document." : "Internal Draft preview. Not for dispatch."}
           icon={Printer}
           variant="teal"
           actions={(
             <div className="flex flex-wrap gap-2">
               <Button data-testid="draft-print" onClick={handlePrint}>
                 <Printer className="h-4 w-4 mr-2" />
-                Print Draft
+                {view && !view.watermark ? "Print" : "Print Draft"}
               </Button>
               <Button variant="secondary" onClick={() => navigate(detailPath)}>
                 <ArrowLeft className="h-4 w-4 mr-2" />

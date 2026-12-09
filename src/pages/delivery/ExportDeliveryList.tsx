@@ -208,7 +208,7 @@ export default function ExportDeliveryList() {
                           <Eye className="h-4 w-4 mr-1" />
                           View
                         </Button>
-                        <Button variant="ghost" size="sm" disabled title="Print is not available until a document print endpoint exists">
+                        <Button variant="ghost" size="sm" onClick={() => navigate(`/delivery/export/${delivery.id}/preview`)}>
                           <Printer className="h-4 w-4 mr-1" />
                           Print
                         </Button>

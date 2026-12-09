@@ -72,7 +72,6 @@ export const SIDEBAR_MENU: readonly SidebarItem[] = [
     title: "Inventory Management",
     icon: Package,
     subItems: [
-      { title: "Stock Receipt", icon: PackagePlus, path: "/warehouse/receipt", description: "Receive stock from suppliers", permission: "inventory.read" },
       { title: "Stock Management", icon: Wrench, path: "/warehouse/maintenance", description: "Manage inventory and stock levels", permission: "inventory.read" },
       {
         title: "Stock Adjustment",

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Bell, LogOut, Moon, Sun, User, Warehouse } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -25,23 +26,21 @@ type DeskNotice = {
   id: string;
   title: string;
   body: string;
+  path?: string;
   read: boolean;
 };
 
-const DESK_NOTICES: DeskNotice[] = [
-  {
-    id: "expiry",
-    title: "Expiry Alert",
-    body: "5 batches expiring in next 7 days",
-    read: false,
-  },
-  {
-    id: "stock",
-    title: "Low Stock Warning",
-    body: "Product XYZ below minimum threshold",
-    read: false,
-  },
-];
+type ApiNotice = { id: string; title: string; description: string; path?: string; count: number };
+
+/** A notice is "read" for its current count; when the count changes it shows as new again. */
+const READ_KEY = "dms.readNotices";
+const loadRead = (): string[] => {
+  try {
+    return JSON.parse(sessionStorage.getItem(READ_KEY) || "[]");
+  } catch {
+    return [];
+  }
+};
 
 export function AppHeader() {
   const { theme, toggleTheme } = useTheme();
@@ -66,7 +65,30 @@ export function AppHeader() {
   const initials = getUserInitials(user);
   const roleLabel = formatRoleLabel(user?.role);
   const depotLabel = user?.depot?.name ?? (user?.role?.toLowerCase() === "admin" ? "All Depots" : "No depot assigned");
-  const [notices, setNotices] = useState(DESK_NOTICES);
+  const { data: liveNotices } = useQuery({
+    queryKey: ["dashboard-notifications"],
+    queryFn: async () => (await apiEndpoints.dashboard.notifications())?.items as ApiNotice[],
+    enabled: !!user,
+    refetchInterval: 60_000,
+  });
+  const [readKeys, setReadKeys] = useState<string[]>(loadRead);
+  const noticeKey = (notice: ApiNotice) => `${notice.id}:${notice.count}`;
+  const notices: DeskNotice[] = useMemo(
+    () =>
+      (liveNotices || []).map((notice) => ({
+        id: noticeKey(notice),
+        title: notice.title,
+        body: notice.description,
+        path: notice.path,
+        read: readKeys.includes(noticeKey(notice)),
+      })),
+    [liveNotices, readKeys],
+  );
+  const setNotices = (update: (current: DeskNotice[]) => DeskNotice[]) => {
+    const keys = update(notices).filter((notice) => notice.read).map((notice) => notice.id);
+    sessionStorage.setItem(READ_KEY, JSON.stringify(keys));
+    setReadKeys(keys);
+  };
   const unreadCount = notices.filter((notice) => !notice.read).length;
 
   const markNoticeRead = (id: string) => {
@@ -218,6 +240,11 @@ export function AppHeader() {
                 </button>
               </div>
               <ul>
+                {notices.length === 0 && (
+                  <li className="px-4 py-6 text-center text-xs text-[#5C7190] dark:text-muted-foreground">
+                    Nothing needs your attention right now.
+                  </li>
+                )}
                 {notices.map((notice) => (
                   <li key={notice.id} className="border-b border-[#E4ECF6] last:border-b-0 dark:border-white/10">
                     <div className={cn("flex gap-3 px-4 py-3", !notice.read && "bg-[#F7FAFE] dark:bg-white/5")}>
@@ -253,6 +280,18 @@ export function AppHeader() {
                         <p className="mt-1 text-xs leading-relaxed text-[#5C7190] dark:text-muted-foreground">
                           {notice.body}
                         </p>
+                        {notice.path && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              markNoticeRead(notice.id);
+                              navigate(notice.path as string);
+                            }}
+                            className="mt-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-[#0C4CA1] hover:bg-white"
+                          >
+                            Open
+                          </button>
+                        )}
                       </div>
                     </div>
                   </li>

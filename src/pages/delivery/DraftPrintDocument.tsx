@@ -36,12 +36,14 @@ export function DraftPrintDocument({ view }: { view: DraftPrintView }) {
 
       <header className="border-b pb-4 mb-4 space-y-3">
         <DraftPrintBrand />
-        <p
-          className="text-center text-sm font-bold tracking-wide border border-destructive/60 bg-destructive/10 py-2 px-3 break-words"
-          data-testid="draft-not-for-dispatch"
-        >
-          {view.notForDispatch}
-        </p>
+        {view.notForDispatch && (
+          <p
+            className="text-center text-sm font-bold tracking-wide border border-destructive/60 bg-destructive/10 py-2 px-3 break-words"
+            data-testid="draft-not-for-dispatch"
+          >
+            {view.notForDispatch}
+          </p>
+        )}
         <div>
           <h1 className="text-xl font-semibold break-all">{view.title}</h1>
           <p className="text-sm break-all">

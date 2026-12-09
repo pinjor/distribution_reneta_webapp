@@ -29,6 +29,7 @@ from app.core.config import get_settings
 from app.core.permissions import ASSIGNABLE_ROLES
 from app.models import Customer, Depot, Employee, Product, ProductItemStock, ProductItemStockDetail, Route, RouteStop
 from app.services import master_code_service
+from app.services import opening_balance_service
 from app.services.audit_service import AuditService
 from app.services.stock_movement_service import StockMovementService
 
@@ -439,6 +440,12 @@ def _check_opening_stock(db: Session, rows: list[dict], ctx: dict) -> None:
             row["errors"].append(f"batch expired on {d['expiry_date']}; do not load expired stock")
         if d.get("manufacturing_date") and d["expiry_date"] and d["manufacturing_date"] >= d["expiry_date"]:
             row["errors"].append("manufacturing date must be before expiry date")
+        if depot and product:
+            # Shared guard with the Opening Stock screens: one opening per depot and product.
+            from app.services.opening_stock import pending_or_approved_request_number
+            request_number = pending_or_approved_request_number(db, depot.id, product.id)
+            if request_number:
+                row["errors"].append(f"opening stock for this product is already in request {request_number}")
         if depot and product and d["batch_number"]:
             held = (
                 db.query(ProductItemStockDetail.id)
@@ -460,22 +467,16 @@ def _check_opening_stock(db: Session, rows: list[dict], ctx: dict) -> None:
 def _apply_opening_stock(db: Session, rows: list[dict], user: Employee) -> None:
     for row in rows:
         d, ref = row["data"], row["ref"]
-        detail = StockMovementService.receive(
-            db,
+        opening_balance_service.post(
+            db, user,
             product_id=ref["product"].id,
+            product_code=d["product_code"],
             depot_id=ref["depot"].id,
-            batch_no=d["batch_number"],
+            batch_number=d["batch_number"],
             quantity=d["quantity"],
             expiry_date=d["expiry_date"],
-        )
-        detail.source_type = "OPENING"
-        if d.get("manufacturing_date"):
-            detail.manufacturing_date = d["manufacturing_date"]
-        AuditService.log_action(
-            db, entity_type="stock", entity_id=f"{ref['product'].id}:{ref['depot'].id}:{d['batch_number']}",
-            action="OPENING_BALANCE", user=user, depot_id=ref["depot"].id,
-            new_value={"product_code": d["product_code"], "batch": d["batch_number"], "quantity": d["quantity"],
-                       "expiry_date": d["expiry_date"]},
+            manufacturing_date=d.get("manufacturing_date"),
+            reference="Data Import",
         )
 
 

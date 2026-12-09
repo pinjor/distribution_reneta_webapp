@@ -20,6 +20,7 @@ from app.core.deps import require_auth
 from app.core.depot_scope import apply_depot_code_filter, is_admin
 from app.redis_cache import cache_get, cache_set
 from app.services.status_service import Collection, Delivery, collection_filter_values
+from app.services import notification_service
 
 router = APIRouter()
 
@@ -113,6 +114,16 @@ def _stock_panels(db: Session, user: Employee) -> dict:
         ],
         "notifications": notifications,
     }
+
+@router.get("/notifications")
+def get_notifications(
+    db: Session = Depends(get_db),
+    user: Employee = Depends(require_auth),
+):
+    """What the signed-in user should act on now (role- and depot-scoped, from live data)."""
+    items = notification_service.build(db, user)
+    return {"items": items, "total": sum(item["count"] for item in items)}
+
 
 @router.get("/kpis")
 async def get_dashboard_kpis(
@@ -213,7 +224,7 @@ async def get_dashboard_kpis(
         "total_stock": panels["total_stock"],
         "stock_by_depot": panels["stock_by_depot"],
         "expiry_alerts": panels["expiry_alerts"],
-        "notifications": panels["notifications"],
+        "notifications": notification_service.build(db, user),
         "orders_today": orders_today,
         "validated_today": validated_today,
         "assigned_today": assigned_today,

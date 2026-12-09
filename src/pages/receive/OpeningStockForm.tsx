@@ -279,7 +279,7 @@ export default function OpeningStockForm() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Submit this opening stock request for admin approval?</AlertDialogTitle>
-            <AlertDialogDescription>Stock quantities will not change until an admin approves and posting is authorized.</AlertDialogDescription>
+            <AlertDialogDescription>Stock quantities change only when an administrator approves the request.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={saving}>Cancel</AlertDialogCancel>

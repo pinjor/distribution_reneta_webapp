@@ -405,3 +405,31 @@ def test_import_customers_routes_and_stops(client, db_session, auth_headers):
     unknown = client.post("/api/imports/route_stops/preview", headers=auth_headers, files={"file": (
         "s.csv", b"route_code,sequence,customer_code\nR9,1,C100\n", "text/csv")}).json()
     assert "Route R9 not found" in unknown["rows"][0]["errors"][0]
+
+
+def test_import_opening_stock_refuses_a_product_held_by_an_opening_request(client, db_session, auth_headers):
+    """Data Import and the Opening Stock screens share one guard: one opening per depot and product."""
+    from datetime import date as _date
+
+    from app.models_opening_stock import OpeningStockRequest, OpeningStockRequestItem
+
+    depot = Depot(name="Dhaka", code="D1")
+    product = Product(name="Napa", code="PRD-0001", sku="PRD-0001", old_code="N1", is_active=True)
+    db_session.add_all([depot, product])
+    db_session.flush()
+    admin = db_session.query(Employee).filter(Employee.email == "admin@test.com").one()
+    expiry = business_today() + timedelta(days=400)
+    request = OpeningStockRequest(
+        request_number="OS-TEST-0001", depot_id=depot.id, opening_date=_date.today(), status="Pending Approval",
+        posting_status="not_posted", requested_by=admin.id,
+    )
+    db_session.add(request)
+    db_session.flush()
+    db_session.add(OpeningStockRequestItem(
+        request_id=request.id, product_id=product.id, batch_number="24001", expiry_date=expiry, quantity=10,
+    ))
+    db_session.commit()
+    csv_data = f"depot_code,product_code,batch_number,expiry_date,quantity\nD1,N1,24001,{expiry.isoformat()},250\n".encode()
+    preview = client.post("/api/imports/opening_stock/preview", headers=auth_headers,
+                          files={"file": ("s.csv", csv_data, "text/csv")}).json()
+    assert any("OS-TEST-0001" in e for e in preview["rows"][0]["errors"])

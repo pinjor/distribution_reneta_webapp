@@ -2,6 +2,23 @@ import { toDateInput } from "@/lib/draftDocumentUi";
 
 export const DRAFT_NOT_FOR_DISPATCH = "DRAFT — NOT FOR DISPATCH";
 export const DRAFT_INTERNAL_PREVIEW = "Internal draft preview only.";
+export const ISSUED_DOCUMENT = "Stock issued from the depot on approval (batches listed per line).";
+export const ISSUED_STATUSES = ["Approved", "Delivered"];
+
+/** Approved or delivered documents moved stock: no draft stamp; each line lists the batches that left. */
+export function isIssuedStatus(status: unknown): boolean {
+  return ISSUED_STATUSES.includes(String(status ?? ""));
+}
+
+function issuedBatchesFor(doc: Record<string, unknown>, itemId: unknown): string {
+  const allocations = Array.isArray(doc.allocations) ? doc.allocations : [];
+  const parts = allocations
+    .map((raw) => (raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {}))
+    .filter((row) => String(row.item_id) === String(itemId))
+    .map((row) => `${displayDraftText(row.batch_number)} × ${formatDraftDecimal(row.quantity)}`);
+  return parts.length ? parts.join(", ") : "—";
+}
+
 export const EXPORT_NOT_OFFICIAL =
   "Internal draft preview only. Not a commercial invoice, shipping authorization, or customs document.";
 
@@ -22,8 +39,8 @@ export type DraftPrintView = {
   documentNumber: string;
   status: string;
   date: string;
-  watermark: typeof DRAFT_NOT_FOR_DISPATCH;
-  notForDispatch: typeof DRAFT_NOT_FOR_DISPATCH;
+  watermark: string;
+  notForDispatch: string;
   disclaimer: string;
   fields: DraftPrintField[];
   lines: DraftPrintLine[];
@@ -72,7 +89,10 @@ export function mapSampleGiftDraftPrint(row: unknown): DraftPrintView | null {
       productId,
       productName: displayDraftText(item.product_name) === "—" ? `Product ${productId}` : displayDraftText(item.product_name),
       quantity: formatDraftDecimal(item.quantity),
-      extra: [{ label: "Gift type", value: displayDraftText(item.gift_type) }],
+      extra: [
+        { label: "Gift type", value: displayDraftText(item.gift_type) },
+        ...(isIssuedStatus(doc.status) ? [{ label: "Batches issued", value: issuedBatchesFor(doc, item.id) }] : []),
+      ],
     };
   });
 
@@ -87,13 +107,15 @@ export function mapSampleGiftDraftPrint(row: unknown): DraftPrintView | null {
 
   return {
     module: "sample_gift",
-    title: kindTitle(kind === "—" ? "" : kind),
+    title: isIssuedStatus(doc.status)
+      ? kindTitle(kind === "—" ? "" : kind).replace(/ Draft$/, "")
+      : kindTitle(kind === "—" ? "" : kind),
     documentNumber: deliveryNumber,
     status: displayDraftText(doc.status),
     date: formatDraftDate(typeof doc.delivery_date === "string" ? doc.delivery_date : String(doc.delivery_date ?? "")),
-    watermark: DRAFT_NOT_FOR_DISPATCH,
-    notForDispatch: DRAFT_NOT_FOR_DISPATCH,
-    disclaimer: DRAFT_INTERNAL_PREVIEW,
+    watermark: isIssuedStatus(doc.status) ? "" : DRAFT_NOT_FOR_DISPATCH,
+    notForDispatch: isIssuedStatus(doc.status) ? "" : DRAFT_NOT_FOR_DISPATCH,
+    disclaimer: isIssuedStatus(doc.status) ? ISSUED_DOCUMENT : DRAFT_INTERNAL_PREVIEW,
     fields: [
       { label: "Document kind", value: kind },
       { label: "Status", value: displayDraftText(doc.status) },
@@ -137,19 +159,20 @@ export function mapExportDraftPrint(row: unknown): DraftPrintView | null {
         { label: "Batch", value: displayDraftText(item.batch_number) },
         { label: "Expiry", value: formatDraftDate(item.expiry_date == null ? "" : String(item.expiry_date)) },
         { label: "HSN", value: displayDraftText(item.hsn_code) },
+        ...(isIssuedStatus(doc.status) ? [{ label: "Batches issued", value: issuedBatchesFor(doc, item.id) }] : []),
       ],
     };
   });
 
   return {
     module: "export",
-    title: "Export Delivery Draft",
+    title: isIssuedStatus(doc.status) ? "Export Delivery" : "Export Delivery Draft",
     documentNumber: deliveryNumber,
     status: displayDraftText(doc.status),
     date: formatDraftDate(String(doc.delivery_date ?? "")),
-    watermark: DRAFT_NOT_FOR_DISPATCH,
-    notForDispatch: DRAFT_NOT_FOR_DISPATCH,
-    disclaimer: EXPORT_NOT_OFFICIAL,
+    watermark: isIssuedStatus(doc.status) ? "" : DRAFT_NOT_FOR_DISPATCH,
+    notForDispatch: isIssuedStatus(doc.status) ? "" : DRAFT_NOT_FOR_DISPATCH,
+    disclaimer: isIssuedStatus(doc.status) ? `${ISSUED_DOCUMENT} ${EXPORT_NOT_OFFICIAL}` : EXPORT_NOT_OFFICIAL,
     fields: [
       { label: "Status", value: displayDraftText(doc.status) },
       { label: "Document date", value: formatDraftDate(String(doc.delivery_date ?? "")) },

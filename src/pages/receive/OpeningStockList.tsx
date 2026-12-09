@@ -136,7 +136,7 @@ export default function OpeningStockList() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KPICard title="Total Requests" value={metric(summary.total)} icon={ClipboardList} description="All opening stock requests" index={0} />
         <KPICard title="Pending Approval" value={metric(summary.pendingApproval)} icon={Clock} description="Waiting for admin review" index={1} />
-        <KPICard title="Approved" value={metric(summary.approved)} icon={CheckCircle} description="Approved, posting still blocked" index={2} />
+        <KPICard title="Approved" value={metric(summary.approved)} icon={CheckCircle} description="Approved and posted to stock" index={2} />
         <KPICard title="Rejected" value={metric(summary.rejected)} icon={XCircle} description="Returned to the requester" index={3} />
       </div>
 

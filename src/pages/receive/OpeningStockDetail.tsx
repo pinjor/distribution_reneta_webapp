@@ -59,7 +59,7 @@ export default function OpeningStockDetail() {
     try {
       const saved = await apiEndpoints.openingStock.approve(id);
       setRow(saved);
-      toast({ title: "Request approved", description: "Inventory was not posted. Posting remains blocked until policy sign-off." });
+      toast({ title: "Request approved", description: "The opening stock is now in the depot's stock." });
     } catch (error: any) {
       toast({ title: "Approve failed", description: error?.message, variant: "destructive" });
     } finally {
@@ -201,7 +201,7 @@ export default function OpeningStockDetail() {
           <AlertDialogHeader>
             <AlertDialogTitle>Approve this opening stock request?</AlertDialogTitle>
             <AlertDialogDescription>
-              Approval records the administrative decision. Physical inventory posting is not authorized on this environment, so on-hand and available quantities will not increase.
+              Approval posts every line to the depot's stock (on-hand and available quantities increase). This cannot be undone; correct mistakes later with a stock adjustment.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

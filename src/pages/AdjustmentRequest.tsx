@@ -17,7 +17,117 @@ interface AdjustmentRequest {
   voucherDate: string;
   store: string;
   status: "pending" | "submitted";
+  adjustmentType?: string;
+  reason?: string;
+  items: any[];
 }
+
+/** "DD/MM/YYYY" (as typed in the filter) -> "YYYY-MM-DD"; empty or invalid -> "". */
+function filterDateToIso(value: string): string {
+  const match = value.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (!match) return "";
+  const [, day, month, year] = match;
+  return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+}
+
+function formatApiDate(value: unknown) {
+  const raw = String(value || "").slice(0, 10);
+  const [year, month, day] = raw.split("-");
+  if (year && month && day && year.length === 4) {
+    return `${day}/${month}/${year}`;
+  }
+  return String(value || "—");
+}
+function escapeHtml(value: string | number) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+function printAdjustment(row: AdjustmentRequest) {
+  const previous = document.getElementById("stock-adjustment-print-frame");
+  previous?.remove();
+
+  const iframe = document.createElement("iframe");
+  iframe.id = "stock-adjustment-print-frame";
+  iframe.setAttribute("title", `Stock Adjustment ${row.voucherNo}`);
+  iframe.style.cssText = "position:absolute;left:-9999px;top:0;width:210mm;height:297mm;border:0;";
+  document.body.appendChild(iframe);
+
+  const frameWindow = iframe.contentWindow;
+  const frameDocument = frameWindow?.document;
+  if (!frameWindow || !frameDocument) {
+    iframe.remove();
+    return;
+  }
+
+  const itemRows =
+    row.items.length === 0
+      ? `<tr><td colspan="4" class="center">No items</td></tr>`
+      : row.items
+          .map((item, index) => {
+            const name = item.product?.name || item.product_name || item.product_id || "—";
+            return `<tr>
+              <td class="center">${index + 1}</td>
+              <td>${escapeHtml(name)}</td>
+              <td class="center">${escapeHtml(item.batch || "—")}</td>
+              <td class="right">${escapeHtml(Number(item.quantity_change || 0))}</td>
+            </tr>`;
+          })
+          .join("");
+
+  frameDocument.open();
+  frameDocument.write(`<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>${escapeHtml(row.voucherNo)}</title>
+    <style>
+      @page { size: A4 portrait; margin: 12mm; }
+      body { font-family: Arial, Helvetica, sans-serif; color: #111; margin: 0; padding: 8px; }
+      h1 { font-size: 20px; letter-spacing: .08em; text-align: center; margin: 0 0 4px; }
+      .subtitle { text-align: center; text-transform: uppercase; font-size: 13px; margin: 0 0 16px; }
+      .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 32px; font-size: 13px; margin-bottom: 16px; }
+      .meta p { margin: 3px 0; }
+      table { width: 100%; border-collapse: collapse; font-size: 12px; }
+      th, td { border: 1px solid #111; padding: 6px 8px; }
+      th { text-transform: uppercase; background: #f3f3f3; }
+      .center { text-align: center; }
+      .right { text-align: right; }
+    </style>
+  </head>
+  <body>
+    <h1>RENATA LIMITED</h1>
+    <p class="subtitle">Stock Adjustment</p>
+    <div class="meta">
+      <div>
+        <p><strong>Voucher No:</strong> ${escapeHtml(row.voucherNo)}</p>
+        <p><strong>Voucher Date:</strong> ${escapeHtml(row.voucherDate)}</p>
+        <p><strong>Store:</strong> ${escapeHtml(row.store)}</p>
+      </div>
+      <div>
+        <p><strong>Status:</strong> ${escapeHtml(row.status === "submitted" ? "Approved" : "Pending")}</p>
+        <p><strong>Type:</strong> ${escapeHtml(row.adjustmentType || "—")}</p>
+        <p><strong>Reason:</strong> ${escapeHtml(row.reason || "—")}</p>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr><th>SL</th><th>Item</th><th>Batch</th><th>Qty Change</th></tr>
+      </thead>
+      <tbody>${itemRows}</tbody>
+    </table>
+  </body>
+</html>`);
+  frameDocument.close();
+
+  window.setTimeout(() => {
+    frameWindow.focus();
+    frameWindow.print();
+  }, 150);
+}
+
 
 export default function AdjustmentRequest() {
   const { toast } = useToast();
@@ -46,13 +156,16 @@ export default function AdjustmentRequest() {
       id: String(adj.id),
       voucherNo: adj.adjustment_number || String(adj.id),
       voucherDate: adj.adjustment_date || "",
-      store: String(adj.depot_id ?? ""),
+      store: adj.depot?.name || depots.find((depot: any) => depot.id === adj.depot_id)?.name || String(adj.depot_id ?? ""),
       status: String(adj.status || "pending").toLowerCase() === "pending" ? "pending" : "submitted",
+      adjustmentType: adj.adjustment_type || undefined,
+      reason: adj.reason || undefined,
+      items: Array.isArray(adj.items) ? adj.items : [],
     }),
   );
 
   const filteredAdjustments = adjustments.filter((adj) => {
-    const matchesStore = !selectedStore || adj.store.toLowerCase().includes(selectedStore.toLowerCase());
+    const matchesStore = !selectedStore || adj.store === selectedStore;
     // Map "approved" filter to "submitted" status in data
     const matchesStatus = statusFilter === "approved" 
       ? adj.status === "submitted" 
@@ -62,8 +175,11 @@ export default function AdjustmentRequest() {
       adj.voucherNo.toLowerCase().includes(searchQuery.toLowerCase()) ||
       adj.store.toLowerCase().includes(searchQuery.toLowerCase());
     
-    // Date filtering would go here if needed
-    const matchesDate = true; // Simplified for now
+    // Dates are typed DD/MM/YYYY; the voucher date is YYYY-MM-DD, so plain string comparison works.
+    const from = filterDateToIso(fromDate);
+    const to = filterDateToIso(toDate);
+    const day = String(adj.voucherDate || "").slice(0, 10);
+    const matchesDate = (!from || day >= from) && (!to || day <= to);
 
     return matchesStore && matchesStatus && matchesSearch && matchesDate;
   });
@@ -80,8 +196,8 @@ export default function AdjustmentRequest() {
   };
 
   const handlePrint = (voucherNo: string) => {
-    window.print();
-    void voucherNo;
+    const row = adjustments.find((adj) => adj.voucherNo === voucherNo);
+    if (row) printAdjustment(row);
   };
 
   // Approval posts the quantities through the stock ledger; only pending adjustments can be deleted.

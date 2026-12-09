@@ -20,6 +20,7 @@ from app.services.draft_document_lock import (
     require_draft_for_write,
 )
 from app import schemas
+from app.services import document_stock_out as workflow
 
 router = APIRouter()
 WRITE_ROLES = require_role("admin", "manager")
@@ -117,6 +118,7 @@ def _serialize(delivery: ExportDelivery, include_items: bool) -> dict:
         "updated_at": delivery.updated_at,
         "total_items": len(items),
         "total_quantity": total_qty,
+        **workflow.workflow_fields(delivery),
         "total_value": total_value,
     }
     if include_items:
@@ -205,7 +207,7 @@ def get_export_delivery(
     user: Employee = Depends(require_auth),
 ):
     delivery = _load(db, delivery_id, user)
-    return schemas.ExportDeliveryDetailResponse(**_serialize(delivery, include_items=True))
+    return _detail(db, delivery)
 
 
 @router.post(
@@ -264,9 +266,7 @@ def create_export_delivery(
             detail="Delivery number already exists",
         )
     db.refresh(delivery)
-    return schemas.ExportDeliveryDetailResponse(
-        **_serialize(_load(db, delivery.id, user), include_items=True)
-    )
+    return _detail(db, _load(db, delivery.id, user))
 
 
 @router.put("/{delivery_id}", response_model=schemas.ExportDeliveryDetailResponse)
@@ -326,6 +326,70 @@ def update_export_delivery(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="The document could not be saved",
         )
-    return schemas.ExportDeliveryDetailResponse(
-        **_serialize(_load(db, delivery.id, user), include_items=True)
-    )
+    return _detail(db, _load(db, delivery.id, user))
+
+
+def _detail(db: Session, delivery: ExportDelivery) -> schemas.ExportDeliveryDetailResponse:
+    payload = _serialize(delivery, include_items=True)
+    payload["allocations"] = workflow.allocations_for(db, "export", delivery.id)
+    return schemas.ExportDeliveryDetailResponse(**payload)
+
+
+def _act(db: Session, delivery_id: int, user: Employee, action) -> schemas.ExportDeliveryDetailResponse:
+    """Lock, apply one workflow step, commit, return the fresh document."""
+    try:
+        delivery = workflow.load_for_action(db, "export", delivery_id, user)
+        action(delivery)
+        db.commit()
+    except HTTPException:
+        db.rollback()
+        raise
+    return _detail(db, _load(db, delivery_id, user))
+
+
+@router.post("/{delivery_id}/submit", response_model=schemas.ExportDeliveryDetailResponse)
+def submit_export_delivery(
+    delivery_id: int,
+    db: Session = Depends(require_export_schema),
+    user: Employee = Depends(require_auth),
+):
+    return _act(db, delivery_id, user, lambda d: workflow.submit(db, "export", d, user))
+
+
+@router.post("/{delivery_id}/approve", response_model=schemas.ExportDeliveryDetailResponse)
+def approve_export_delivery(
+    delivery_id: int,
+    db: Session = Depends(require_export_schema),
+    user: Employee = Depends(require_auth),
+):
+    """Stock leaves the depot here (earliest expiry first, through the stock ledger)."""
+    return _act(db, delivery_id, user, lambda d: workflow.approve(db, "export", d, user))
+
+
+@router.post("/{delivery_id}/deliver", response_model=schemas.ExportDeliveryDetailResponse)
+def deliver_export_delivery(
+    delivery_id: int,
+    db: Session = Depends(require_export_schema),
+    user: Employee = Depends(require_auth),
+):
+    return _act(db, delivery_id, user, lambda d: workflow.mark_delivered(db, "export", d, user))
+
+
+@router.post("/{delivery_id}/reject", response_model=schemas.ExportDeliveryDetailResponse)
+def reject_export_delivery(
+    delivery_id: int,
+    payload: schemas.DocumentActionRequest,
+    db: Session = Depends(require_export_schema),
+    user: Employee = Depends(require_auth),
+):
+    return _act(db, delivery_id, user, lambda d: workflow.reject(db, "export", d, user, payload.reason))
+
+
+@router.post("/{delivery_id}/cancel", response_model=schemas.ExportDeliveryDetailResponse)
+def cancel_export_delivery(
+    delivery_id: int,
+    payload: schemas.DocumentActionRequest,
+    db: Session = Depends(require_export_schema),
+    user: Employee = Depends(require_auth),
+):
+    return _act(db, delivery_id, user, lambda d: workflow.cancel(db, "export", d, user, payload.reason))

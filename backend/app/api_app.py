@@ -230,8 +230,8 @@ def create_api_app(*, isolated_workflow: bool = False) -> FastAPI:
             headers=_cors_error_headers(request),
         )
 
-    register_production_routes(app)
-
+    # Development-only isolated workflow (F.4B-F.4D) is mounted first, so on that entry point its
+    # submit/approve/reject win over the production workflow routes at the same paths.
     if isolated_workflow:
         from app.routers.draft_workflow import (
             export_workflow_router,
@@ -266,6 +266,9 @@ def create_api_app(*, isolated_workflow: bool = False) -> FastAPI:
             tags=["Isolated Fulfillment F.4D-DEV"],
             dependencies=ISOLATED,
         )
+
+    register_production_routes(app)
+
 
     @app.get("/")
     async def root():

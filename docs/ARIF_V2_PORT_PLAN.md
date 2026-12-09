@@ -39,6 +39,8 @@ The v1 release work (branch `arif`, Phases 0–9) was started from `main` (19 No
 - His tests were updated where they depended on rules that changed (listed in the commit).
 
 ## Decisions for the manager
+_Resolved by the user on 2026-12-09: card design everywhere (1 → Phase D); Sample/Gift and Export issue stock on approval (done); opening stock both ways with posting (done); header notifications are live (done). See `docs/RELEASE_PLAN.md`._
+
 1. **Sample/Gift and Export.** His screens save drafts (no stock movement; his approval step is development-only). The `arif` stock-out flow (approve, then stock leaves the depot earliest expiry first) exists in the API (`/api/stock-out`) but is not on the menu. Should his screens get an Approve step that issues stock through this flow?
 2. **Stock screens' design.** The `main` branch received "ui update" commits on 17–19 Nov (Stock Adjustment, Adjust Stock Entry, Stock Management and others) that are not in `new-version`. `arif-v2` uses the `new-version` design. Confirm that is the design he wants.
 3. **Header notifications.** His header shows two fixed example notifications ("Expiry Alert", "Low Stock Warning"). The `arif` header loaded real alerts from the API. Keep his, or switch to real alerts in his design?

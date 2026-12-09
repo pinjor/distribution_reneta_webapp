@@ -203,11 +203,11 @@ The v1 work now lives on `arif-v2`: the manager's `new-version` design plus the 
 - [ ] Stale branch `merge/arif-into-new-version`: delete after the user confirms
 
 ## Phase B: Business flows completed
-- [ ] Sample/Gift and Export: submit, approve (FEFO stock out through the ledger), deliver, cancel, print
-- [ ] Opening Stock module: tables in the main migration chain; approval posts through the ledger; one shared guard with Data Import
-- [ ] Header notifications from the API (expiry, low stock, pending approvals per role)
-- [ ] Adjustment Work List: date filter, voucher print, store names
-- [ ] Legacy screens hidden or redirected (Route Planning, Masters, old Stock Receipt/Issuance, /distribution/vehicles|drivers)
+- [x] Sample/Gift and Export: Draft → Submitted → Approved (FEFO stock out through the ledger, issued batches recorded) → Delivered; Reject/Cancel need a reason; a manager cannot approve their own document (admin may); print without the draft stamp once issued. Migration 0009.
+- [x] Opening Stock module: tables in the main chain (migration 0010); admin approval posts through the ledger (same helper as Data Import, `opening_balance_service`); one shared guard both ways; digits-only batches.
+- [x] Header notifications from `GET /api/dashboard/notifications`: expiry, receipts, adjustments, transfers, returns, sample/gift, export, opening stock, deliveries, collections, deposits, reconciliations. Role- and depot-scoped; each opens its screen.
+- [x] Adjustment Work List: date filter, voucher print, store names (the store filter never matched before).
+- [x] Legacy screens redirected to the live ones; Stock Receipt removed from the menu. Also fixed: duplicate Order/CollectionDeposit columns left by the merge; CI pytest import path (`backend/pytest.ini`).
 
 ## Phase C: Whole-flow business audit
 - [ ] Every flow end to end by API (extended lifecycle check) and screen review
