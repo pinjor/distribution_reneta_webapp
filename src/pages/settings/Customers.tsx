@@ -367,6 +367,7 @@ export default function Customers() {
     return (
       <div className="space-y-6">
         <PageHeader
+          menuTitle={false}
           title={editMode ? "Edit Customer" : "Add New Customer"}
           subtitle={editMode ? "Update customer information" : "Create a new customer account"}
           icon={UserCheck}

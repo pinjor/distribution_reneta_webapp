@@ -278,6 +278,7 @@ export default function Depot() {
     return (
       <div className="space-y-6">
         <PageHeader
+          menuTitle={false}
           title={editMode ? "Edit Depot" : "Add New Depot"}
           subtitle={editMode ? "Update depot information" : "Create a new depot or warehouse"}
           icon={Warehouse}

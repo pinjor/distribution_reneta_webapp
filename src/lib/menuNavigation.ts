@@ -66,67 +66,61 @@ export interface SidebarItem {
 }
 
 export const SIDEBAR_MENU: readonly SidebarItem[] = [
-  { title: "Dashboard", icon: Home, path: "/" },
-  { title: "Distribution Cockpit", icon: MapPinned, path: "/distribution/cockpit" },
+  { title: "Dashboard", icon: Home, path: "/", description: "Your tasks for today and the depot's key numbers" },
+  { title: "Distribution Cockpit", icon: MapPinned, path: "/distribution/cockpit", description: "Every screen you can use, grouped by area" },
   {
-    title: "Inventory Management",
-    icon: Package,
-    subItems: [
-      { title: "Stock Management", icon: Wrench, path: "/warehouse/maintenance", description: "Manage inventory and stock levels", permission: "inventory.read" },
-      {
-        title: "Stock Adjustment",
-        icon: AlertCircle,
-        subItems: [
-          { title: "New Adjustment", icon: PlusCircle, path: "/warehouse/adjustment/new", description: "Create stock adjustments", permission: "inventory.write" },
-          { title: "Adjustment Request", icon: List, path: "/warehouse/adjustment/request", description: "View adjustment requests", permission: "inventory.read" },
-        ],
-      },
-    ],
-  },
-  {
-    title: "Stock Receive",
-    icon: Package2,
-    subItems: [
-      { title: "Receive from Factory", icon: PlusCircle, path: "/receive/factory", description: "Record factory incoming stock", permission: "inventory.read" },
-      { title: "Receive from Depot", icon: PackagePlus, path: "/receive/depot", description: "Receive transfers from other depots", permission: "inventory.read" },
-      { title: "Stock Return Receive", icon: PackageMinus, path: "/receive/return", description: "Process returned stock receipts", permission: "inventory.read" },
-      { title: "Delivery Returns", icon: Undo2, path: "/receive/delivery-returns", description: "Count undelivered goods back into stock", permission: "inventory.read" },
-      { title: "Opening Stock", icon: PackagePlus, path: "/receive/opening-stock", description: "Create and track initial stock requests", permission: "inventory.read" },
-      { title: "All Receipts", icon: ClipboardList, path: "/receive/list", description: "Browse all receipt records", permission: "inventory.read" },
-    ],
-  },
-  {
-    title: "Order Management",
+    title: "Orders",
     icon: ClipboardList,
     subItems: [
-      { title: "Sales Order", icon: PlusCircle, path: "/orders/new", description: "Create new sales orders", permission: "orders.write" },
-      { title: "Delivery Order", icon: List, path: "/orders", description: "View and manage order deliveries", permission: "orders.read" },
-      { title: "Route Wise Memo List", icon: MapPinned, path: "/orders/route-wise", description: "Route-wise order overview and memo management", permission: "orders.read" },
-      { title: "Assigned Order List", icon: TruckIcon, path: "/orders/assigned", description: "View and approve assigned orders", permission: "orders.read" },
-      { title: "Remaining Cash and Collection", icon: Coins, path: "/orders/remaining-cash-list", description: "Manage remaining cash deposits and collections", permission: "billing.read" },
-      { title: "Approval for Collection", icon: CheckCircle2, path: "/orders/collection-approval", description: "Approve mobile app collection requests", permission: "billing.approve" },
-      { title: "Order Lifecycle Tracker", icon: PackageSearch, path: "/orders/tracking", description: "Track an order through each pipeline stage", permission: "orders.read" },
-      { title: "MIS Report", icon: FileBarChart, path: "/orders/mis-report", description: "View comprehensive memo lifecycle reports", permission: "reports.read" },
+      { title: "1. Create Order", icon: PlusCircle, path: "/orders/new", description: "Enter a customer's order: products, quantities and delivery date", permission: "orders.write" },
+      { title: "2. Review & Validate", icon: List, path: "/orders", description: "Check new orders; validation reserves stock and gives each order a memo number", permission: "orders.read" },
+      { title: "3. Print Memos & Assign", icon: MapPinned, path: "/orders/route-wise", description: "Print memos and packing lists per route, then assign a delivery person and vehicle", permission: "orders.print" },
+      { title: "4. Approve Deliveries", icon: Truck, path: "/orders/assigned", description: "See what each delivery person delivered and approve it; stock leaves the depot here", permission: "orders.read" },
+      { title: "5. Approve Collections", icon: CheckCircle2, path: "/orders/collection-approval", description: "Confirm the cash and credit the delivery app recorded for each memo", permission: "billing.approve" },
+      { title: "6. Cash Still Due", icon: Coins, path: "/orders/remaining-cash-list", description: "Memos with money still to collect, and cash to collect from delivery persons", permission: "billing.read" },
+      { title: "Order Tracker", icon: PackageSearch, path: "/orders/tracking", description: "Follow one order through every step, from entry to reconciliation", permission: "orders.read" },
+      { title: "MIS Report", icon: FileBarChart, path: "/orders/mis-report", description: "Memo-by-memo report of delivery and collection", permission: "reports.read" },
     ],
   },
   {
-    title: "Others Delivery",
+    title: "Stock In",
+    icon: Package2,
+    subItems: [
+      { title: "Receive from Factory", icon: PlusCircle, path: "/receive/factory", description: "Record stock arriving from the factory, batch by batch", permission: "inventory.read" },
+      { title: "Receive from Another Depot", icon: PackagePlus, path: "/receive/depot", description: "Receive stock transferred from another depot", permission: "inventory.read" },
+      { title: "Customer Returns", icon: PackageMinus, path: "/receive/return", description: "Take back goods a customer returns after delivery (needs the memo number)", permission: "inventory.read" },
+      { title: "Undelivered Returns", icon: Undo2, path: "/receive/delivery-returns", description: "Count goods the van brought back undelivered and put them back in stock", permission: "inventory.read" },
+      { title: "Opening Stock", icon: PackagePlus, path: "/receive/opening-stock", description: "Enter the first stock count of a depot for approval", permission: "inventory.read" },
+      { title: "All Receipts", icon: ClipboardList, path: "/receive/list", description: "Every receipt: approve saved ones and print receipt reports", permission: "inventory.read" },
+    ],
+  },
+  {
+    title: "Stock",
+    icon: Package,
+    subItems: [
+      { title: "Stock on Hand", icon: Wrench, path: "/warehouse/maintenance", description: "Stock by product and batch, with expiry dates; record a cycle count", permission: "inventory.read" },
+      { title: "New Adjustment", icon: PlusCircle, path: "/warehouse/adjustment/new", description: "Correct stock for damage, expiry, loss or a count difference", permission: "inventory.write" },
+      { title: "Approve Adjustments", icon: List, path: "/warehouse/adjustment/request", description: "Approve or delete pending stock adjustments", permission: "inventory.read" },
+    ],
+  },
+  {
+    title: "Transfers, Samples & Exports",
     icon: Truck,
     subItems: [
-      { title: "Depot Transfer", icon: Warehouse, path: "/delivery/depot", description: "Transfer stock between depots", permission: "inventory.read" },
-      { title: "Sample Gift Delivery", icon: Gift, path: "/delivery/sample-gift", description: "Manage sample and gift deliveries" },
-      { title: "Export", icon: Globe, path: "/delivery/export", description: "Manage export deliveries" },
+      { title: "Depot Transfer", icon: Warehouse, path: "/delivery/depot", description: "Send stock to another depot", permission: "inventory.read" },
+      { title: "Samples & Gifts", icon: Gift, path: "/delivery/sample-gift", description: "Give free samples or gifts to doctors and partners; stock leaves on approval", permission: "inventory.read" },
+      { title: "Exports", icon: Globe, path: "/delivery/export", description: "Ship stock for export; stock leaves on approval", permission: "inventory.read" },
     ],
   },
   {
-    title: "Transport Management",
+    title: "Transport",
     icon: Fuel,
     subItems: [
-      { title: "Vehicles", icon: Car, path: "/transport/vehicles", description: "Manage fleet vehicles", permission: "orders.assign" },
-      { title: "Drivers", icon: Users, path: "/transport/drivers", description: "Manage driver profiles", permission: "orders.assign" },
-      { title: "Trip Assignment", icon: Route, path: "/transport/trips", description: "Assign trips and routes", permission: "orders.assign" },
-      { title: "Expenses", icon: FileText, path: "/transport/expenses", description: "Track transport expenses", permission: "orders.assign" },
-      { title: "Reports & Analytics", icon: TrendingUp, path: "/transport/reports", description: "Transport performance reports", permission: "orders.assign" },
+      { title: "Vehicles", icon: Car, path: "/transport/vehicles", description: "Delivery vans and their depots", permission: "orders.assign" },
+      { title: "Drivers", icon: Users, path: "/transport/drivers", description: "Drivers and their licences", permission: "orders.assign" },
+      { title: "Trip Assignment", icon: Route, path: "/transport/trips", description: "Trips made by each vehicle, from the loadings", permission: "orders.assign" },
+      { title: "Expenses", icon: FileText, path: "/transport/expenses", description: "Fuel and other trip expenses", permission: "orders.assign" },
+      { title: "Reports & Analytics", icon: TrendingUp, path: "/transport/reports", description: "Transport cost and use reports", permission: "orders.assign" },
       { title: "Delivery Tracking", icon: MapPinned, path: "/transport/tracking", description: "Where delivery persons are and the shops they visited", permission: "transport.read" },
       { title: "Delivery Targets", icon: Target, path: "/transport/targets", description: "Monthly targets per delivery person against actuals", permission: "performance.write" },
     ],
@@ -135,41 +129,40 @@ export const SIDEBAR_MENU: readonly SidebarItem[] = [
     title: "Billing",
     icon: Coins,
     subItems: [
-      { title: "Collection Deposits", icon: FileText, path: "/billing/deposits", description: "Manage collection deposits", permission: "billing.read" },
-      { title: "Receive Remaining Cash", icon: Coins, path: "/billing/deposits/remaining-cash", description: "Document remaining cash from employees", permission: "billing.approve" },
-      { title: "Collection Reports", icon: BarChart3, path: "/billing/reports", description: "View collection reports and analytics", permission: "billing.read" },
-      { title: "Receivables", icon: Coins, path: "/billing/receivables", description: "What customers owe, overdue memos and credit notes", permission: "billing.read" },
-      { title: "Reconciliation", icon: GitCompare, path: "/distribution/reconciliation", description: "Reconcile collections and deposits", permission: "reconciliation.read" },
+      { title: "Collection Deposits", icon: FileText, path: "/billing/deposits", description: "Deposits of collected cash (bank, bKash, Nagad, Rocket): check and approve", permission: "billing.read" },
+      { title: "Receive Remaining Cash", icon: Coins, path: "/billing/deposits/remaining-cash", description: "Record cash a delivery person hands in at the depot", permission: "billing.approve" },
+      { title: "Receivables", icon: Coins, path: "/billing/receivables", description: "What each customer still owes, overdue memos and credit notes", permission: "billing.read" },
+      { title: "Collection Reports", icon: BarChart3, path: "/billing/reports", description: "Collections by person, day and method", permission: "billing.read" },
+      { title: "Reconciliation", icon: GitCompare, path: "/distribution/reconciliation", description: "Check that each loading's delivered value equals cash plus credit", permission: "reconciliation.read" },
     ],
   },
   {
-    title: "Platform",
+    title: "Reports & Audit",
     icon: Shield,
     subItems: [
-      { title: "Audit Logs", icon: FileText, path: "/platform/audit-logs", description: "Review system audit trail", permission: "audit.read" },
-      { title: "Report Center", icon: BarChart3, path: "/platform/reports", description: "Run and export platform reports", permission: "reports.read" },
+      { title: "Report Center", icon: FileBarChart, path: "/platform/reports", description: "Run and export the standard reports", permission: "reports.read" },
+      { title: "Audit Logs", icon: Shield, path: "/platform/audit-logs", description: "Who did what and when", permission: "audit.read" },
     ],
   },
   {
     title: "Master Data",
     icon: Settings,
     subItems: [
-      { title: "Company", icon: Building2, path: "/settings/company", description: "Company master settings" },
-      { title: "Depot", icon: Warehouse, path: "/settings/depot", description: "Depot locations and capacity" },
-      { title: "Employees", icon: UserSquare2, path: "/settings/employees", description: "Employee records and roles", permission: "admin.users" },
-      { title: "Customers", icon: UserCheck, path: "/settings/customers", description: "Customer master data" },
-      { title: "Vendors", icon: Users, path: "/settings/vendors", description: "Vendor and supplier records" },
-      { title: "Products", icon: Package, path: "/settings/products", description: "Product catalog management" },
-      { title: "Shipping Points", icon: MapPinned, path: "/settings/shipping-points", description: "Shipping point configuration" },
-      { title: "Route Shipping Points", icon: Route, path: "/settings/route-shipping-points", description: "Route-to-shipping point mapping" },
-      { title: "UOM", icon: Ruler, path: "/settings/uom", description: "Units of measure setup" },
-      { title: "Primary Packaging", icon: Package2, path: "/settings/primary-packaging", description: "Packaging type definitions" },
-      { title: "Price Setup", icon: Tag, path: "/settings/price-setup", description: "Product pricing configuration" },
-      { title: "Role Master", icon: Users, path: "/settings/role-master", description: "Roles and permissions", permission: "admin.roles" },
-      { title: "Chemist Shop", icon: Store, path: "/settings/chemist-shop", description: "Chemist shop master data" },
-      { title: "Doctor", icon: Stethoscope, path: "/settings/doctor", description: "Doctor master records" },
-      { title: "Data Import", icon: FileText, path: "/settings/data-import", description: "Load products, customers, routes, users and opening stock from Excel/CSV", permission: "masters.write" },
-      // Vehicles and Drivers live under Transport (/transport/vehicles, /transport/drivers); duplicates hidden.
+      { title: "Company", icon: Building2, path: "/settings/company", description: "Company details shown on memos and reports", permission: "masters.write" },
+      { title: "Depot", icon: Warehouse, path: "/settings/depot", description: "Depots: each has a code that imports and reports use", permission: "masters.write" },
+      { title: "Employees", icon: UserSquare2, path: "/settings/employees", description: "User accounts: role, depot, phone and password", permission: "admin.users" },
+      { title: "Customers", icon: UserCheck, path: "/settings/customers", description: "Chemists and other customers, with credit terms", permission: "masters.write" },
+      { title: "Products", icon: Package, path: "/settings/products", description: "Product catalogue (head office edits)", permission: "masters.write" },
+      { title: "Price Setup", icon: Tag, path: "/settings/price-setup", description: "Product prices (head office edits)", permission: "masters.write" },
+      { title: "UOM", icon: Ruler, path: "/settings/uom", description: "Units of measure (head office edits)", permission: "masters.write" },
+      { title: "Primary Packaging", icon: Package2, path: "/settings/primary-packaging", description: "Packaging types (head office edits)", permission: "masters.write" },
+      { title: "Vendors", icon: Users, path: "/settings/vendors", description: "Suppliers (head office edits)", permission: "masters.write" },
+      { title: "Shipping Points", icon: MapPinned, path: "/settings/shipping-points", description: "Places goods are dispatched from or to", permission: "masters.write" },
+      { title: "Route Shipping Points", icon: Route, path: "/settings/route-shipping-points", description: "Which shipping points each route covers", permission: "masters.write" },
+      { title: "Chemist Shop", icon: Store, path: "/settings/chemist-shop", description: "Chemist shop records", permission: "masters.write" },
+      { title: "Doctor", icon: Stethoscope, path: "/settings/doctor", description: "Doctors, for samples and gifts", permission: "masters.write" },
+      { title: "Role Master", icon: Shield, path: "/settings/role-master", description: "Field-force role hierarchy", permission: "admin.roles" },
+      { title: "Data Import", icon: FileText, path: "/settings/data-import", description: "Load products, customers, routes, users and opening stock from Excel", permission: "masters.write" },
     ],
   },
 ];
@@ -310,8 +303,10 @@ export function getNavigableMenuItems(): MenuNavItem[] {
     if ("path" in entry && entry.path) {
       items.push({
         title: entry.title,
+        description: entry.description,
         icon: entry.icon,
         path: entry.path,
+        permission: entry.permission,
       });
     }
     if ("subItems" in entry && entry.subItems) {
@@ -405,4 +400,17 @@ export function resolvePageIcon(pathname: string): LucideIcon | undefined {
     if (path.startsWith(`${item.path}/`) && (!best || item.path.length > best.path.length)) best = item;
   }
   return best?.icon;
+}
+
+/** The menu entry for an exact path (after normalising), if any. */
+export function menuItemForPath(pathname: string): MenuNavItem | undefined {
+  const path = normalizePathname(pathname);
+  return getNavigableMenuItems().find((item) => item.path === path);
+}
+
+/** True when the user may open this menu path (no permission needed, or they have it). */
+export function canAccessMenuPath(path: string, permissions: readonly string[] | null | undefined): boolean {
+  const item = menuItemForPath(path);
+  if (!item?.permission) return true;
+  return !!permissions && permissions.includes(item.permission);
 }

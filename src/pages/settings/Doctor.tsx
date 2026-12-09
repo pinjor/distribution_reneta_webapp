@@ -303,6 +303,7 @@ export default function Doctor() {
     return (
       <div className="space-y-6">
         <PageHeader
+          menuTitle={false}
           title={editMode ? "Edit Doctor" : "Add New Doctor"}
           subtitle={editMode ? "Update doctor information" : "Create a new doctor profile"}
           icon={User}

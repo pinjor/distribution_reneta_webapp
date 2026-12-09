@@ -284,6 +284,7 @@ export default function ChemistShop() {
     return (
       <div className="space-y-6">
         <PageHeader
+          menuTitle={false}
           title={editMode ? "Edit Chemist Shop" : "Add New Chemist Shop"}
           subtitle={editMode ? "Update chemist shop information" : "Create a new chemist shop profile"}
           icon={Package}

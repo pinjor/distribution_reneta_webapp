@@ -203,6 +203,7 @@ export default function ShippingPoints() {
     return (
       <div className="space-y-6">
         <PageHeader
+          menuTitle={false}
           title={editMode ? "Edit Shipping Route" : "Add Shipping Route"}
           subtitle={editMode ? "Update depot aligned shipping route information" : "Create a new route for the selected depot"}
           icon={MapPinned}

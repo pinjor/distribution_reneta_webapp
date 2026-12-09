@@ -23,6 +23,8 @@ import { cn } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { apiEndpoints } from "@/lib/api";
 import { useNavigate } from "react-router-dom";
+import { MyTasks } from "@/components/dashboard/MyTasks";
+import { useAuth } from "@/contexts/AuthContext";
 
 const QUICK_ACTIONS = [
   { title: "New Order", icon: PlusCircle, path: "/orders/new", description: "Create new sales orders" },
@@ -45,6 +47,7 @@ const STATUS_ROUTES: Record<string, string> = {
 
 const Dashboard = () => {
   const navigate = useNavigate();
+  const { hasPermission } = useAuth();
 
   useEffect(() => {
     document.title = "Dashboard | Renata";
@@ -75,16 +78,20 @@ const Dashboard = () => {
           <LayoutGrid className="h-4 w-4 mr-1.5" />
           Open Cockpit
         </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          className="border-[#0C4CA1] bg-white text-[#0C4CA1] hover:bg-[#E7EEF8] hover:text-[#08357A]"
-          onClick={() => navigate("/orders/new")}
-        >
-          <PlusCircle className="h-4 w-4 mr-1.5" />
-          New Order
-        </Button>
+        {hasPermission("orders.write") && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="border-[#0C4CA1] bg-white text-[#0C4CA1] hover:bg-[#E7EEF8] hover:text-[#08357A]"
+            onClick={() => navigate("/orders/new")}
+          >
+            <PlusCircle className="h-4 w-4 mr-1.5" />
+            New Order
+          </Button>
+        )}
       </div>
+
+      <MyTasks />
 
       {isError && (
         <Card className="border-destructive/40 p-4 flex items-center justify-between">

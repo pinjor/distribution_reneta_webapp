@@ -233,6 +233,7 @@ export default function Vendors() {
     return (
       <div className="space-y-6">
         <PageHeader
+          menuTitle={false}
           title={editMode ? "Edit Vendor" : "Add New Vendor"}
           subtitle={editMode ? "Update vendor information" : "Onboard a new supplier or service provider"}
           icon={Users}

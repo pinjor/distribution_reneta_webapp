@@ -268,6 +268,7 @@ export default function Company() {
     return (
       <div className="space-y-6">
         <PageHeader
+          menuTitle={false}
           title={editMode ? "Edit Company" : "Add New Company"}
           subtitle={editMode ? "Update company information" : "Create a new company profile"}
           icon={Building2}

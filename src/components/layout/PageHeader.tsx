@@ -1,4 +1,7 @@
 import { LucideIcon } from "lucide-react";
+import { useLocation } from "react-router-dom";
+import { menuItemForPath } from "@/lib/menuNavigation";
+import { PageGuide } from "@/components/layout/PageGuide";
 import { cn } from "@/lib/utils";
 
 export type PageHeaderVariant =
@@ -32,6 +35,10 @@ export interface PageHeaderProps {
   footer?: React.ReactNode;
   eyebrow?: string;
   className?: string;
+  /** Menu screens show the menu's title and description (same names everywhere). Set false for a form mode. */
+  menuTitle?: boolean;
+  /** Show the "How this works" strip under the header (default true). */
+  guide?: boolean;
 }
 
 export function PageHeader({
@@ -42,10 +49,17 @@ export function PageHeader({
   footer,
   eyebrow,
   className,
+  menuTitle = true,
+  guide = true,
 }: PageHeaderProps) {
   const theme = BRAND_THEME;
+  const { pathname } = useLocation();
+  const menuItem = menuTitle ? menuItemForPath(pathname) : undefined;
+  const shownTitle = menuItem ? menuItem.title.replace(/^\d+\.\s*/, "") : title;
+  const shownSubtitle = menuItem?.description ?? subtitle;
 
   return (
+    <>
     <div
       className={cn(
         "relative overflow-hidden rounded-2xl border-2 bg-gradient-to-r p-5 sm:p-6",
@@ -72,10 +86,10 @@ export function PageHeader({
               </p>
             )}
             <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight break-words text-white">
-              {title}
+              {shownTitle}
             </h1>
-            {subtitle && (
-              <p className={cn("mt-1 text-sm max-w-2xl leading-relaxed", theme.subtitle)}>{subtitle}</p>
+            {shownSubtitle && (
+              <p className={cn("mt-1 text-sm max-w-2xl leading-relaxed", theme.subtitle)}>{shownSubtitle}</p>
             )}
           </div>
         </div>
@@ -96,5 +110,7 @@ export function PageHeader({
         )}
       </div>
     </div>
+    {guide && <PageGuide />}
+    </>
   );
 }
