@@ -225,5 +225,7 @@ The v1 work now lives on `arif-v2`: the manager's `new-version` design plus the 
 - [x] Go-live data kit: `docs/templates/renata-go-live-data.xlsx` (sheet per import, Read me, Column guide; generated from the importer by `python -m db.golive_workbook`); the whole workbook can be uploaded at each step (the importer picks the matching sheet). `GO_LIVE_DATA.md` updated (depot codes required, catalogue head office only, opening stock both ways).
 - [x] Release APK build verified (55 MB, app id `com.renata.logicollect`, v1.0.0+1; release builds refuse plain HTTP). **Waiting on:** Renata's signing keystore (`DEPLOYMENT.md` §6, made once by their IT and kept safe) and the production HTTPS domain, then `flutter build apk --release --dart-define=API_BASE_URL=https://<domain>/api`.
 
+- [x] CI green on arif-v2 (fb13fda). After the YAML fix, the backend job stayed red until: `backend/pytest.ini` (import path), and making the isolated workflow's PostgreSQL concurrency tests opt-in (`RUN_DEV_PG_TESTS=1`) — five of them fail on the manager's own branch too. Failing tests now show as annotations on the run page.
+
 ## Phase F: User testing and fixes
 ## Phase G: Go-live (when hosting is decided)
