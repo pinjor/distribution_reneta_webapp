@@ -158,8 +158,8 @@ export function StatTileCard({
         className={cn(
           "nav-tile-card relative h-full overflow-hidden rounded-2xl border-2 p-4",
           "bg-gradient-to-br from-white via-brand-tile-from to-brand-tile-via",
-          "border-brand-from/20 shadow-[0_4px_16px_-4px_rgba(106,198,223,0.2)]",
-          "transition-all duration-300 hover:border-brand-from/40 hover:shadow-[0_8px_24px_-6px_rgba(106,198,223,0.35)]",
+          "border-brand-from/20 shadow-[0_4px_16px_-4px_rgba(var(--brand-glow),0.2)]",
+          "transition-all duration-300 hover:border-brand-from/40 hover:shadow-[0_8px_24px_-6px_rgba(var(--brand-glow),0.35)]",
           onClick && "cursor-pointer",
           active && "ring-2 ring-brand-from border-brand-from/50 shadow-md",
         )}

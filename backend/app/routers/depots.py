@@ -22,6 +22,11 @@ from app.models import (
     Vehicle,
 )
 from app.schemas import DepotCreate, DepotUpdate, Depot as DepotSchema
+from app.models import Depot, Employee
+from app.schemas import DepotCreate, DepotUpdate, Depot as DepotSchema
+from app.core.deps import require_auth
+from app.core.depot_scope import apply_depot_self_filter
+from app.services.master_code_service import assign_code
 
 router = APIRouter()
 WRITE_ROLES = require_role("admin", "manager")
@@ -62,7 +67,7 @@ def _depot_delete_blockers(db: Session, depot: Depot) -> Optional[str]:
 @router.get("/", response_model=List[DepotSchema])
 def get_depots(
     skip: int = 0,
-    limit: int = 100,
+    limit: int = 10000,
     db: Session = Depends(get_db),
     user: Employee = Depends(require_auth),
 ):
@@ -89,9 +94,11 @@ def create_depot(
     db: Session = Depends(get_db),
     _user: Employee = Depends(WRITE_ROLES),
 ):
-    if _code_taken(db, depot.code):
+    data = depot.model_dump()
+    data["code"] = assign_code(db, Depot.code, "DEPOT", data.get("code"), "Depot")
+    if _code_taken(db, data["code"]):
         raise HTTPException(status_code=400, detail="Depot with this code already exists")
-    db_depot = Depot(**depot.model_dump())
+    db_depot = Depot(**data)
     db.add(db_depot)
     db.commit()
     db.refresh(db_depot)

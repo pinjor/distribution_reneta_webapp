@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useToast } from "@/hooks/use-toast";
 import { useQuery } from "@tanstack/react-query";
 import { apiEndpoints } from "@/lib/api";
+import { signedAdjustmentQuantity } from "@/lib/adjustmentDirection";
 import SearchableCombobox, { SearchableOption } from "@/components/SearchableCombobox";
 import { useNavigate } from "react-router-dom";
 
@@ -264,30 +265,50 @@ export default function NewAdjustment() {
       return;
     }
 
+    // One chalan has one adjustment type; the server checks every line's direction against it.
+    const adjustmentType = records[0]?.adjustType || "";
+    if (records.some((record) => record.adjustType !== adjustmentType)) {
+      toast({
+        title: "Validation Error",
+        description: "Use one adjustment type per chalan (save the other types as a separate chalan)",
+        variant: "destructive",
+      });
+      return;
+    }
+
     // Save all records as a single adjustment chalan
     try {
       // Parse chalan date (DD/MM/YYYY format)
       const [day, month, year] = chalanDate.split('/');
       const adjustmentDate = `${year}-${month}-${day}`;
-      
+
       // Prepare adjustment items from records
       const items = records.map((record) => {
         if (!record.productId) {
           throw new Error(`Product ID missing for item: ${record.itemCode}`);
         }
-        
+        const typed = Number(record.adjustedQty);
+        // Found adds stock; Write off, Damaged and Expired remove it; a Correction keeps the sign as typed.
+        const quantity =
+          adjustmentType === "Correction"
+            ? typed
+            : signedAdjustmentQuantity(adjustmentType, Math.abs(typed));
+        if (!quantity) {
+          throw new Error(`Enter a quantity for item: ${record.itemCode}`);
+        }
+
         return {
           product_id: record.productId,
           batch: record.batchNo || null,
-          quantity_change: Number(record.adjustedQty),
+          quantity_change: quantity,
         };
       });
-      
+
       // Create adjustment payload
       const payload = {
         adjustment_date: adjustmentDate,
         depot_id: Number(selectedStore),
-        adjustment_type: records[0]?.adjustType || "Correction",
+        adjustment_type: adjustmentType,
         reason: records.map(r => `${r.itemName}: ${r.adjustType}`).join("; "),
         status: "Pending",
         items: items,

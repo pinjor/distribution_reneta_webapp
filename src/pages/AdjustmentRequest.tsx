@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiEndpoints } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 
@@ -21,6 +21,7 @@ interface AdjustmentRequest {
 
 export default function AdjustmentRequest() {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [selectedStore, setSelectedStore] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
@@ -83,19 +84,41 @@ export default function AdjustmentRequest() {
     void voucherNo;
   };
 
+  // Approval posts the quantities through the stock ledger; only pending adjustments can be deleted.
+  const approveMutation = useMutation({
+    mutationFn: (id: string) => apiEndpoints.stockAdjustments.approve(Number(id)),
+    onSuccess: () => {
+      toast({ title: "Adjustment approved", description: "Stock has been updated." });
+      queryClient.invalidateQueries({ queryKey: ["stock-adjustments"] });
+    },
+    onError: (error: any) => {
+      toast({ title: "Unable to approve", description: error?.message, variant: "destructive" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => apiEndpoints.stockAdjustments.delete(Number(id)),
+    onSuccess: () => {
+      toast({ title: "Adjustment deleted" });
+      queryClient.invalidateQueries({ queryKey: ["stock-adjustments"] });
+    },
+    onError: (error: any) => {
+      toast({ title: "Unable to delete", description: error?.message, variant: "destructive" });
+    },
+  });
+
+  const busy = approveMutation.isPending || deleteMutation.isPending;
+
   const handleDelete = (id: string) => {
-    toast({
-      title: "Delete is not available",
-      description: `Stock adjustments have no delete API. Request ${id} was not changed.`,
-      variant: "destructive",
-    });
+    const row = adjustments.find((adj) => adj.id === id);
+    if (busy || !window.confirm(`Delete adjustment ${row?.voucherNo || id}? Only pending adjustments can be deleted.`)) return;
+    deleteMutation.mutate(id);
   };
 
   const handleSubmit = (id: string) => {
-    toast({
-      title: "Already stored",
-      description: `Adjustment ${id} is already a Pending record. Approval is a separate inventory policy.`,
-    });
+    const row = adjustments.find((adj) => adj.id === id);
+    if (busy || !window.confirm(`Approve adjustment ${row?.voucherNo || id}? Stock will change.`)) return;
+    approveMutation.mutate(id);
   };
 
   const fieldClass =
@@ -259,6 +282,7 @@ export default function AdjustmentRequest() {
                             variant="ghost"
                             size="sm"
                             onClick={() => handleDelete(adj.id)}
+                            disabled={busy || adj.status !== "pending"}
                             className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
                             title="Delete"
                           >
@@ -269,8 +293,9 @@ export default function AdjustmentRequest() {
                               variant="ghost"
                               size="sm"
                               onClick={() => handleSubmit(adj.id)}
+                              disabled={busy}
                               className="h-8 w-8 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
-                              title="Submit"
+                              title="Approve"
                             >
                               <CheckCircle className="h-4 w-4" />
                             </Button>

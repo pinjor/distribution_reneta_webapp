@@ -17,6 +17,7 @@ import { apiEndpoints } from "@/lib/api";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { localDateString } from "@/lib/dates";
 
 interface LoadingChallan {
   id: number;
@@ -38,6 +39,7 @@ interface LoadingChallan {
       name: string;
       code: string;
     };
+    items?: Array<{ product_name?: string; name?: string; quantity?: number }>;
   }>;
   created_at?: string;
 }
@@ -142,7 +144,7 @@ export default function VehicleLoading() {
         const invoice: Invoice = {
           id: parseInt(customerId) * 1000 + challanId,
           invoice_number: `INV-${challan.loading_no || challan.order_number}-${customerId}-${Date.now()}`,
-          invoice_date: challan.loading_date || new Date().toISOString().split('T')[0],
+          invoice_date: challan.loading_date || localDateString(),
           customer_id: parseInt(customerId),
           customer_name: firstDelivery.customer?.name || `Customer ${customerId}`,
           amount: totalAmount,

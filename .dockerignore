@@ -12,5 +12,11 @@ dist
 .idea
 coverage
 .nyc_output
+
+# Not needed to build the web image
+docs
+backups
+.env.prod
+scripts
 backend
 .pytest_cache

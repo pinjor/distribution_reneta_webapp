@@ -1,17 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { apiEndpoints } from "@/lib/api";
+import { lineAmount, netUnitPrice } from "@/lib/pricing";
 import { masterData } from "@/lib/masterData";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -25,10 +22,13 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { ChevronDown, ChevronRight, Pencil, ClipboardList, Truck, Filter, X, PlusCircle, Package, MapPinned, TruckIcon, Loader2, Trash2, FileBarChart } from "lucide-react";
-import { OrderBreadcrumb } from "@/components/layout/OrderBreadcrumb";
-import { PageHeader } from "@/components/layout/PageHeader";
-import { NavTileCard } from "@/components/ui/tile-card";
+import { ChevronDown, ChevronRight, Pencil, ClipboardList, Truck, X, Package, Loader2, Trash2, FileBarChart, Store, UserRound, Ban, ShieldCheck } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { useAuth } from "@/contexts/AuthContext";
+import { CancelOrdersDialog } from "@/components/orders/CancelOrdersDialog";
+import { FilterSelect, OrderPageShell, OrderPanel } from "@/components/orders/orderMgmtUi";
+import { NtDateField } from "@/components/theme/NtDateField";
+import { localDateString } from "@/lib/dates";
 
 interface ApiOrderItem {
   id: number;
@@ -64,7 +64,30 @@ interface ApiOrder {
   status: "Draft" | "Submitted" | "Approved" | "Partially Approved";
   notes?: string | null;
   items: ApiOrderItem[];
+  // Latest validation result: VALIDATED, PENDING_APPROVAL (credit / high value) or FAILED
+  validation_status?: string | null;
+  requires_approval?: boolean | null;
 }
+
+type ValidationOutcome = { validated: ApiOrder[]; pending: ApiOrder[]; failed: ApiOrder[] };
+
+/** Splits the orders returned by POST /orders/validate by their validation result. */
+const splitValidation = (orders: ApiOrder[]): ValidationOutcome => ({
+  validated: orders.filter((o) => o.validation_status === "VALIDATED"),
+  pending: orders.filter((o) => o.validation_status === "PENDING_APPROVAL"),
+  failed: orders.filter((o) => o.validation_status !== "VALIDATED" && o.validation_status !== "PENDING_APPROVAL"),
+});
+
+/** The reasons the server gave for one order (credit limit, short stock …). */
+const validationReason = async (orderId: number): Promise<string> => {
+  try {
+    const result = await apiEndpoints.validation.getResult(orderId);
+    const blocking = (result?.messages || []).filter((m: any) => m.blocking).map((m: any) => m.message);
+    return blocking.join("; ") || result?.run?.approval_reason || "";
+  } catch {
+    return "";
+  }
+};
 
 const formatDate = (value?: string) => {
   if (!value) return "—";
@@ -92,13 +115,19 @@ const mapItemPayload = (item: ApiOrderItem) => ({
 
 export default function OrderListPage() {
   const { toast } = useToast();
+  const { hasPermission } = useAuth();
+  const canApproveException = hasPermission("orders.approve_exception");
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [approvingOrder, setApprovingOrder] = useState<ApiOrder | null>(null);
+  const [approveReason, setApproveReason] = useState("");
+  const [approvingException, setApprovingException] = useState(false);
   const [orders, setOrders] = useState<ApiOrder[]>([]);
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
   const [selectedOrders, setSelectedOrders] = useState<number[]>([]);
   const [validatingOrders, setValidatingOrders] = useState<Set<number>>(new Set());
   const [deletingOrderId, setDeletingOrderId] = useState<number | null>(null);
+  const [cancellingOrder, setCancellingOrder] = useState<{ id: number; label: string } | null>(null);
   const [loading, setLoading] = useState(false);
   
   // Filter states
@@ -208,8 +237,8 @@ export default function OrderListPage() {
       if (filterDate) {
         const orderDate = new Date(order.delivery_date);
         const filterDateObj = new Date(filterDate);
-        const orderDateStr = orderDate.toISOString().split('T')[0];
-        const filterDateStr = filterDateObj.toISOString().split('T')[0];
+        const orderDateStr = localDateString(orderDate);
+        const filterDateStr = localDateString(filterDateObj);
         if (orderDateStr !== filterDateStr) {
           return false;
         }
@@ -218,11 +247,6 @@ export default function OrderListPage() {
       return true;
     });
   }, [orders, filterPSO, filterCustomer, filterDate]);
-
-  const totalItems = useMemo(
-    () => filteredOrders.reduce((sum, order) => sum + order.items.length, 0),
-    [filteredOrders],
-  );
 
   const clearFilters = () => {
     setFilterPSO("");
@@ -311,30 +335,39 @@ export default function OrderListPage() {
       }
       
       // Validate only the valid orders
-      await apiEndpoints.orders.validate({
+      const response = await apiEndpoints.orders.validate({
         order_ids: validOrderIds,
       });
-      
+      const outcome = splitValidation(response?.orders || []);
+
       // Reload orders to get updated status
       await loadOrders();
-      
+
       // Invalidate cache to sync with Route Wise List
       queryClient.invalidateQueries({ queryKey: ['orders'] });
       queryClient.invalidateQueries({ queryKey: ['route-wise-orders'] });
-      
-      // Show success message
+
+      // Report what the server decided for each order
+      const problems = outcome.pending.length + outcome.failed.length;
       toast({
-        title: "Orders validated",
-        description: `Successfully validated ${validOrderIds.length} order(s).`,
+        title: problems ? "Validation finished with issues" : "Orders validated",
+        description: [
+          `${outcome.validated.length} validated`,
+          outcome.pending.length ? `${outcome.pending.length} need approval (marked "Needs approval")` : "",
+          outcome.failed.length ? `${outcome.failed.length} failed (marked "Validation failed"; open the order to see why)` : "",
+        ].filter(Boolean).join(", ") + ".",
+        variant: problems ? "destructive" : undefined,
       });
-      
+
       // Clear selection
       setSelectedOrders([]);
-      
-      // Optionally navigate to route-wise list
-      setTimeout(() => {
-        navigate("/orders/route-wise");
-      }, 1000);
+
+      // Go to the route-wise list only when everything passed
+      if (!problems) {
+        setTimeout(() => {
+          navigate("/orders/route-wise");
+        }, 1000);
+      }
     } catch (error: any) {
       console.error("Failed to validate orders", error);
       toast({
@@ -384,17 +417,29 @@ export default function OrderListPage() {
       });
       
       // Then validate the order (backend will validate based on selected items)
-      await apiEndpoints.orders.validate({
+      const response = await apiEndpoints.orders.validate({
         order_ids: [order.id],
       });
-      
+      const outcome = splitValidation(response?.orders || []);
+
       // Reload orders to get updated status
       await loadOrders();
-      
+
       // Invalidate cache to sync with Route Wise List
       queryClient.invalidateQueries({ queryKey: ['orders'] });
       queryClient.invalidateQueries({ queryKey: ['route-wise-orders'] });
-      
+
+      if (!outcome.validated.length) {
+        const reason = await validationReason(order.id);
+        const pending = outcome.pending.length > 0;
+        toast({
+          title: pending ? "Order needs approval" : "Order not validated",
+          description: `${reason || "See the validation result."}${pending ? " A manager can approve it with \"Approve exception\"." : ""}`,
+          variant: "destructive",
+        });
+        return;
+      }
+
       const allSelected = selectedItems.length === order.items.length;
       toast({
         title: "Order validated",
@@ -421,6 +466,39 @@ export default function OrderListPage() {
 
   const handleEdit = (orderId: number) => {
     navigate(`/orders/new?orderId=${orderId}`);
+  };
+
+  const openApproveException = (order: ApiOrder) => {
+    setApproveReason("");
+    setApprovingOrder(order);
+  };
+
+  const handleApproveException = async () => {
+    if (!approvingOrder) return;
+    if (!approveReason.trim()) {
+      toast({ title: "Reason required", description: "Say why this order may go ahead.", variant: "destructive" });
+      return;
+    }
+    try {
+      setApprovingException(true);
+      await apiEndpoints.validation.approveException(approvingOrder.id, approveReason.trim());
+      toast({
+        title: "Exception approved",
+        description: `${approvingOrder.order_number || `order-${approvingOrder.id}`} is validated and moves to the route-wise list.`,
+      });
+      setApprovingOrder(null);
+      await loadOrders();
+      queryClient.invalidateQueries({ queryKey: ['orders'] });
+      queryClient.invalidateQueries({ queryKey: ['route-wise-orders'] });
+    } catch (error: any) {
+      toast({
+        title: "Unable to approve",
+        description: error?.message || "Please try again later.",
+        variant: "destructive",
+      });
+    } finally {
+      setApprovingException(false);
+    }
   };
 
   const handleDelete = async (orderId: number) => {
@@ -487,61 +565,75 @@ export default function OrderListPage() {
 
 
   return (
-    <main className="p-6 space-y-6">
-      <OrderBreadcrumb />
-      {/* Navigation Tiles */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <NavTileCard
-          title="Order Creation"
-          description="New Order"
-          icon={PlusCircle}
-          onClick={() => navigate("/orders/new")}
-        />
-        <NavTileCard
-          title="Route Wise Memo List"
-          description="Route View"
-          icon={MapPinned}
-          onClick={() => navigate("/orders/route-wise")}
-        />
-        <NavTileCard
-          title="Stock Management"
-          description="Manage Stock"
-          icon={Package}
-          onClick={() => navigate("/warehouse/maintenance")}
-        />
-        <NavTileCard
-          title="Assigned Order List"
-          description="View Assignments"
-          icon={TruckIcon}
-          onClick={() => navigate("/orders/assigned")}
-        />
-      </div>
+    <OrderPageShell>
+      <OrderPanel className="p-4 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <FilterSelect
+              id="filter-pso"
+              label="PSO"
+              value={filterPSO || "all"}
+              onValueChange={(value) => setFilterPSO(value === "all" ? "" : value)}
+              placeholder="All PSOs"
+              icon={UserRound}
+              disabled={loadingMasterData}
+              triggerClassName="w-[10.75rem] min-w-0"
+              items={[
+                { value: "all", label: "All PSOs", icon: UserRound },
+                ...psoList.map((pso) => ({
+                  value: pso.id,
+                  label: `${pso.name}${pso.code ? ` (${pso.code})` : ""}`,
+                  icon: UserRound,
+                })),
+              ]}
+            />
 
-      <PageHeader
-        title="Delivery Order"
-        subtitle="Review orders and manage delivery assignments."
-        icon={ClipboardList}
-        variant="indigo"
-      />
+            <FilterSelect
+              id="filter-customer"
+              label="Customer"
+              value={filterCustomer || "all"}
+              onValueChange={(value) => setFilterCustomer(value === "all" ? "" : value)}
+              placeholder="All Customers"
+              icon={Store}
+              disabled={loadingMasterData}
+              triggerClassName="w-[10.75rem] min-w-0"
+              items={[
+                { value: "all", label: "All Customers", icon: Store },
+                ...customerList.map((customer) => ({
+                  value: customer.id,
+                  label: `${customer.name}${customer.code ? ` (${customer.code})` : ""}`,
+                  icon: Store,
+                })),
+              ]}
+            />
 
-      <Card>
-        <CardContent className="p-6 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="space-y-1">
-              <p className="text-sm text-muted-foreground">
-                {filteredOrders.length} order{filteredOrders.length === 1 ? "" : "s"} • {totalItems} line item{totalItems === 1 ? "" : "s"}
-                {hasActiveFilters && ` (filtered from ${orders.length} total)`}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Use the checkboxes to control which line items flow into the validated order number.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
+            <NtDateField
+              id="filter-date"
+              value={filterDate}
+              onChange={setFilterDate}
+              placeholder="Delivery date"
+              className="w-[10.75rem]"
+            />
+
+            {hasActiveFilters && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={clearFilters}
+                className="h-8 px-2 text-[#64748B]"
+              >
+                <X className="h-4 w-4 mr-1" />
+                Clear
+              </Button>
+            )}
+
+            <div className="ml-auto flex flex-wrap items-center gap-2">
               {selectedOrders.length > 0 && (
                   <Button 
+                  type="button"
+                  variant="ntPrimary"
                   onClick={handleValidateAll} 
                   disabled={loading || validatingOrders.size > 0}
-                  size="sm"
+                  className="!h-8"
                 >
                   {loading && validatingOrders.size > 0 ? (
                     <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -551,80 +643,15 @@ export default function OrderListPage() {
                   Validate All ({selectedOrders.length})
                 </Button>
               )}
-              <Button variant="outline" size="sm" onClick={() => navigate("/orders/new")}>
+              <Button type="button" variant="ntSecondary" className="!h-8" onClick={() => navigate("/orders/new")}>
                 Create new order
               </Button>
-            </div>
-          </div>
-
-          <Separator />
-
-          {/* Filters Section */}
-          <div className="flex flex-wrap items-end gap-4 p-4 bg-muted/30 rounded-lg border">
-            <div className="flex items-center gap-2">
-              <Filter className="h-4 w-4 text-muted-foreground" />
-              <span className="text-sm font-medium">Filters:</span>
-            </div>
-            
-            <div className="flex-1 min-w-[200px]">
-              <Label htmlFor="filter-pso" className="text-xs text-muted-foreground">PSO</Label>
-              <Select value={filterPSO || "all"} onValueChange={(value) => setFilterPSO(value === "all" ? "" : value)} disabled={loadingMasterData}>
-                <SelectTrigger id="filter-pso" className="h-9">
-                  <SelectValue placeholder="All PSOs" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All PSOs</SelectItem>
-                  {psoList.map((pso) => (
-                    <SelectItem key={pso.id} value={pso.id}>
-                      {pso.name} {pso.code ? `(${pso.code})` : ''}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="flex-1 min-w-[200px]">
-              <Label htmlFor="filter-customer" className="text-xs text-muted-foreground">Customer</Label>
-              <Select value={filterCustomer || "all"} onValueChange={(value) => setFilterCustomer(value === "all" ? "" : value)} disabled={loadingMasterData}>
-                <SelectTrigger id="filter-customer" className="h-9">
-                  <SelectValue placeholder="All Customers" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Customers</SelectItem>
-                  {customerList.map((customer) => (
-                    <SelectItem key={customer.id} value={customer.id}>
-                      {customer.name} {customer.code ? `(${customer.code})` : ''}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="flex-1 min-w-[180px]">
-              <Label htmlFor="filter-date" className="text-xs text-muted-foreground">Delivery Date</Label>
-              <Input
-                id="filter-date"
-                type="date"
-                value={filterDate}
-                onChange={(e) => setFilterDate(e.target.value)}
-                className="h-9"
-              />
-            </div>
-
-            {hasActiveFilters && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={clearFilters}
-                className="h-9"
-              >
-                <X className="h-4 w-4 mr-1" />
-                Clear
+              <Button type="button" variant="ntSecondary" className="!h-8" onClick={() => navigate("/warehouse/maintenance")}>
+                <Package className="h-3.5 w-3.5" />
+                Stock Management
               </Button>
-            )}
+            </div>
           </div>
-
-          <Separator />
 
           {loading ? (
             <div className="flex flex-col items-center justify-center gap-2 py-12 text-center text-muted-foreground">
@@ -673,7 +700,7 @@ export default function OrderListPage() {
                 const allItemsValidated = false; // Will be true after validation, but order will disappear from list
 
                 return (
-                  <div key={order.id} className={`rounded-xl border bg-card shadow-sm ${selectedOrders.includes(order.id) ? 'border-primary bg-primary/5' : ''}`}>
+                  <div key={order.id} className={`rounded-xl border border-[#E3EAF3] bg-white dark:border-[#2C3B50] dark:bg-[#151F30] ${selectedOrders.includes(order.id) ? 'border-[#0C4DA1] bg-[#EAF2FC]/50 dark:bg-[#1B304D]/40' : ''}`}>
                     <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                       <div className="flex items-center gap-3">
                         <Checkbox
@@ -702,6 +729,12 @@ export default function OrderListPage() {
                               <Badge variant="destructive" className="text-[11px]">
                                 No Route
                               </Badge>
+                            )}
+                            {order.validation_status === "PENDING_APPROVAL" && (
+                              <span className="rounded-md bg-[#FFEDD5] px-1.5 py-0.5 text-[11px] font-semibold text-[#C2410C]">Needs approval</span>
+                            )}
+                            {order.validation_status === "FAILED" && (
+                              <span className="rounded-md bg-[#FEE2E2] px-1.5 py-0.5 text-[11px] font-semibold text-[#B91C1C]">Validation failed</span>
                             )}
                           </div>
                           <div className="flex flex-wrap gap-4 text-xs text-muted-foreground mt-1">
@@ -750,6 +783,22 @@ export default function OrderListPage() {
                                 : "Select items to validate"}
                             </TooltipContent>
                           </Tooltip>
+
+                          {canApproveException && order.validation_status === "PENDING_APPROVAL" && (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => openApproveException(order)}
+                                  disabled={loading}
+                                >
+                                  <ShieldCheck className="h-4 w-4" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>Approve exception</TooltipContent>
+                            </Tooltip>
+                          )}
 
                           <Tooltip>
                             <TooltipTrigger asChild>
@@ -812,6 +861,24 @@ export default function OrderListPage() {
                               </AlertDialogFooter>
                             </AlertDialogContent>
                           </AlertDialog>
+
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setCancellingOrder({ id: order.id, label: order.order_number || `order-${order.id}` });
+                                }}
+                                disabled={loading}
+                                className="text-destructive hover:text-destructive"
+                              >
+                                <Ban className="h-4 w-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Cancel order</TooltipContent>
+                          </Tooltip>
                         </TooltipProvider>
                         <Checkbox
                           checked={headerCheckboxState}
@@ -860,8 +927,9 @@ export default function OrderListPage() {
                               unitPrice = typeof unitPrice === 'number' ? unitPrice : 0;
                               
                               const discountPercent = parsePrice(item.discount_percent);
-                              const priceAfterDiscount = Number(unitPrice) * (1 - Number(discountPercent) / 100);
-                              const totalPrice = Number(priceAfterDiscount) * Number(totalQty);
+                              const priceAfterDiscount = netUnitPrice(unitPrice, discountPercent);
+                              // Free goods are not charged (SRS BR-PRICE).
+                              const totalPrice = lineAmount(quantity, unitPrice, discountPercent);
                               
                               // Helper function to safely format numbers
                               const formatPrice = (value: any): string => {
@@ -900,8 +968,57 @@ export default function OrderListPage() {
               })}
             </div>
           )}
-        </CardContent>
-      </Card>
-    </main>
+      </OrderPanel>
+      <CancelOrdersDialog
+        open={Boolean(cancellingOrder)}
+        onOpenChange={(open) => !open && setCancellingOrder(null)}
+        orders={cancellingOrder ? [cancellingOrder] : []}
+        onCancelled={() => {
+          setSelectedOrders((prev) => prev.filter((id) => id !== cancellingOrder?.id));
+          loadOrders();
+        }}
+      />
+
+      <AlertDialog open={Boolean(approvingOrder)} onOpenChange={(open) => !open && !approvingException && setApprovingOrder(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Approve exception</AlertDialogTitle>
+            <AlertDialogDescription>
+              Order <strong>{approvingOrder?.order_number || `order-${approvingOrder?.id}`}</strong> for{" "}
+              <strong>{approvingOrder?.customer_name}</strong> needs approval (for example over the credit limit, overdue
+              credit or a high value). Approving reserves its stock and lets it be printed and assigned. The reason is kept in the audit log.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-1.5">
+            <Label className="text-sm font-medium">Reason</Label>
+            <Textarea
+              value={approveReason}
+              onChange={(e) => setApproveReason(e.target.value)}
+              placeholder="e.g. Customer paid the old dues today; approved by depot manager"
+              rows={3}
+            />
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={approvingException}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                handleApproveException();
+              }}
+              disabled={approvingException || !approveReason.trim()}
+            >
+              {approvingException ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Approving...
+                </>
+              ) : (
+                "Approve"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </OrderPageShell>
   );
 }

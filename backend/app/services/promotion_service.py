@@ -65,7 +65,9 @@ class PromotionService:
             for rule in rules:
                 benefit = rule.benefit_json or {}
                 for item in items:
-                    product = db.query(Product).filter(Product.code == item.product_code).first()
+                    product = db.query(Product).filter(
+                        (Product.code == item.product_code) | (Product.old_code == item.product_code)
+                    ).first()
                     if not product:
                         continue
                     prod_map = db.query(PromotionProduct).filter(

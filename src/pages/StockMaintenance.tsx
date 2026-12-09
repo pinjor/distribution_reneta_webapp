@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { apiEndpoints } from "@/lib/api";
+import { localDateString } from "@/lib/dates";
 import { masterData, type ProductOption } from "@/lib/masterData";
 import { KPICard } from "@/components/dashboard/KPICard";
 
@@ -24,6 +25,8 @@ interface StockLedgerRow {
   expiryDate?: string;
   quantity: number;
   availableQuantity: number;
+  productId?: number;
+  depotId?: number;
 }
 
 interface ProductStockRow {
@@ -88,7 +91,9 @@ export default function StockMaintenance() {
               const masterProduct = productsData.find((p: ProductOption) => p.id === String(productId));
               
               return {
-                id: Number(item.id ?? Math.random()),
+                id: Number(item.id),
+                productId: item.product_id ? Number(item.product_id) : undefined,
+                depotId: item.depot_id ? Number(item.depot_id) : undefined,
                 productName: masterProduct?.name ?? item.product?.name ?? item.product_name ?? "Unknown product",
                 productCode: masterProduct?.oldCode ?? item.product_code ?? item.product?.code ?? item.product?.old_code ?? "",
                 depotName: item.depot?.name ?? item.depot_name ?? "",
@@ -150,13 +155,47 @@ export default function StockMaintenance() {
     return filteredStock.find((item) => item.id === selectedLedgerId) || filteredStock[0];
   }, [filteredStock, selectedLedgerId]);
 
-  const handleCycleCountSubmit = () => {
-    toast({
-      title: "Cycle count recorded",
-      description: discrepancy === 0 ? "No variance detected." : `Variance logged: ${discrepancy} units`,
-    });
-    setShowCycleCount(false);
-    setCountQty("");
+  const [submittingCount, setSubmittingCount] = useState(false);
+
+  // A counted difference becomes a pending "Correction" adjustment; stock changes only when it is approved.
+  const handleCycleCountSubmit = async () => {
+    if (!selectedLedger || countQty === "" || submittingCount) return;
+    const counted = Number(countQty);
+    if (!Number.isFinite(counted) || counted < 0) {
+      toast({ title: "Invalid count", description: "Enter the physical quantity (0 or more).", variant: "destructive" });
+      return;
+    }
+    if (discrepancy === 0) {
+      toast({ title: "Cycle count matches", description: "No variance; nothing to adjust." });
+      setShowCycleCount(false);
+      setCountQty("");
+      return;
+    }
+    if (!selectedLedger.productId || !selectedLedger.depotId) {
+      toast({ title: "Unable to record count", description: "This batch has no product or depot.", variant: "destructive" });
+      return;
+    }
+    setSubmittingCount(true);
+    try {
+      await apiEndpoints.stockAdjustments.create({
+        adjustment_date: localDateString(),
+        depot_id: selectedLedger.depotId,
+        adjustment_type: "Correction",
+        reason: `Cycle count: ${selectedLedger.productName} batch ${selectedLedger.batch || "-"} system ${systemQuantity}, counted ${counted}`,
+        status: "Pending",
+        items: [{ product_id: selectedLedger.productId, batch: selectedLedger.batch || null, quantity_change: discrepancy }],
+      });
+      toast({
+        title: "Cycle count recorded",
+        description: `Variance ${discrepancy > 0 ? "+" : ""}${discrepancy} sent for approval (Adjustment Request).`,
+      });
+      setShowCycleCount(false);
+      setCountQty("");
+    } catch (error: any) {
+      toast({ title: "Unable to record count", description: error?.message || "Please try again later.", variant: "destructive" });
+    } finally {
+      setSubmittingCount(false);
+    }
   };
 
   const handleOpenCycleCount = () => {
@@ -594,7 +633,7 @@ export default function StockMaintenance() {
             >
               Cancel
             </Button>
-            <Button className="bg-[#0C4CA1] text-white hover:bg-[#08357A]" onClick={handleCycleCountSubmit}>
+            <Button className="bg-[#0C4CA1] text-white hover:bg-[#08357A]" onClick={handleCycleCountSubmit} disabled={submittingCount}>
               Submit Count
             </Button>
           </DialogFooter>

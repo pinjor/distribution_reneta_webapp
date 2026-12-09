@@ -8,6 +8,9 @@ from app.core.deps import require_role
 from app.database import get_db
 from app.models import StockReceipt, Vendor
 from app.schemas import VendorCreate, VendorUpdate, Vendor as VendorSchema
+from app.models import Vendor
+from app.schemas import VendorCreate, VendorUpdate, Vendor as VendorSchema
+from app.services.master_code_service import assign_code
 
 router = APIRouter()
 WRITE_ROLES = require_role("admin", "manager")
@@ -37,7 +40,7 @@ def _code_taken(db: Session, code: str, exclude_id: Optional[int] = None) -> boo
 
 
 @router.get("/", response_model=List[VendorSchema])
-def get_vendors(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
+def get_vendors(skip: int = 0, limit: int = 10000, db: Session = Depends(get_db)):
     return db.query(Vendor).offset(skip).limit(limit).all()
 
 
@@ -55,11 +58,10 @@ def create_vendor(
     db: Session = Depends(get_db),
     _user=Depends(WRITE_ROLES),
 ):
-    code = (vendor.code or "").strip() or generate_vendor_code(db)
-    if _code_taken(db, code):
-        raise HTTPException(status_code=400, detail="Vendor with this code already exists")
     data = vendor.model_dump()
-    data["code"] = code
+    data["code"] = assign_code(db, Vendor.code, "VEND", (data.get("code") or "").strip() or None, "Vendor")
+    if _code_taken(db, data["code"]):
+        raise HTTPException(status_code=400, detail="Vendor with this code already exists")
     db_vendor = Vendor(**data)
     db.add(db_vendor)
     db.commit()

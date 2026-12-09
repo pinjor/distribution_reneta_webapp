@@ -29,6 +29,20 @@ def _forbidden_exception(detail: str = "Insufficient permissions") -> HTTPExcept
     return HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
 
 
+def _user_from_payload(db: Session, payload: dict) -> Optional[Employee]:
+    """Resolve the employee from a JWT payload: by numeric id, falling back to email (older tokens)."""
+    user_id = payload.get("id")
+    if user_id is not None:
+        try:
+            return db.query(Employee).filter(Employee.id == int(user_id)).first()
+        except (TypeError, ValueError):
+            return None
+    email = payload.get("sub")
+    if email:
+        return db.query(Employee).filter(Employee.email == email).first()
+    return None
+
+
 async def get_current_user_optional(
     token: Optional[str] = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
@@ -38,10 +52,7 @@ async def get_current_user_optional(
     payload = verify_token(token)
     if payload is None:
         return None
-    email = payload.get("sub")
-    if not email:
-        return None
-    return db.query(Employee).filter(Employee.email == email).first()
+    return _user_from_payload(db, payload)
 
 
 async def get_current_user(
@@ -49,8 +60,8 @@ async def get_current_user(
     db: Session = Depends(get_db),
 ) -> Employee:
     settings = get_settings()
-    if not settings.require_auth:
-        # Dev bypass: return first admin or any active user
+    if not settings.require_auth and not settings.is_production:
+        # Dev-only bypass: return any active user. Never honoured in production.
         user = db.query(Employee).filter(Employee.is_active == True).first()
         if user:
             return user
@@ -59,10 +70,7 @@ async def get_current_user(
     payload = verify_token(token)
     if payload is None:
         raise _credentials_exception()
-    email = payload.get("sub")
-    if not email:
-        raise _credentials_exception()
-    user = db.query(Employee).filter(Employee.email == email).first()
+    user = _user_from_payload(db, payload)
     if user is None:
         raise _credentials_exception("User not found")
     return user
@@ -74,6 +82,25 @@ async def require_auth(user: Employee = Depends(get_current_user)) -> Employee:
         raise _forbidden_exception("User account is inactive")
     if getattr(user, "is_blocked", False):
         raise _forbidden_exception("User account is blocked")
+    return user
+
+
+async def enforce_route_policy(request: Request, user: Employee = Depends(require_auth)) -> Employee:
+    """Apply the central RBAC table (app/core/route_policies.py) to the matched route.
+
+    Fails closed: a protected route without a policy entry is refused.
+    """
+    from app.core.route_policies import AUTH, policy_for
+
+    route = request.scope.get("route")
+    template = getattr(route, "path", None) or request.url.path
+    required = policy_for(request.method, template)
+    if required is None:
+        raise _forbidden_exception("No access policy defined for this endpoint")
+    if required is AUTH or required == AUTH:
+        return user
+    if not required.intersection(permissions_for_role(user.role or "user")):
+        raise _forbidden_exception("You do not have permission to perform this action")
     return user
 
 

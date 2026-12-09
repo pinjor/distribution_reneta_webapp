@@ -6,13 +6,10 @@ import {
   TruckIcon,
   ClipboardList,
   PlusCircle,
-  MapPinned,
-  CheckCircle2,
-  Coins,
-  FileBarChart,
   LayoutGrid,
   BarChart3,
   Warehouse,
+  FileBarChart,
 } from "lucide-react";
 import { KPICard } from "@/components/dashboard/KPICard";
 import { StockChart } from "@/components/dashboard/StockChart";
@@ -28,12 +25,12 @@ import { apiEndpoints } from "@/lib/api";
 import { useNavigate } from "react-router-dom";
 
 const QUICK_ACTIONS = [
-  { title: "New Order", icon: PlusCircle, path: "/orders/new" },
-  { title: "Delivery Orders", icon: ClipboardList, path: "/orders" },
-  { title: "Distribution Cockpit", icon: LayoutGrid, path: "/distribution/cockpit" },
-  { title: "Stock Maintenance", icon: Warehouse, path: "/warehouse/maintenance" },
-  { title: "Collection Reports", icon: BarChart3, path: "/billing/reports" },
-  { title: "MIS Report", icon: FileBarChart, path: "/orders/mis-report" },
+  { title: "New Order", icon: PlusCircle, path: "/orders/new", description: "Create new sales orders" },
+  { title: "Delivery Orders", icon: ClipboardList, path: "/orders", description: "View and manage order deliveries" },
+  { title: "Distribution Cockpit", icon: LayoutGrid, path: "/distribution/cockpit", description: "Open the distribution operations hub" },
+  { title: "Stock Maintenance", icon: Warehouse, path: "/warehouse/maintenance", description: "Manage inventory and stock levels" },
+  { title: "Collection Reports", icon: BarChart3, path: "/billing/reports", description: "View collection reports and analytics" },
+  { title: "MIS Report", icon: FileBarChart, path: "/orders/mis-report", description: "View comprehensive memo lifecycle reports" },
 ];
 
 const STATUS_ROUTES: Record<string, string> = {

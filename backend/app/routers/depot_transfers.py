@@ -4,6 +4,7 @@ from sqlalchemy import func
 from typing import List, Optional
 from datetime import date, datetime
 from decimal import Decimal
+from app.services import numbering_service as numbering
 from app.database import get_db
 from app.models import (
     DepotTransfer, DepotTransferItem, Depot, Product, 
@@ -12,6 +13,9 @@ from app.models import (
 )
 from app.core.deps import require_permission
 from app.core.depot_scope import apply_depot_transfer_filter, coerce_depot_id_param, hide_transfer, is_admin
+from app.core.deps import require_auth
+from app.core.depot_scope import apply_depot_transfer_filter, coerce_depot_id_param, ensure_depot_id_visible
+from app.services.stock_movement_service import StockMovementService
 from pydantic import BaseModel
 from typing import Optional as Opt
 
@@ -85,25 +89,8 @@ class DepotTransferDetailResponse(DepotTransferResponse):
 
 
 def generate_transfer_number(db: Session) -> str:
-    """Generate unique transfer number"""
-    today = date.today()
-    date_prefix = today.strftime("%Y%m%d")
-    
-    # Get the highest transfer number for today
-    max_transfer = db.query(func.max(DepotTransfer.transfer_number)).filter(
-        DepotTransfer.transfer_number.like(f"DT-{date_prefix}-%")
-    ).scalar()
-    
-    if max_transfer:
-        try:
-            sequence = int(max_transfer.split("-")[2])
-            next_sequence = sequence + 1
-        except (ValueError, IndexError):
-            next_sequence = 1
-    else:
-        next_sequence = 1
-    
-    return f"DT-{date_prefix}-{next_sequence:04d}"
+    """Next transfer number DT-YYYYMMDD-NNNN (collision-free)."""
+    return numbering.next_transfer_number(db)
 
 
 @router.post("/", response_model=DepotTransferDetailResponse, status_code=status.HTTP_201_CREATED)
@@ -207,7 +194,7 @@ def get_depot_transfers(
     from_depot_id: Optional[int] = Query(None, alias="from_depot_id"),
     to_depot_id: Optional[int] = Query(None, alias="to_depot_id"),
     skip: int = 0,
-    limit: int = 100,
+    limit: int = 10000,
     db: Session = Depends(get_db),
     user: Employee = Depends(require_permission("inventory.read")),
 ):
@@ -238,7 +225,9 @@ def get_depot_transfer(
     user: Employee = Depends(require_permission("inventory.read")),
 ):
     """Get depot transfer details"""
-    transfer = db.query(DepotTransfer).filter(DepotTransfer.id == transfer_id).first()
+    transfer = apply_depot_transfer_filter(
+        db.query(DepotTransfer), user, DepotTransfer
+    ).filter(DepotTransfer.id == transfer_id).first()
     if not transfer:
         raise HTTPException(status_code=404, detail="Depot transfer not found")
     hide_transfer(user, transfer.from_depot_id, transfer.to_depot_id)
@@ -247,74 +236,46 @@ def get_depot_transfer(
 
 
 class ApproveRequest(BaseModel):
-    approved_by: int
+    # Ignored: the approver is always the logged-in user. Kept so older clients still validate.
+    approved_by: Optional[int] = None
 
 
 @router.post("/{transfer_id}/approve", response_model=DepotTransferDetailResponse)
 def approve_depot_transfer(
     transfer_id: int,
-    request: ApproveRequest,
+    request: Optional[ApproveRequest] = None,
     db: Session = Depends(get_db),
-    user: Employee = Depends(require_permission("inventory.write")),
+    current_user: Employee = Depends(require_auth),
 ):
-    """Approve depot transfer - reduces stock from source depot"""
-    transfer = db.query(DepotTransfer).filter(DepotTransfer.id == transfer_id).first()
+    """Approve depot transfer - stock leaves the source depot (batch-wise, through the stock ledger)."""
+    transfer = db.query(DepotTransfer).filter(DepotTransfer.id == transfer_id).with_for_update().first()
     if not transfer:
         raise HTTPException(status_code=404, detail="Depot transfer not found")
-    hide_transfer(user, transfer.from_depot_id, transfer.to_depot_id)
-    
+    hide_transfer(current_user, transfer.from_depot_id, transfer.to_depot_id)
+
     status_value = transfer.status.value if hasattr(transfer.status, 'value') else str(transfer.status)
     if status_value != "Pending":
         raise HTTPException(status_code=400, detail=f"Cannot approve transfer with status: {status_value}. Only Pending transfers can be approved.")
-    
-    # Verify approver exists
-    approver = db.query(Employee).filter(Employee.id == request.approved_by).first()
-    if not approver:
-        raise HTTPException(status_code=404, detail="Approver not found")
-    
-    # Check stock availability and reduce stock
+
+    missing_batch = [str(item.product_id) for item in transfer.items if not (item.batch_number or "").strip()]
+    if missing_batch:
+        raise HTTPException(
+            status_code=400,
+            detail="Every transfer line needs a batch number (products: " + ", ".join(missing_batch) + ")",
+        )
+
     for item in transfer.items:
-        # Get stock in source depot
-        stock = db.query(ProductItemStock).filter(
-            ProductItemStock.product_id == item.product_id,
-            ProductItemStock.depot_id == transfer.from_depot_id
-        ).first()
-        
-        if not stock:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Stock not found for product {item.product_id} in source depot"
-            )
-        
-        if stock.stock_qty < item.quantity:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Insufficient stock for product {item.product_id}. Available: {stock.stock_qty}, Required: {item.quantity}"
-            )
-        
-        # Reduce stock from source depot
-        stock.stock_qty -= item.quantity
-        stock.issue += item.quantity
-        
-        # Update batch-wise stock if batch number is provided
-        if item.batch_number:
-            stock_detail = db.query(ProductItemStockDetail).filter(
-                ProductItemStockDetail.item_code == stock.id,
-                ProductItemStockDetail.batch_no == item.batch_number
-            ).first()
-            
-            if stock_detail:
-                if stock_detail.quantity < item.quantity:
-                    raise HTTPException(
-                        status_code=400,
-                        detail=f"Insufficient batch stock for product {item.product_id}, batch {item.batch_number}"
-                    )
-                stock_detail.quantity -= item.quantity
-                stock_detail.available_quantity -= item.quantity
-    
+        StockMovementService.transfer_out(
+            db,
+            product_id=item.product_id,
+            depot_id=transfer.from_depot_id,
+            batch_no=item.batch_number,
+            quantity=item.quantity,
+        )
+
     # Update transfer status - set to IN_TRANSIT after approval (ready for receive)
     transfer.status = DepotTransferStatusEnum.IN_TRANSIT
-    transfer.approved_by = request.approved_by
+    transfer.approved_by = current_user.id
     transfer.approved_at = datetime.utcnow()
     
     db.commit()
@@ -324,87 +285,42 @@ def approve_depot_transfer(
 
 
 class ReceiveRequest(BaseModel):
-    received_by: int
+    # Ignored: the receiver is always the logged-in user. Kept so older clients still validate.
+    received_by: Optional[int] = None
 
 
 @router.post("/{transfer_id}/receive", response_model=DepotTransferDetailResponse)
 def receive_depot_transfer(
     transfer_id: int,
-    request: ReceiveRequest,
+    request: Optional[ReceiveRequest] = None,
     db: Session = Depends(get_db),
-    user: Employee = Depends(require_permission("inventory.write")),
+    current_user: Employee = Depends(require_auth),
 ):
-    """Receive depot transfer - increases stock in destination depot"""
-    transfer = db.query(DepotTransfer).filter(DepotTransfer.id == transfer_id).first()
+    """Receive depot transfer - stock arrives at the destination depot (batch-wise, through the stock ledger)."""
+    transfer = db.query(DepotTransfer).filter(DepotTransfer.id == transfer_id).with_for_update().first()
     if transfer:
-        hide_transfer(user, transfer.from_depot_id, transfer.to_depot_id)
+        hide_transfer(current_user, transfer.from_depot_id, transfer.to_depot_id)
     if not transfer:
         raise HTTPException(status_code=404, detail="Depot transfer not found")
-    
+    ensure_depot_id_visible(current_user, transfer.to_depot_id, "Depot transfer not found")
+
     status_value = transfer.status.value if hasattr(transfer.status, 'value') else str(transfer.status)
     if status_value != "In Transit":
         raise HTTPException(status_code=400, detail=f"Cannot receive transfer with status: {status_value}. Only In Transit transfers can be received.")
-    
-    # Verify receiver exists
-    receiver = db.query(Employee).filter(Employee.id == request.received_by).first()
-    if not receiver:
-        raise HTTPException(status_code=404, detail="Receiver not found")
-    
-    # Increase stock in destination depot
+
     for item in transfer.items:
-        # Get or create stock in destination depot
-        stock = db.query(ProductItemStock).filter(
-            ProductItemStock.product_id == item.product_id,
-            ProductItemStock.depot_id == transfer.to_depot_id
-        ).first()
-        
-        if not stock:
-            # Get product to create stock entry
-            product = db.query(Product).filter(Product.id == item.product_id).first()
-            if not product:
-                raise HTTPException(status_code=404, detail=f"Product {item.product_id} not found")
-            
-            # Create new stock entry
-            stock = ProductItemStock(
-                product_id=item.product_id,
-                product_code=product.code or str(product.id),
-                sku_code=product.code or str(product.id),
-                depot_id=transfer.to_depot_id,
-                stock_qty=Decimal("0"),
-                gross_stock_receive=Decimal("0"),
-                issue=Decimal("0")
-            )
-            db.add(stock)
-            db.flush()
-        
-        # Increase stock in destination depot
-        stock.stock_qty += item.quantity
-        stock.gross_stock_receive += item.quantity
-        
-        # Update or create batch-wise stock if batch number is provided
-        if item.batch_number:
-            stock_detail = db.query(ProductItemStockDetail).filter(
-                ProductItemStockDetail.item_code == stock.id,
-                ProductItemStockDetail.batch_no == item.batch_number
-            ).first()
-            
-            if not stock_detail:
-                # Create new batch detail
-                stock_detail = ProductItemStockDetail(
-                    item_code=stock.id,
-                    batch_no=item.batch_number,
-                    expiry_date=item.expiry_date,
-                    quantity=Decimal("0"),
-                    available_quantity=Decimal("0")
-                )
-                db.add(stock_detail)
-            
-            stock_detail.quantity += item.quantity
-            stock_detail.available_quantity += item.quantity
-    
+        StockMovementService.transfer_in(
+            db,
+            product_id=item.product_id,
+            depot_id=transfer.to_depot_id,
+            batch_no=item.batch_number,
+            quantity=item.quantity,
+            expiry_date=item.expiry_date,
+        )
+
     # Update transfer status
     transfer.status = DepotTransferStatusEnum.RECEIVED
-    transfer.received_by = request.received_by
+    transfer.received_by = current_user.id
     transfer.received_at = datetime.utcnow()
     
     db.commit()

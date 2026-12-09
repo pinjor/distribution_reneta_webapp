@@ -46,7 +46,7 @@ def _adjustment_body(depot_id, product_id):
     return {
         "adjustment_date": date.today().isoformat(),
         "depot_id": depot_id,
-        "adjustment_type": "Increase",
+        "adjustment_type": "Found",
         "reason": "Count correction",
         "status": "Pending",
         "items": [{"product_id": product_id, "batch": "1001", "quantity_change": 1}],
@@ -133,7 +133,9 @@ def test_admin_can_perform_guarded_writes(client, db_session, admin_user, auth_h
         "transaction_number": "TX-ADMIN",
         "total_collection_amount": 50,
     }, headers=auth_headers)
-    assert deposit.status_code == 201, deposit.text
+    # The admin passes the access check; the deposit itself is refused because no cash was collected.
+    assert deposit.status_code == 400, deposit.text
+    assert "no collected cash" in deposit.json()["detail"]
 
     vehicle = Vehicle(vehicle_id="RBAC-V", vehicle_type="Van", registration_number="RBAC-1", depot_id=depot.id)
     driver = Driver(driver_id="RBAC-D", first_name="Karim", license_number="LIC-RBAC")
@@ -160,19 +162,8 @@ def test_billing_cannot_assign_trip_and_transport_cannot_approve_deposit(client,
     }, headers=billing_headers)
     assert trip.status_code == 403
 
-    deposit = client.post("/api/billing/deposits", json={
-        "deposit_date": date.today().isoformat(),
-        "collection_person_id": admin_user.id,
-        "deposit_method": "BRAC",
-        "deposit_amount": 10,
-        "transaction_number": "TX-APR",
-        "total_collection_amount": 10,
-    }, headers=auth_headers_for(client, admin_user))
-    assert deposit.status_code == 201, deposit.text
-    approved = client.post(
-        f"/api/billing/deposits/{deposit.json()['id']}/approve?approver_id={transport.id}",
-        headers=transport_headers,
-    )
+    # The route policy refuses transport before the deposit is looked up.
+    approved = client.post("/api/billing/deposits/999/approve", headers=transport_headers)
     assert approved.status_code == 403
 
 

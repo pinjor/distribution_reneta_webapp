@@ -373,11 +373,11 @@ export default function Drivers() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowCreateDialog(false)} disabled={createDriver.isLoading}>
+            <Button variant="outline" onClick={() => setShowCreateDialog(false)} disabled={createDriver.isPending}>
               Cancel
             </Button>
-            <Button onClick={handleCreateDriver} disabled={createDriver.isLoading}>
-              {createDriver.isLoading ? "Saving..." : "Save driver"}
+            <Button onClick={handleCreateDriver} disabled={createDriver.isPending}>
+              {createDriver.isPending ? "Saving..." : "Save driver"}
             </Button>
           </DialogFooter>
         </DialogContent>

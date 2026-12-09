@@ -30,7 +30,7 @@ function normalizeField(field: string, value: unknown): string {
 
 export function captureDraftFormSnapshot(
   header: Record<string, unknown>,
-  lines: Array<Record<string, unknown>>,
+  lines: ReadonlyArray<object>,
   lineFields: readonly string[]
 ): string {
   const normalizedHeader: Record<string, string> = {};
@@ -40,7 +40,7 @@ export function captureDraftFormSnapshot(
   const items = lines.map((line) => {
     const row: Record<string, string> = {};
     for (const field of lineFields) {
-      row[field] = normalizeField(field, line[field]);
+      row[field] = normalizeField(field, (line as Record<string, unknown>)[field]);
     }
     return row;
   });

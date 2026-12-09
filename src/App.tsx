@@ -3,11 +3,16 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createBrowserRouter, createRoutesFromElements, RouterProvider, Route, Navigate } from "react-router-dom";
-import { MainLayout } from "./components/layout/MainLayout";
+import { MainLayout, PrintLayout } from "./components/layout/MainLayout";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { AuthProvider } from "./contexts/AuthContext";
-import Dashboard from "./pages/Dashboard";
 import Login from "./pages/Login";
+import Dashboard from "./pages/Dashboard";
+import Receivables from "./pages/billing/Receivables";
+import DataImport from "./pages/settings/DataImport";
+import DeliveryReturns from "./pages/receive/DeliveryReturns";
+import DeliveryTracking from "./pages/transport/DeliveryTracking";
+import DeliveryTargets from "./pages/transport/DeliveryTargets";
 import StockReceipt from "./pages/StockReceipt";
 import StockIssuance from "./pages/StockIssuance";
 import OrderEntry from "./pages/orders/OrderEntry";
@@ -19,7 +24,6 @@ import ApprovalForCollection from "./pages/orders/ApprovalForCollection";
 import MISReport from "./pages/orders/MISReport";
 import CollectionDeposits from "./pages/billing/CollectionDeposits";
 import CollectionReports from "./pages/billing/CollectionReports";
-import RemainingCashDeposit from "./pages/billing/RemainingCashDeposit";
 import RemainingCashList from "./pages/orders/RemainingCashList";
 import ReceiveFactory from "./pages/receive/ReceiveFactory";
 import ReceiveDepot from "./pages/receive/ReceiveDepot";
@@ -89,6 +93,8 @@ const router = createBrowserRouter(
   createRoutesFromElements(
     <>
               <Route path="/login" element={<Login />} />
+              {/* Accounts are created by an administrator (Master Data > Employees); no public sign-up. */}
+              <Route path="/signup" element={<Navigate to="/login" replace />} />
               <Route path="/" element={<MainLayout><Dashboard /></MainLayout>} />
               <Route path="/warehouse/receipt" element={<MainLayout><StockReceipt /></MainLayout>} />
               <Route path="/warehouse/issuance" element={<MainLayout><StockIssuance /></MainLayout>} />
@@ -105,11 +111,11 @@ const router = createBrowserRouter(
               <Route path="/orders/delivery/:id" element={<MainLayout><OrderDeliveryDetail /></MainLayout>} />
               <Route path="/orders/tracking" element={<MainLayout><OrderTrackingPage /></MainLayout>} />
               <Route path="/orders/picking" element={<MainLayout><PackingBoard /></MainLayout>} />
-              <Route path="/orders/picking/report" element={<MainLayout><PackingReport /></MainLayout>} />
+              <Route path="/orders/picking/report" element={<PrintLayout><PackingReport /></PrintLayout>}/>
               <Route path="/orders/loading-request" element={<MainLayout><PickingOrdersList /></MainLayout>} />
               <Route path="/orders/loading-request/new" element={<MainLayout><PickingOrderCreate /></MainLayout>} />
               <Route path="/orders/loading-request/:id" element={<MainLayout><PickingOrderDetail /></MainLayout>} />
-              <Route path="/orders/loading-request/:id/print" element={<MainLayout><PickingOrderPrint /></MainLayout>} />
+              <Route path="/orders/loading-request/:id/print" element={<PrintLayout><PickingOrderPrint /></PrintLayout>}/>
               <Route path="/orders/loading-list" element={<MainLayout><VehicleLoading /></MainLayout>} />
               <Route path="/delivery/depot" element={<MainLayout><DepotDeliveryList /></MainLayout>} />
               <Route path="/delivery/depot/new" element={<MainLayout><DepotDeliveryForm /></MainLayout>} />
@@ -133,7 +139,8 @@ const router = createBrowserRouter(
               <Route path="/receive/opening-stock/:id" element={<MainLayout><OpeningStockDetail /></MainLayout>} />
               <Route path="/stock-receive/opening-stock" element={<Navigate to="/receive/opening-stock" replace />} />
               <Route path="/receive/list" element={<MainLayout><ReceiveList /></MainLayout>} />
-              <Route path="/receive/report/:id" element={<MainLayout><ReceiveReport /></MainLayout>} />
+              <Route path="/receive/delivery-returns" element={<MainLayout><DeliveryReturns /></MainLayout>} />
+              <Route path="/receive/report/:id" element={<PrintLayout><ReceiveReport /></PrintLayout>}/>
               <Route path="/warehouse/issuance/loading" element={<MainLayout><VehicleLoading /></MainLayout>} />
               <Route path="/warehouse/maintenance" element={<MainLayout><StockMaintenance /></MainLayout>} />
               <Route path="/warehouse/adjustment" element={<MainLayout><StockAdjustment /></MainLayout>} />
@@ -150,6 +157,7 @@ const router = createBrowserRouter(
               <Route path="/settings/depot" element={<MainLayout><Depot /></MainLayout>} />
               <Route path="/settings/employees" element={<MainLayout><Employees /></MainLayout>} />
               <Route path="/settings/customers" element={<MainLayout><Customers /></MainLayout>} />
+              <Route path="/settings/data-import" element={<MainLayout><DataImport /></MainLayout>} />
               <Route path="/settings/vendors" element={<MainLayout><Vendors /></MainLayout>} />
               <Route path="/settings/products" element={<MainLayout><Products /></MainLayout>} />
               <Route path="/settings/shipping-points" element={<MainLayout><ShippingPoints /></MainLayout>} />
@@ -161,13 +169,16 @@ const router = createBrowserRouter(
               <Route path="/settings/chemist-shop" element={<MainLayout><ChemistShop /></MainLayout>} />
               <Route path="/settings/doctor" element={<MainLayout><Doctor /></MainLayout>} />
               <Route path="/billing/deposits" element={<MainLayout><CollectionDeposits /></MainLayout>} />
-              <Route path="/billing/deposits/remaining-cash" element={<MainLayout><RemainingCashDeposit /></MainLayout>} />
+              <Route path="/billing/deposits/remaining-cash" element={<Navigate to="/billing/deposits?receive=1" replace />} />
               <Route path="/billing/reports" element={<MainLayout><CollectionReports /></MainLayout>} />
+              <Route path="/billing/receivables" element={<MainLayout><Receivables /></MainLayout>} />
               <Route path="/transport/vehicles" element={<MainLayout><VehicleManagement /></MainLayout>} />
               <Route path="/transport/drivers" element={<MainLayout><DriverManagement /></MainLayout>} />
               <Route path="/transport/trips" element={<MainLayout><TripAssignment /></MainLayout>} />
               <Route path="/transport/expenses" element={<MainLayout><ExpenseManagement /></MainLayout>} />
               <Route path="/transport/reports" element={<MainLayout><TransportReports /></MainLayout>} />
+              <Route path="/transport/tracking" element={<MainLayout><DeliveryTracking /></MainLayout>} />
+              <Route path="/transport/targets" element={<MainLayout><DeliveryTargets /></MainLayout>} />
               <Route path="/profile" element={<MainLayout><ProfilePage /></MainLayout>} />
               <Route path="*" element={<MainLayout><NotFound /></MainLayout>} />
     </>

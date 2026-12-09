@@ -232,12 +232,13 @@ export default function Customers() {
     setSoldToEditedManually(
       !!customer.soldToParty && customer.soldToParty !== customer.address
     );
-    setCustomerType(customer.customerType || {
+    setCustomerType({
       chemistShop: false,
       institution: false,
       corporate: false,
       hospital: false,
       others: false,
+      ...(customer.customerType || {}),
     });
     setEditMode(true);
     setShowAddForm(true);

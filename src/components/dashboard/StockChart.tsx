@@ -1,5 +1,6 @@
 import { Card } from "@/components/ui/card";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from "recharts";
+import { useTheme } from "@/contexts/ThemeContext";
 
 const DEPOT_COLORS = ["#0C4CA1", "#3D74D6", "#08357A", "#6B93D6", "#1A5FBF"];
 

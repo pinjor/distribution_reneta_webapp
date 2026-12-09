@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import SearchableCombobox, { SearchableOption } from "@/components/SearchableCombobox";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { localDateString } from "@/lib/dates";
 
 interface DeliveryItem {
   trade_amount?: number;
@@ -49,7 +50,7 @@ export default function PickingOrderCreate() {
   const [lines, setLines] = useState<PickingLine[]>([]);
   const [formValues, setFormValues] = useState({
     loading_no: "",
-    loading_date: new Date().toISOString().slice(0, 10),
+    loading_date: localDateString(),
     delivery_by: "",
     delivery_by_id: "",
     vehicle_no: "",

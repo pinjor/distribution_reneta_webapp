@@ -52,6 +52,18 @@ def _parse_cors_origins(raw: str | None) -> list[str]:
             origins.append(origin)
     return origins or list(DEFAULT_CORS_ORIGINS)
 
+_DEFAULT_CORS = ",".join([
+    "http://localhost", "http://localhost:80", "http://localhost:5173",
+    "http://localhost:8080", "http://localhost:3000",
+    "http://localhost:9080", "http://localhost:9081",
+    "http://127.0.0.1:5173", "http://127.0.0.1:8080", "http://127.0.0.1:3000",
+    "http://127.0.0.1:9080", "http://127.0.0.1:9081",
+])
+
+
+def _bool(name: str, default: str) -> bool:
+    return os.getenv(name, default).strip().lower() in ("1", "true", "yes", "on")
+
 
 class Settings:
     def __init__(self) -> None:
@@ -77,6 +89,15 @@ class Settings:
             environment=self.environment,
         )
         self.cors_origins: list[str] = _parse_cors_origins(os.getenv("CORS_ORIGINS"))
+        # Login throttling: max failed attempts per identifier/IP within the window.
+        self.login_max_failures: int = int(os.getenv("LOGIN_MAX_FAILURES", "5"))
+        self.login_failure_window_minutes: int = int(os.getenv("LOGIN_FAILURE_WINDOW_MINUTES", "15"))
+        self.min_password_length: int = int(os.getenv("MIN_PASSWORD_LENGTH", "8"))
+        # FEFO never allocates a batch expiring on or before (delivery date + this many days).
+        self.min_shelf_life_days: int = int(os.getenv("MIN_SHELF_LIFE_DAYS", "0"))
+        # Uploaded files (deposit slips, chemist and profile photos). Production mounts a volume here.
+        self.upload_dir: str = os.getenv("UPLOAD_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "uploads"))
+        self.max_upload_mb: int = int(os.getenv("MAX_UPLOAD_MB", "5"))
 
     @property
     def is_production(self) -> bool:
@@ -86,20 +107,20 @@ class Settings:
         if not self.is_production:
             return
         secret = (self.secret_key or "").strip()
-        if not secret or secret == DEFAULT_SECRET:
+        if not secret or secret == DEFAULT_SECRET or len(secret) < 32:
             raise RuntimeError(
-                "SECRET_KEY must be set to a non-default value in production. "
+                "SECRET_KEY must be set to a random value of at least 32 characters in production. "
                 "Refusing to start."
             )
         if not self.require_auth:
-            raise RuntimeError(
-                "REQUIRE_AUTH=false is not allowed in production. Refusing to start."
-            )
+            raise RuntimeError("REQUIRE_AUTH=false is not allowed in production. Refusing to start.")
         if "*" in self.cors_origins:
             raise RuntimeError(
                 "CORS_ORIGINS must list explicit origins in production. "
                 "Wildcard origins are not allowed."
             )
+        if "swift_password" in self.database_url:
+            raise RuntimeError("The default database password is not allowed in production. Refusing to start.")
 
 
 @lru_cache

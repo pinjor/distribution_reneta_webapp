@@ -6,6 +6,7 @@ from app.database import get_db
 from app.models import Customer, Invoice, Order, RouteStop, StockIssuance
 from app.models_platform import CustomerCreditBalance
 from app.schemas import CustomerCreate, Customer as CustomerSchema
+from app.services.master_code_service import assign_code
 
 router = APIRouter()
 WRITE_ROLES = require_role("admin", "manager")
@@ -76,13 +77,8 @@ def create_customer(
 ):
     customer_data = customer.model_dump()
     
-    # Auto-generate code if not provided
-    if not customer_data.get("code"):
-        customer_data["code"] = generate_customer_code(db)
-    else:
-        # Check if provided code already exists
-        if db.query(Customer).filter(Customer.code == customer_data["code"]).first():
-            raise HTTPException(status_code=400, detail=f"Customer with code {customer_data['code']} already exists")
+    # Empty or taken auto code (CUST-NNNN): the next free one. A typed custom code must be unique.
+    customer_data["code"] = assign_code(db, Customer.code, "CUST", customer_data.get("code"), "Customer")
 
     if not customer_data.get("sold_to_party"):
         customer_data["sold_to_party"] = customer_data.get("address")
@@ -134,6 +130,20 @@ def delete_customer(
     db_customer = db.query(Customer).filter(Customer.id == customer_id).first()
     if not db_customer:
         raise HTTPException(status_code=404, detail="Customer not found")
+
+    # A customer with orders is deactivated, never deleted (their memos and dues must stay readable).
+    from sqlalchemy import or_
+    from app.models import Order
+
+    has_orders = db.query(Order.id).filter(
+        or_(Order.customer_code == db_customer.code, Order.customer_id == db_customer.code,
+            Order.customer_id == str(db_customer.id))
+    ).first() is not None
+    if has_orders:
+        db_customer.is_active = False
+        db.commit()
+        return {"message": "Customer has orders, so it was deactivated instead of deleted", "deactivated": True}
+
     refs = [
         (db.query(Invoice).filter(Invoice.customer_id == customer_id).first(), "invoices"),
         (db.query(StockIssuance).filter(StockIssuance.customer_id == customer_id).first(), "stock issuances"),

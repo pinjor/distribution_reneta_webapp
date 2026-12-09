@@ -6,9 +6,11 @@ from typing import List, Optional
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 import io
+import logging
 from haversine import haversine, Unit
 
 from app.database import get_db
+from app.services import numbering_service as numbering
 from app.models import (
     Vehicle, Driver, Route, RouteStop, Trip, TransportExpense, Order, Employee
 )
@@ -29,6 +31,8 @@ from app.schemas import (
     TransportExpenseCreate, TransportExpenseUpdate, TransportExpense as TransportExpenseSchema,
     TripAssignmentRequest, TripAssignmentResponse, TransportReportRequest, TransportReportResponse
 )
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -117,7 +121,7 @@ def _hide_expense_target(db: Session, user: Employee, trip_id, trip_number, rout
 @router.get("/vehicles", response_model=List[VehicleSchema])
 def get_vehicles(
     skip: int = 0,
-    limit: int = 100,
+    limit: int = 10000,
     depot_id: Optional[int] = None,
     status: Optional[str] = None,
     db: Session = Depends(get_db),
@@ -206,7 +210,7 @@ def delete_vehicle(vehicle_id: int, db: Session = Depends(get_db), user: Employe
 @router.get("/drivers", response_model=List[DriverSchema])
 def get_drivers(
     skip: int = 0,
-    limit: int = 100,
+    limit: int = 10000,
     status: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
@@ -357,18 +361,8 @@ def get_route_distance(
 # ============ Trip Management ============
 
 def generate_trip_number(db: Session) -> str:
-    """Generate unique trip number"""
-    today = date.today()
-    year = today.strftime("%Y")
-    month = today.strftime("%m")
-    
-    # Get count of trips today
-    count = db.query(func.count(Trip.id)).filter(
-        func.date(Trip.created_at) == today
-    ).scalar() or 0
-    
-    trip_number = f"TRP-{year}{month}-{str(count + 1).zfill(4)}"
-    return trip_number
+    """Next trip number TRP-YYYYMM-NNNN (collision-free)."""
+    return numbering.next_trip_number(db)
 
 @router.post("/trips/backfill-from-orders")
 def backfill_trips_from_orders(db: Session = Depends(get_db), user: Employee = Depends(require_role("manager", "transport"))):
@@ -471,11 +465,11 @@ def backfill_trips_from_orders(db: Session = Depends(get_db), user: Employee = D
                 created_count += 1
             else:
                 error_count += 1
-                print(f"Skipping order {order.id}: route={route is not None}, driver={driver is not None}")
+                logger.warning("Skipping order %s: route=%s, driver=%s", order.id, route is not None, driver is not None)
         
         except Exception as e:
             error_count += 1
-            print(f"Error creating trip for order {order.id}: {str(e)}")
+            logger.exception("Error creating trip for order %s", order.id)
             db.rollback()
             continue
     
@@ -491,7 +485,7 @@ def backfill_trips_from_orders(db: Session = Depends(get_db), user: Employee = D
 @router.get("/trips", response_model=List[TripWithDetails])
 def get_trips(
     skip: int = 0,
-    limit: int = 100,
+    limit: int = 10000,
     vehicle_id: Optional[int] = None,
     driver_id: Optional[int] = None,
     route_id: Optional[int] = None,

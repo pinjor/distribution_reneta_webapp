@@ -41,6 +41,10 @@ export class MasterDataLoadError extends Error {
   }
 }
 
+/**
+ * Master data for pickers. Errors are thrown to the caller, which shows them: never substitute
+ * sample records (a sample customer or product could be ordered against by mistake).
+ */
 export const masterData = {
   async getDepots(): Promise<DepotOption[]> {
     try {

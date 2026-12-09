@@ -3,12 +3,19 @@
 SQLite (pytest) is skipped: tests build schema in fixtures with create_all.
 This module never runs Alembic upgrade or CREATE/ALTER.
 """
+import sys
 from pathlib import Path
 
 from sqlalchemy import inspect, text
 from sqlalchemy.engine import Engine
 
 from app.database import Base
+
+# The v1 revisions import shared helpers from alembic/alembic_helpers.py (alembic/env.py adds this
+# path as well). Reading the script directory here imports those revisions.
+_ALEMBIC_DIR = str(Path(__file__).resolve().parents[2] / "alembic")
+if _ALEMBIC_DIR not in sys.path:
+    sys.path.insert(0, _ALEMBIC_DIR)
 
 # Source revisions that exist after d4_baseline but are not approved for live upgrade.
 # Live swift_distro_hub may remain at d4_baseline until F.2 migration is approved.

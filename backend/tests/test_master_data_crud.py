@@ -290,7 +290,7 @@ def test_stock_adjustment_detail(client, auth_headers, user_auth_headers):
         json={
             "adjustment_date": str(date.today()),
             "depot_id": depot["id"],
-            "adjustment_type": "Increase",
+            "adjustment_type": "Found",
             "reason": "E2 test",
             "items": [{"product_id": 1, "batch": "123", "quantity_change": 1}],
         },

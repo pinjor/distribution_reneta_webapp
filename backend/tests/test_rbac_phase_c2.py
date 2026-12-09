@@ -89,8 +89,9 @@ def _order_with_delivery(db, depot_code, loading_number):
 
 def test_picking_requires_a_loading_number_in_the_callers_depot(client, db_session):
     depot_a, depot_b = _depots(db_session)
-    user_a = _person(db_session, "pick-a@example.com", "user", depot_a.id, "PK-A")
-    _person(db_session, "pick-b@example.com", "user", depot_b.id, "PK-B")
+    # Picking is warehouse work (orders.read is not enough).
+    user_a = _person(db_session, "pick-a@example.com", "warehouse", depot_a.id, "PK-A")
+    _person(db_session, "pick-b@example.com", "warehouse", depot_b.id, "PK-B")
     admin = _person(db_session, "pick-admin@example.com", "admin", None, "PK-ADM")
     _, delivery = _order_with_delivery(db_session, "DEP-A", "LD-A")
     _, foreign_delivery = _order_with_delivery(db_session, "DEP-B", "LD-B")

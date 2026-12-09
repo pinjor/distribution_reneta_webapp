@@ -10,6 +10,8 @@ from alembic import context
 
 # Ensure backend package is importable
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+# Shared idempotent helpers for revisions (alembic/alembic_helpers.py)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from app.core.config import get_settings
 from app.database import Base
@@ -21,9 +23,11 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# Approved application configuration. Percent signs are escaped for ConfigParser.
-database_url = get_settings().database_url.replace("%", "%%")
-config.set_main_option("sqlalchemy.url", database_url)
+# The database URL always comes from the environment (never from alembic.ini).
+database_url = os.getenv("DATABASE_URL")
+if not database_url:
+    raise RuntimeError("DATABASE_URL is not set; Alembic needs it to run migrations.")
+config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 
 target_metadata = Base.metadata
 

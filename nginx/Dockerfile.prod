@@ -1,0 +1,19 @@
+# Production web image: builds the React app, then serves it with nginx, which also proxies /api to the backend.
+# Built by docker-compose.prod.yml (context: repository root).
+
+FROM node:20-alpine AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+ENV VITE_API_URL=/api
+# "npm run build" type-checks first, so a TypeScript error stops the release.
+RUN npm run build
+
+FROM nginx:1.27-alpine
+COPY nginx/nginx.conf /etc/nginx/nginx.conf
+COPY nginx/prod/app.conf /etc/nginx/snippets/app.conf
+COPY nginx/prod/40-reload-certs.sh /docker-entrypoint.d/40-reload-certs.sh
+RUN sed -i 's/\r$//' /docker-entrypoint.d/40-reload-certs.sh && chmod +x /docker-entrypoint.d/40-reload-certs.sh \
+    && rm -f /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist /usr/share/nginx/html

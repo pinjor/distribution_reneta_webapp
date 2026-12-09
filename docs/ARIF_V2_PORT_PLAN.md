@@ -6,22 +6,42 @@ The v1 release work (branch `arif`, Phases 0–9) was started from `main` (19 No
 `arif-v2` starts from `new-version` and brings the `arif` work in **without changing his design**.
 
 ## Rules for this port
-1. **His UI wins.** Theme, colours, layout and components stay exactly as he made them. From `arif`, only behaviour comes across: real API calls instead of mock data, approve/validate actions, permission checks, validation and error states. New screens are built from his components.
+1. **His UI wins.** Theme, colours, layout and components stay exactly as he made them. From `arif`, only behaviour comes across: real API calls instead of placeholders, approve/delete actions, validation. New screens from `arif` keep working inside his layout.
 2. **Our business rules win** where both sides implement the same logic: pricing, FEFO, the stock ledger, statuses, collections and deposits, permissions, numbering. These are the money and stock fixes tested in Phases 2–9.
-3. **His modules stay** where they don't clash with those rules: opening stock, the LogiCollect field API, the Sample/Gift and Export drafts, the isolated warehouse workflow. Where a module writes stock or money, it is routed through our services.
-4. **One migration chain:** his `d4 → f2 → f3`, then ours, `0001_baseline … 0008`. `0001_baseline` only adds missing tables and columns, so the staging database (at `f3_export_draft`) upgrades in place.
+3. **His modules stay**: opening stock, the Sample/Gift and Export drafts, the isolated warehouse workflow (development entry point only). None of them moves stock in production.
+4. **One migration chain:** his `d4 → f2 → f3`, then ours, `0001_baseline … 0008`. `0001_baseline` only adds missing tables and columns, and skips his opening-stock tables, which keep their own chain (`alembic_opening_stock`), as he designed.
 5. Staging is not deployed until `arif-v2` is complete and the user has tested it locally. Then `arif-v2` is merged into `new-version`.
 
-## Steps
-| # | Step | Done when |
+## Status (2026-12-09)
+| # | Step | State |
 |---|---|---|
-| 1 | **Backend:** bring `arif`'s routers, services, models and core in; keep his extra modules working on top; chain the migrations after `f3_export_draft` | Our test suite and his remaining tests pass; the app starts |
-| 2 | **Database:** rehearse the upgrade on a copy of the staging schema (his `f3` database) | `alembic upgrade head` succeeds; his data is still there |
-| 3 | **Web infrastructure:** `api.ts`, `AuthContext`, permissions-filtered menu, routes. His look stays | `tsc` 0 errors; the app runs |
-| 4 | **Web screens:** for each of the 52 screens both of us changed, port our functional changes into his version | Each screen works against the new backend, in his design |
-| 5 | **New screens from `arif`** (Data Import, Receivables, stock-out approvals, users, …), built with his components | Same look as his screens |
-| 6 | **Checks:** pytest, vitest, `npm run build`, lifecycle check, consistency check; the mobile app against the local stack | All green |
-| 7 | **User manual testing** on the local stack (`docs/MANUAL_TESTING_GUIDE.md`) | User signs off |
-| 8 | Merge `arif-v2` into `new-version` (deploys staging) | Staging live on the rebuilt version |
+| 1 | Backend merged | Done. His app factory (`api_app.py`) now carries our routers, the central permission table (`route_policies.py`, with entries added for his modules), error handling that hides internals, and the health check. Our order, delivery, collection, deposit, stock and mobile logic kept; his depot-scoping helpers kept and used. |
+| 2 | Database upgrade rehearsed | Done. A copy of his `f3` schema with his demo data was upgraded to `0008`. His data is intact (users, products, 84 orders). The API starts, his schema check passes, and the lifecycle check passed **49/49** on it. |
+| 3 | Web infrastructure | Done. His router, layout, sidebar, header, login and dashboard. Our pages added to his routes and menu (Receivables, Data Import, Delivery Returns, Delivery Tracking, Delivery Targets) with permissions. |
+| 4 | Web screens | Done. His screens kept; our behaviour ported where his screen lacked it (see below). |
+| 5 | Checks | Backend pytest, `tsc` 0 errors, vitest 69/69, `npm run build` OK. |
+| 6 | User manual testing on the local stack | **Next** |
+| 7 | Merge into `new-version` (deploys staging) | After sign-off |
+
+### Behaviour ported into his screens
+- **Receive form:** quantity must be above 0; batch and expiry are required; at least one item is required; the screen is saved before approval so approval posts what the user sees; no double submit; the "Generate Invoice" button, which had no action, is removed.
+- **Adjust Stock Entry:** quantities get the right sign (Found adds stock; Write off, Damaged and Expired remove it; a Correction keeps the sign typed). There is one adjustment type per chalan.
+- **Stock Adjustment Work List:** Approve (posts through the stock ledger) and Delete (pending only) now call the API, with a confirmation.
+- **Stock Management:** a cycle count with a difference creates a pending Correction adjustment for approval, instead of only showing a message.
+- **Assigned Order List:** group status shows Rejected or Delivered from the server's flags.
+- **Customers:** a customer with orders is deactivated, not deleted, so its memos and dues stay readable.
+
+### Rule changes the manager should know
+- **Depot managers can edit master data** (depots, routes, vendors, companies). This follows his routers; they already keep a manager to their own depot.
+- **Production secrets must be at least 32 characters.** The API refuses to start in production otherwise.
+- **Error messages:** unexpected server errors show a reference number instead of internal details. His deliberate messages (503 "module not available", "The document could not be saved") are shown as written.
+- **Picking orders need the warehouse role** (order entry users can no longer create them).
+- His tests were updated where they depended on rules that changed (listed in the commit).
+
+## Decisions for the manager
+1. **Sample/Gift and Export.** His screens save drafts (no stock movement; his approval step is development-only). The `arif` stock-out flow (approve, then stock leaves the depot earliest expiry first) exists in the API (`/api/stock-out`) but is not on the menu. Should his screens get an Approve step that issues stock through this flow?
+2. **Stock screens' design.** The `main` branch received "ui update" commits on 17–19 Nov (Stock Adjustment, Adjust Stock Entry, Stock Management and others) that are not in `new-version`. `arif-v2` uses the `new-version` design. Confirm that is the design he wants.
+3. **Header notifications.** His header shows two fixed example notifications ("Expiry Alert", "Low Stock Warning"). The `arif` header loaded real alerts from the API. Keep his, or switch to real alerts in his design?
+4. **Opening stock.** His opening-stock module stays review-only (posting disabled, tables in their own migration chain). Opening stock for go-live can be loaded with Data Import, which posts through the stock ledger.
 
 `arif` stays as the reference copy of the v1 work. `main` is never touched.

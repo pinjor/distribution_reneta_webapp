@@ -82,7 +82,7 @@ def test_signup_requires_admin(client, db_session):
         "employee_id": "NEW-1",
         "first_name": "New",
         "email": "new.person@test.com",
-        "password": "secret1",
+        "password": "secret12",
     }
     assert client.post("/api/auth/signup", json=body).status_code == 401
     depot, _ = _depots(db_session)

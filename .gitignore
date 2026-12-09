@@ -49,3 +49,9 @@ e2e/logs/
 .env.before-*
 .env.backup-*
 *.backup-*
+# Uploaded files (deposit slips, photos)
+backend/uploads/
+
+# Production secrets and backups (server only)
+.env.prod
+backups/

@@ -41,10 +41,15 @@ def generate_product_sku(db: Session) -> str:
     return sku
 
 @router.get("/", response_model=List[ProductSchema])
-def get_products(skip: int = 0, limit: int = 10000, db: Session = Depends(get_db)):
-    # Get all active products, use high limit to ensure we get all products
-    # Order by name for consistent ordering
-    query = db.query(Product).filter(Product.is_active == True)
+def get_products(
+    skip: int = 0,
+    limit: int = 10000,
+    include_inactive: bool = False,
+    db: Session = Depends(get_db),
+):
+    query = db.query(Product)
+    if not include_inactive:
+        query = query.filter(Product.is_active == True)
     products = query.order_by(Product.name.asc(), Product.code.asc()).offset(skip).limit(limit).all()
     return products
 
@@ -90,7 +95,22 @@ def delete_product(product_id: int, db: Session = Depends(get_db), _user=Depends
     db_product = db.query(Product).filter(Product.id == product_id).first()
     if not db_product:
         raise HTTPException(status_code=404, detail="Product not found")
-    
+
+    # A product with stock or order history is deactivated, never deleted (deleting it would
+    # cascade away its stock records and orphan old orders).
+    from app.models import OrderItem, ProductItemStock, StockLedger
+
+    codes = [c for c in (db_product.code, db_product.sku, getattr(db_product, "old_code", None)) if c]
+    has_history = (
+        db.query(ProductItemStock.id).filter(ProductItemStock.product_id == product_id).first() is not None
+        or db.query(StockLedger.id).filter(StockLedger.product_id == product_id).first() is not None
+        or (codes and db.query(OrderItem.id).filter(OrderItem.product_code.in_(codes)).first() is not None)
+    )
+    if has_history:
+        db_product.is_active = False
+        db.commit()
+        return {"message": "Product has stock or order history, so it was deactivated instead of deleted", "deactivated": True}
+
     db.delete(db_product)
     db.commit()
     return {"message": "Product deleted successfully"}

@@ -58,7 +58,7 @@ export function AppSidebar() {
   };
 
   const isActive = (path: string) => location.pathname === path;
-  const isParentActive = (subItems?: any[]) =>
+  const isParentActive = (subItems?: readonly any[]) =>
     subItems?.some((item) => {
       if (item.path) return location.pathname === item.path;
       if (item.subItems) return item.subItems.some((nested: any) => location.pathname === nested.path);

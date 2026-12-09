@@ -48,7 +48,7 @@ def test_production_rejects_empty_secret(monkeypatch):
 
 def test_production_rejects_disabled_auth(monkeypatch):
     monkeypatch.setenv("ENVIRONMENT", "production")
-    monkeypatch.setenv("SECRET_KEY", "a-real-production-secret")
+    monkeypatch.setenv("SECRET_KEY", "a-real-production-secret-of-32-chars-min")
     monkeypatch.setenv("REQUIRE_AUTH", "false")
     monkeypatch.setenv("CORS_ORIGINS", "https://app.example.com")
     with pytest.raises(RuntimeError, match="REQUIRE_AUTH"):
@@ -57,7 +57,7 @@ def test_production_rejects_disabled_auth(monkeypatch):
 
 def test_production_rejects_wildcard_cors(monkeypatch):
     monkeypatch.setenv("ENVIRONMENT", "production")
-    monkeypatch.setenv("SECRET_KEY", "a-real-production-secret")
+    monkeypatch.setenv("SECRET_KEY", "a-real-production-secret-of-32-chars-min")
     monkeypatch.setenv("REQUIRE_AUTH", "true")
     monkeypatch.setenv("CORS_ORIGINS", "*")
     with pytest.raises(RuntimeError, match="CORS_ORIGINS"):

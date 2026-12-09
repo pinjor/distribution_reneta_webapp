@@ -1,4 +1,4 @@
-from sqlalchemy import CheckConstraint, Column, Index, Integer, String, Boolean, Text, Numeric, Date, DateTime, ForeignKey, Enum, text
+from sqlalchemy import CheckConstraint, Column, Index, Integer, String, Boolean, Text, Numeric, Date, DateTime, ForeignKey, Enum, UniqueConstraint, text
 from sqlalchemy.orm import relationship
 from datetime import datetime
 import enum
@@ -66,6 +66,7 @@ class Employee(Base):
     role_master_id = Column(Integer, ForeignKey("role_masters.id"), nullable=True)
     is_active = Column(Boolean, default=True)
     is_blocked = Column(Boolean, default=False)
+    photo_url = Column(String(500), nullable=True)  # profile photo (uploads), set from the mobile app
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
@@ -108,44 +109,15 @@ class Customer(Base):
     credit_status_cash = Column(Boolean, default=False)
     credit_status_credit = Column(Boolean, default=True)
     payment_days = Column(Integer, nullable=True)
+    # Chemist details captured by the mobile app (all optional)
+    owner_name = Column(String(255), nullable=True)
+    division = Column(String(100), nullable=True)
+    district = Column(String(100), nullable=True)
+    thana = Column(String(100), nullable=True)
+    image_url = Column(String(500), nullable=True)
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-
-class Doctor(Base):
-    __tablename__ = "doctors"
-
-    id = Column(Integer, primary_key=True, index=True)
-    name = Column(String(255), nullable=False)
-    code = Column(String(50), unique=True, nullable=False)
-    specialization = Column(String(255), nullable=False)
-    registration_number = Column(String(100), nullable=False)
-    qualification = Column(String(255), nullable=True)
-    email = Column(String(255), nullable=True)
-    phone = Column(String(50), nullable=True)
-    address = Column(Text, nullable=True)
-    city = Column(String(100), nullable=True)
-    is_active = Column(Boolean, nullable=True)
-    created_at = Column(DateTime, nullable=True)
-    updated_at = Column(DateTime, nullable=True)
-
-
-class ChemistShop(Base):
-    __tablename__ = "chemist_shops"
-
-    id = Column(Integer, primary_key=True, index=True)
-    name = Column(String(255), nullable=False)
-    code = Column(String(50), unique=True, nullable=False)
-    owner_name = Column(String(255), nullable=False)
-    license_number = Column(String(100), nullable=True)
-    email = Column(String(255), nullable=True)
-    phone = Column(String(50), nullable=True)
-    address = Column(Text, nullable=True)
-    city = Column(String(100), nullable=True)
-    is_active = Column(Boolean, nullable=True)
-    created_at = Column(DateTime, nullable=True)
-    updated_at = Column(DateTime, nullable=True)
-
 
 class Vendor(Base):
     __tablename__ = "vendors"
@@ -160,6 +132,39 @@ class Vendor(Base):
     phone = Column(String(50))
     email = Column(String(255))
     gstin = Column(String(20))
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+class ChemistShop(Base):
+    __tablename__ = "chemist_shops"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(255), nullable=False)
+    code = Column(String(50), unique=True, nullable=False)
+    owner_name = Column(String(255), nullable=False)
+    license_number = Column(String(100))
+    email = Column(String(255))
+    phone = Column(String(50))
+    address = Column(Text)
+    city = Column(String(100))
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+class Doctor(Base):
+    __tablename__ = "doctors"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(255), nullable=False)
+    code = Column(String(50), unique=True, nullable=False)
+    specialization = Column(String(255), nullable=False)
+    registration_number = Column(String(100), nullable=False)
+    qualification = Column(String(255))
+    email = Column(String(255))
+    phone = Column(String(50))
+    address = Column(Text)
+    city = Column(String(100))
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -546,6 +551,26 @@ class Order(Base):
     mobile_accepted = Column(Boolean, default=False)  # Whether memo was accepted by mobile user
     mobile_accepted_by = Column(String(100), nullable=True)  # Mobile app user ID who accepted
     mobile_accepted_at = Column(DateTime, nullable=True)  # Timestamp when accepted
+    # Field report from the delivery person's app. The depot approves the delivery from it
+    # (approve-delivery); nothing here moves stock or money by itself.
+    checked_in_at = Column(DateTime, nullable=True)
+    check_in_latitude = Column(Numeric(10, 7), nullable=True)
+    check_in_longitude = Column(Numeric(10, 7), nullable=True)
+    field_outcome = Column(String(20), nullable=True)  # FULL, PARTIAL, POSTPONED, NOT_DELIVERED
+    field_reason = Column(Text, nullable=True)
+    field_reported_at = Column(DateTime, nullable=True)
+    field_reported_by = Column(Integer, ForeignKey("employees.id"), nullable=True)
+    field_collected_amount = Column(Numeric(15, 2), nullable=True)  # cash taken at the door
+    field_payment_mode = Column(String(10), nullable=True)  # cash, credit
+    credit_due_date = Column(Date, nullable=True)  # when an unpaid (credit) balance must be paid
+    # Customer credit notes applied to this memo (not cash): the money still owed is due - this - collected.
+    credit_note_amount = Column(Numeric(15, 2), nullable=True, default=0)
+    delivery_rejected = Column(Boolean, default=False)
+    delivery_rejected_at = Column(DateTime, nullable=True)
+    delivery_rejected_reason = Column(Text, nullable=True)
+    # Depot confirmed the van's delivery results and stock was posted (docs/STATUS_MODEL.md).
+    delivery_approved_at = Column(DateTime, nullable=True)
+    delivery_approved_by = Column(Integer, ForeignKey("employees.id"), nullable=True)
     notes = Column(Text)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -576,6 +601,9 @@ class OrderItem(Base):
     current_stock = Column(Numeric(12, 2), nullable=True)  # Added current stock (calculated)
     delivery_date = Column(Date, nullable=False)
     selected = Column(Boolean, default=True)
+    # Set when the depot approves the delivery (paid + free goods handed over); None before.
+    delivered_quantity = Column(Numeric(12, 2), nullable=True)
+    reported_delivered_quantity = Column(Numeric(12, 2), nullable=True)  # from the delivery person's app
     created_at = Column(DateTime, default=datetime.utcnow)
 
     order = relationship("Order", back_populates="items")
@@ -892,6 +920,149 @@ class DepotTransferItem(Base):
     product = relationship("Product")
 
 
+class CustomerCreditNote(Base):
+    """Money owed back to a customer for delivered goods they returned (Stock Return Receive).
+
+    The open balance reduces what the customer owes (receivables); it is not cash.
+    """
+    __tablename__ = "customer_credit_notes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    credit_note_number = Column(String(50), unique=True, nullable=False)
+    credit_note_date = Column(Date, nullable=False)
+    customer_code = Column(String(50), nullable=False, index=True)
+    customer_name = Column(String(255))
+    order_id = Column(Integer, ForeignKey("orders.id"), nullable=True, index=True)
+    memo_number = Column(String(50))
+    receipt_id = Column(Integer, ForeignKey("product_receipts.id"), nullable=True, unique=True)
+    amount = Column(Numeric(15, 2), nullable=False)
+    # Part of the amount already set against the customer's memos (credit_note_applications).
+    applied_amount = Column(Numeric(15, 2), nullable=False, default=0)
+    status = Column(String(20), nullable=False, default="OPEN")  # OPEN, ADJUSTED (fully applied or closed by hand)
+    reason = Column(Text)
+    created_by = Column(Integer, ForeignKey("employees.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class CreditNoteApplication(Base):
+    """Part of a credit note set against one of the customer's open memos (reduces what is owed, not cash)."""
+    __tablename__ = "credit_note_applications"
+
+    id = Column(Integer, primary_key=True, index=True)
+    credit_note_id = Column(Integer, ForeignKey("customer_credit_notes.id"), nullable=False, index=True)
+    order_id = Column(Integer, ForeignKey("orders.id"), nullable=False, index=True)
+    amount = Column(Numeric(15, 2), nullable=False)
+    applied_at = Column(DateTime, default=datetime.utcnow)
+    applied_by = Column(Integer, ForeignKey("employees.id"), nullable=True)
+
+
+class PerformanceTarget(Base):
+    """A delivery person's monthly targets (memos delivered, memos fully collected, money collected)."""
+    __tablename__ = "performance_targets"
+    __table_args__ = (UniqueConstraint("employee_id", "month", name="uq_performance_targets_employee_month"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    employee_id = Column(Integer, ForeignKey("employees.id"), nullable=False, index=True)
+    month = Column(Date, nullable=False)  # first day of the month
+    target_deliveries = Column(Integer, nullable=False, default=0)
+    target_collections = Column(Integer, nullable=False, default=0)
+    target_amount = Column(Numeric(15, 2), nullable=False, default=0)
+    notes = Column(Text)
+    created_by = Column(Integer, ForeignKey("employees.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_by = Column(Integer, ForeignKey("employees.id"), nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class DeliveryLocation(Base):
+    """Where a delivery person was: sent by the app while it is open, and at check-in and delivery report."""
+    __tablename__ = "delivery_locations"
+    __table_args__ = (Index("ix_delivery_locations_employee_time", "employee_id", "recorded_at"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    employee_id = Column(Integer, ForeignKey("employees.id"), nullable=False)
+    latitude = Column(Numeric(10, 7), nullable=False)
+    longitude = Column(Numeric(10, 7), nullable=False)
+    accuracy_m = Column(Numeric(8, 1), nullable=True)
+    source = Column(String(20), nullable=False, default="app")  # app, check_in, delivery
+    order_id = Column(Integer, ForeignKey("orders.id"), nullable=True)
+    recorded_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class StockOutDelivery(Base):
+    """Stock that leaves a depot without a sale: samples/gifts and exports (no cash, no customer due).
+
+    Pending (created) -> approved: stock is issued batch-wise through the stock ledger and the
+    status becomes Dispatched (sample/gift) or Shipped (export) -> Delivered. Only a Pending
+    document can be cancelled; it never moved stock.
+    """
+    __tablename__ = "stock_out_deliveries"
+
+    id = Column(Integer, primary_key=True, index=True)
+    delivery_type = Column(String(20), nullable=False, index=True)  # SAMPLE_GIFT | EXPORT
+    delivery_number = Column(String(50), unique=True, nullable=False)
+    delivery_date = Column(Date, nullable=False)
+    depot_id = Column(Integer, ForeignKey("depots.id"), nullable=False, index=True)
+    status = Column(String(30), nullable=False, default="Pending", index=True)
+    # Sample / gift recipient
+    recipient_name = Column(String(255))
+    recipient_type = Column(String(100))
+    recipient_address = Column(Text)
+    recipient_phone = Column(String(50))
+    recipient_email = Column(String(255))
+    gift_type = Column(String(100))
+    occasion = Column(String(255))
+    # Export shipment
+    destination_country = Column(String(100))
+    port_of_loading = Column(String(100))
+    port_of_discharge = Column(String(100))
+    shipping_line = Column(String(100))
+    container_number = Column(String(100))
+    bl_number = Column(String(100))
+    invoice_number = Column(String(100))
+    lc_number = Column(String(100))
+    incoterms = Column(String(50))
+    payment_terms = Column(String(255))
+    remarks = Column(Text)
+    cancel_reason = Column(Text)
+    created_by = Column(Integer, ForeignKey("employees.id"), nullable=True)
+    approved_by = Column(Integer, ForeignKey("employees.id"), nullable=True)
+    approved_at = Column(DateTime, nullable=True)
+    delivered_by = Column(Integer, ForeignKey("employees.id"), nullable=True)
+    delivered_at = Column(DateTime, nullable=True)
+    cancelled_by = Column(Integer, ForeignKey("employees.id"), nullable=True)
+    cancelled_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    depot = relationship("Depot")
+    creator = relationship("Employee", foreign_keys=[created_by])
+    approver = relationship("Employee", foreign_keys=[approved_by])
+    items = relationship(
+        "StockOutDeliveryItem", back_populates="delivery", cascade="all, delete-orphan",
+        order_by="StockOutDeliveryItem.id",
+    )
+
+
+class StockOutDeliveryItem(Base):
+    __tablename__ = "stock_out_delivery_items"
+
+    id = Column(Integer, primary_key=True, index=True)
+    delivery_id = Column(Integer, ForeignKey("stock_out_deliveries.id", ondelete="CASCADE"), nullable=False, index=True)
+    product_id = Column(Integer, ForeignKey("products.id"), nullable=False)
+    # Empty until approval when the line did not name a batch (then filled earliest-expiry first).
+    batch_number = Column(String(100))
+    expiry_date = Column(Date)
+    quantity = Column(Numeric(12, 2), nullable=False)
+    unit_price = Column(Numeric(12, 2), default=0)
+    gift_type = Column(String(100))
+    hsn_code = Column(String(50))
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    delivery = relationship("StockOutDelivery", back_populates="items")
+    product = relationship("Product")
+
+
 class CollectionTypeEnum(str, enum.Enum):
     FULLY_COLLECTED = "Fully Collected"
     PARTIAL_COLLECTION = "Partial Collection"
@@ -902,6 +1073,7 @@ class DepositMethodEnum(str, enum.Enum):
     BRAC = "BRAC"
     BKASH = "bKash"
     NAGAD = "Nagad"
+    ROCKET = "Rocket"
 
 
 class CollectionDeposit(Base):
@@ -921,6 +1093,8 @@ class CollectionDeposit(Base):
     approved = Column(Boolean, default=False)
     approved_by = Column(Integer, ForeignKey("employees.id"), nullable=True)
     approved_at = Column(DateTime, nullable=True)
+    rejected = Column(Boolean, default=False)
+    rejected_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     rejected = Column(Boolean, nullable=True, server_default=text("false"))

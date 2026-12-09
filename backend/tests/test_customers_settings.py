@@ -63,8 +63,10 @@ def test_customer_delete_blocked_by_order(client, auth_headers, db_session):
         )
     )
     db_session.commit()
-    blocked = client.delete(f"/api/customers/{created.json()['id']}", headers=auth_headers)
-    assert blocked.status_code == 409
+    # A customer with orders is deactivated, never deleted (its memos and dues must stay readable).
+    deactivated = client.delete(f"/api/customers/{created.json()['id']}", headers=auth_headers)
+    assert deactivated.status_code == 200, deactivated.text
+    assert deactivated.json().get("deactivated") is True
 
 
 def test_customer_delete_blocked_by_invoice(client, auth_headers, db_session):

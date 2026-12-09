@@ -9,6 +9,7 @@ describe("Opening Stock sidebar", () => {
       "Receive from Factory",
       "Receive from Depot",
       "Stock Return Receive",
+      "Delivery Returns",
       "Opening Stock",
       "All Receipts",
     ]);

@@ -8,6 +8,7 @@ from app.core.deps import require_role
 from app.database import get_db
 from app.models import Company, Depot
 from app.schemas import CompanyCreate, CompanyUpdate, Company as CompanySchema
+from app.services.master_code_service import assign_code
 
 router = APIRouter()
 WRITE_ROLES = require_role("admin", "manager")
@@ -39,9 +40,11 @@ def create_company(
     db: Session = Depends(get_db),
     _user=Depends(WRITE_ROLES),
 ):
-    if _code_taken(db, company.code):
+    data = company.model_dump()
+    data["code"] = assign_code(db, Company.code, "COMP", data.get("code"), "Company")
+    if _code_taken(db, data["code"]):
         raise HTTPException(status_code=400, detail="Company with this code already exists")
-    db_company = Company(**company.model_dump())
+    db_company = Company(**data)
     db.add(db_company)
     db.commit()
     db.refresh(db_company)

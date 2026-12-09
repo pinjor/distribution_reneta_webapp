@@ -47,9 +47,40 @@ def verify_token(token: str) -> Optional[dict]:
         return None
 
 
+def normalize_phone(phone: Optional[str]) -> Optional[str]:
+    """Bangladesh mobile numbers to the local 11-digit form: +8801712345678 / 8801712345678 -> 01712345678."""
+    if not phone:
+        return None
+    digits = "".join(ch for ch in str(phone) if ch.isdigit())
+    if not digits:
+        return None
+    if digits.startswith("880") and len(digits) == 13:
+        digits = digits[2:]
+    return digits
+
+
+def find_user_by_identifier(db: Session, identifier: str) -> Optional[Employee]:
+    """Find a login user by email (contains '@') or phone number. Ambiguous phone matches return None."""
+    from sqlalchemy import func
+
+    identifier = (identifier or "").strip()
+    if not identifier:
+        return None
+    if "@" in identifier:
+        return db.query(Employee).filter(func.lower(Employee.email) == identifier.lower()).first()
+    wanted = normalize_phone(identifier)
+    if not wanted:
+        return None
+    matches = [
+        e for e in db.query(Employee).filter(Employee.phone.isnot(None)).all()
+        if normalize_phone(e.phone) == wanted
+    ]
+    return matches[0] if len(matches) == 1 else None
+
+
 def authenticate_user(db: Session, email: str, password: str) -> Optional[Employee]:
-    """Authenticate a user by email and password"""
-    user = db.query(Employee).filter(Employee.email == email).first()
+    """Authenticate a user by email or phone number and password"""
+    user = find_user_by_identifier(db, email)
     if not user:
         return None
     if not user.hashed_password:

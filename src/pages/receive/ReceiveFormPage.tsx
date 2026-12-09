@@ -236,8 +236,13 @@ export default function ReceiveFormPage({ sourceType, title }: ReceiveFormPagePr
       toast({ title: "Select a product first", variant: "destructive" });
       return;
     }
-    if (!itemDraft.depotQuantity) {
-      toast({ title: "Enter depot quantity", variant: "destructive" });
+    const quantity = Number(itemDraft.depotQuantity);
+    if (!itemDraft.depotQuantity || !Number.isFinite(quantity) || quantity <= 0) {
+      toast({ title: "Enter a depot quantity greater than 0", variant: "destructive" });
+      return;
+    }
+    if (!itemDraft.expiryDate) {
+      toast({ title: "Enter the expiry date", variant: "destructive" });
       return;
     }
     if (!isNumericBatch(itemDraft.batchNumber)) {
@@ -355,13 +360,22 @@ export default function ReceiveFormPage({ sourceType, title }: ReceiveFormPagePr
       toast({ title: "Save the receipt before approval", variant: "destructive" });
       return;
     }
+    if (!items.length) {
+      toast({ title: "Add at least one item", variant: "destructive" });
+      return;
+    }
+    if (saving) return;
     try {
+      setSaving(true);
+      // Save what is on screen first, so approval posts exactly what the user sees.
+      await apiEndpoints.productReceipts.update(receiptId, buildPayload());
       await apiEndpoints.productReceipts.approve(receiptId);
       toast({ title: "Receipt approved" });
       navigate("/receive/list");
     } catch (error: any) {
-      console.error("Failed to approve receipt", error);
       toast({ title: "Unable to approve receipt", description: error?.message, variant: "destructive" });
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -739,11 +753,6 @@ export default function ReceiveFormPage({ sourceType, title }: ReceiveFormPagePr
         <Button variant="outline" disabled={saving || loading} onClick={() => handleSave(true)} className={outlineBtn}>
           Save & Close
         </Button>
-        {sourceType === "RETURN" && (
-          <Button variant="outline" disabled={!receiptId || saving || loading} className={outlineBtn}>
-            Generate Invoice
-          </Button>
-        )}
         <Button disabled={!receiptId || saving || loading} onClick={handleApprove} className={primaryBtn}>
           Approve
         </Button>
