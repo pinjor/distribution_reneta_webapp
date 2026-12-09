@@ -57,8 +57,9 @@ token = login.data.access_token;
 const company = await call('POST', '/companies/', { name: 'Renata Limited (TEST)', code: 'RENATA', country: 'Bangladesh', city: 'Dhaka' });
 check('company', company);
 const depots = {};
-for (const [key, name, city] of [['DHK', 'Dhaka Central Depot', 'Dhaka'], ['CTG', 'Chattogram Depot', 'Chattogram']]) {
-  const r = await call('POST', '/depots/', { name, code: '', company_id: company.data?.id, city });
+// The depot screen sends a code (it is required); DEPOT-NNNN matches what the server would assign.
+for (const [key, name, city, code] of [['DHK', 'Dhaka Central Depot', 'Dhaka', 'DEPOT-0001'], ['CTG', 'Chattogram Depot', 'Chattogram', 'DEPOT-0002']]) {
+  const r = await call('POST', '/depots/', { name, code, company_id: company.data?.id, city });
   if (check(`depot ${name}`, r, `  code ${r.data?.code}`)) depots[key] = r.data;
 }
 for (const [vid, reg, key] of [['VH-DHK-1', 'DHAKA-METRO-NA-1101', 'DHK'], ['VH-DHK-2', 'DHAKA-METRO-NA-1102', 'DHK'], ['VH-CTG-1', 'CTG-METRO-NA-2101', 'CTG']]) {
