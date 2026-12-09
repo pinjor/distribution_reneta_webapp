@@ -147,9 +147,11 @@ def approve_day_end(
     db: Session = Depends(get_db),
     user: Employee = Depends(require_permission("reconciliation.approve")),
 ):
-    closing = db.query(DayEndClosing).filter(DayEndClosing.id == closing_id).first()
+    closing = db.query(DayEndClosing).filter(DayEndClosing.id == closing_id).with_for_update().first()
     if not closing:
         raise HTTPException(status_code=404, detail="Not found")
+    from app.core.depot_scope import hide_foreign_depot
+    hide_foreign_depot(user, closing.depot_id)
     closing.status = "APPROVED"
     closing.approved_by = user.id
     from datetime import datetime

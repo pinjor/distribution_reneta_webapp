@@ -210,10 +210,10 @@ The v1 work now lives on `arif-v2`: the manager's `new-version` design plus the 
 - [x] Legacy screens redirected to the live ones; Stock Receipt removed from the menu. Also fixed: duplicate Order/CollectionDeposit columns left by the merge; CI pytest import path (`backend/pytest.ini`).
 
 ## Phase C: Whole-flow business audit
-- [ ] Every flow end to end by API (extended lifecycle check) and screen review
-- [ ] Role × endpoint tests, including depot isolation of detail reads
-- [ ] Cross-checks: memo/delivery/invoice totals, wallet, receivables, ledger vs balances
-- [ ] Mobile app against arif-v2 (analyze, test, APK)
+- [x] Every flow end to end by API: lifecycle check 55/55 on an upgraded copy of the staging DB (adds sample/gift, export, notifications, money check). Every screen API call has a backend route.
+- [x] Role × endpoint: `test_role_matrix_full` checks every protected endpoint against every role without the permission (403). Depot scan of id endpoints; fixed deposit reject and day-end approval (no depot check); removed the legacy `POST /orders/{id}/submit` (bypassed the status model). **Company-wide catalogue (products, prices, UOM, packaging, companies, vendors) is head office only** (`catalog.write`, user decision 2026-12-09); depot managers keep depot-level masters.
+- [x] Money consistency check `GET /api/billing/consistency-check` (orders vs collections, over-collection, deposit arithmetic and links). On the staging copy it finds 55 issues, all in the manager's seeded demo data; flows create none.
+- [x] Mobile app: `flutter analyze` clean, 21 tests pass; delivery-app API steps pass in the lifecycle check.
 
 ## Phase D: One design (card style)
 - [ ] The 35 ThemeScope screens converted, behaviour unchanged, with a visual check per screen

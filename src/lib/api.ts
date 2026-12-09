@@ -409,7 +409,6 @@ export const apiEndpoints = {
     update: (id: number | string, data: any) => api.put(`/orders/${id}`, data),
     cancel: (id: number | string, reason: string) =>
       api.post(`/orders/${id}/transition-status`, { event_code: 'CANCEL', reason }),
-    submit: (id: number | string) => api.post(`/orders/${id}/submit`, {}),
     validate: (data: any) => api.post('/orders/validate', data),
     delete: (id: number | string) => api.delete(`/orders/${id}`),
     getRouteWise: (routeCode: string) => api.get(`/orders/route-wise/${routeCode}`),

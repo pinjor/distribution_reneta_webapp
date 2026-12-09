@@ -68,6 +68,10 @@ async function main() {
   if (!record('login', login.status === 200, login.status === 200 ? EMAIL : errText(login))) return;
   token = login.data.access_token;
   const me = login.data.user;
+  // Money issues already in the database (e.g. seeded demo data); step 42 fails only on new ones.
+  const issueKey = (i) => `${i.type}:${i.order_id ?? ''}:${i.deposit_id ?? ''}`;
+  const moneyBefore = await call('GET', '/billing/consistency-check');
+  const knownIssues = new Set((moneyBefore.data?.issues || []).map(issueKey));
   const today = localDate();
 
   // Pick master data: active customer, route, PSO, vehicle, and a product with unexpired stock.
@@ -364,6 +368,10 @@ async function main() {
     notices.status === 200 ? notices.data.items.map((n) => `${n.id}:${n.count}`).join(', ') || 'none' : errText(notices));
 
   const consistency = await call('GET', '/stock/maintenance/consistency-check');
+  const money = await call('GET', '/billing/consistency-check');
+  const newIssues = (money.data?.issues || []).filter((i) => !knownIssues.has(issueKey(i)));
+  record('42 money consistency check (no new issues from these flows)', money.status === 200 && newIssues.length === 0,
+    money.status === 200 ? `${money.data.checked_orders} orders, ${money.data.checked_deposits} deposits; new issues ${newIssues.length}${newIssues.length ? ': ' + newIssues.slice(0, 3).map((i) => i.type).join(', ') : ''}; already present ${knownIssues.size}` : errText(money));
   record('41 stock consistency check', consistency.status === 200 && consistency.data?.ok === true,
     consistency.status === 200 ? `${consistency.data.checked_batches} batches, ${consistency.data.issue_count} issue(s)` : errText(consistency));
 }

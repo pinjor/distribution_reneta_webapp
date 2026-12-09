@@ -483,7 +483,7 @@ def _apply_opening_stock(db: Session, rows: list[dict], user: Employee) -> None:
 # --------------------------------------------------------------------------- registry
 KINDS: dict[str, Kind] = {
     "products": Kind(
-        "products", "Products and prices", "masters.write",
+        "products", "Products and prices", "catalog.write",
         [
             Column("product_code", required=True, example="0500737", help="Code used on memos; an existing code updates that product"),
             Column("name", required=True, example="Atorvastatin 10 mg Tablet"),

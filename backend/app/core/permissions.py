@@ -18,6 +18,9 @@ PERMISSIONS: list[tuple[str, str, str]] = [
     ("inventory.write", "Manage Inventory", "inventory"),
     ("inventory.approve", "Approve Receipts/Adjustments/Transfers", "inventory"),
     ("masters.write", "Manage Master Data", "masters"),
+    # Company-wide catalogue (products, prices, units, packaging, companies, vendors): head office only
+    # (user decision 2026-12-09). Administrators get every permission; no other role has this one.
+    ("catalog.write", "Manage Company-wide Catalogue", "masters"),
     ("transport.read", "View Transport", "transport"),
     ("transport.write", "Manage Transport", "transport"),
     ("billing.read", "View Billing", "billing"),

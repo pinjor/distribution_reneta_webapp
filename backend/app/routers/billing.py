@@ -34,6 +34,19 @@ def _undeposited_transactions(db: Session, collection_person_id: int, lock: bool
     return deposit_service.undeposited_transactions(db, collection_person_id, lock=lock)
 
 
+@router.get("/consistency-check")
+def money_consistency_check(
+    depot_id: Optional[int] = Query(None),
+    db: Session = Depends(get_db),
+    user: models.Employee = Depends(require_auth),
+):
+    """Compare order collections, collection transactions and deposits. Read-only."""
+    from app.core.depot_scope import coerce_depot_id_param
+    from app.services import money_consistency_service
+
+    return money_consistency_service.check(db, depot_id=coerce_depot_id_param(user, depot_id))
+
+
 @router.get("/undeposited-summary")
 def get_undeposited_summary(
     collection_person_id: int = Query(...),
@@ -335,13 +348,15 @@ def reject_collection_deposit(
     """Reject a pending collection deposit without removing it."""
     deposit = db.query(models.CollectionDeposit).filter(
         models.CollectionDeposit.id == deposit_id
-    ).first()
+    ).with_for_update().first()
 
     if not deposit:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Deposit not found"
         )
+    # Same depot rule as approval: another depot's deposit is "not found".
+    _guard_deposit(db, user, deposit)
 
     if deposit.approved:
         raise HTTPException(

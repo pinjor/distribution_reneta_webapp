@@ -1204,20 +1204,6 @@ def delete_order(
     db.commit()
 
 
-@router.post("/{order_id}/submit", response_model=schemas.Order)
-def submit_order(order_id: int, db: Session = Depends(get_db)) -> schemas.Order:
-    order = db.query(models.Order).filter(models.Order.id == order_id).first()
-    if not order:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
-    if not order.items:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Order has no items")
-
-    order.status = models.OrderStatusEnum.SUBMITTED
-    db.commit()
-    db.refresh(order)
-    return order
-
-
 @router.post("/validate", response_model=schemas.OrderValidationResponse)
 def validate_orders(
     payload: schemas.OrderValidationRequest,

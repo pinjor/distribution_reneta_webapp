@@ -24,6 +24,7 @@ def _p(*codes: str) -> frozenset[str]:
 
 # Shorthands
 MASTERS_W = _p("masters.write")
+CATALOG_W = _p("catalog.write")  # company-wide catalogue: head office (admin) only
 INV_R = _p("inventory.read")
 INV_W = _p("inventory.write")
 INV_A = _p("inventory.approve")
@@ -63,23 +64,23 @@ _add("POST", "/api/auth/signup", _p("admin.users"))
 _add("POST", "/api/auth/change-password", AUTH)
 
 # ------------------------------------------------------------- master data
-_crud("/api/companies", "{company_id}", MASTERS_W)
+_crud("/api/companies", "{company_id}", CATALOG_W)
 _crud("/api/depots", "{depot_id}", MASTERS_W)
 _crud("/api/employees", "{employee_id}", _p("admin.users"))
 _add("POST", "/api/employees/{employee_id}/set-password", _p("admin.users"))
 _add("GET", "/api/employees/roles", AUTH)
 _crud("/api/customers", "{customer_id}", MASTERS_W)
 _add("GET", "/api/customers/code/{code}", AUTH)
-_crud("/api/vendors", "{vendor_id}", MASTERS_W)
+_crud("/api/vendors", "{vendor_id}", CATALOG_W)
 _crud("/api/chemist-shops", "{shop_id}", _p("masters.write", "mobile.access"))
 _crud("/api/doctors", "{doctor_id}", MASTERS_W)
-_crud("/api/products", "{product_id}", MASTERS_W)
+_crud("/api/products", "{product_id}", CATALOG_W)
 _add("GET", "/api/materials", AUTH)
 _crud("/api/shipping-points", "{shipping_point_id}", MASTERS_W)
 _crud("/api/route-shipping-points", "{route_shipping_point_id}", MASTERS_W)
-_crud("/api/uoms", "{uom_id}", MASTERS_W)
-_crud("/api/primary-packagings", "{packaging_id}", MASTERS_W)
-_crud("/api/price-setups", "{setup_id}", MASTERS_W)
+_crud("/api/uoms", "{uom_id}", CATALOG_W)
+_crud("/api/primary-packagings", "{packaging_id}", CATALOG_W)
+_crud("/api/price-setups", "{setup_id}", CATALOG_W)
 _crud("/api/role-masters", "{role_id}", _p("admin.roles"))
 for _sub in ("{role_id}/hierarchy", "{role_id}/path-to-nsh", "{role_id}/subordinates",
              "by-employee/{employee_id}", "by-type/{role_type}"):
@@ -96,7 +97,6 @@ _add("GET", "/api/orders/{order_id}", ORD_R)
 _add("POST", "/api/orders", ORD_W)
 _add("PUT", "/api/orders/{order_id}", ORD_W)
 _add("DELETE", "/api/orders/{order_id}", ORD_W)
-_add("POST", "/api/orders/{order_id}/submit", ORD_W)
 _add("GET", "/api/orders/remaining-cash-list", _p("billing.read", "orders.read"))
 _add("GET", "/api/orders/collection-approval", _p("billing.read", "orders.read"))
 _add("GET", "/api/orders/assigned", ORD_R)
@@ -293,7 +293,7 @@ for _path in ("/api/integrations/oracle/inventory/pull", "/api/integrations/orac
     _add("POST", _path, _p("integrations.write"))
 _add("GET", "/api/integrations/jobs", _p("integrations.read"))
 _add("GET", "/api/integrations/failures", _p("integrations.read"))
-_IMPORT = _p("masters.write", "admin.users", "inventory.approve")  # each import kind checks its own permission
+_IMPORT = _p("masters.write", "catalog.write", "admin.users", "inventory.approve")  # each import kind checks its own permission
 _add("GET", "/api/imports", _IMPORT)
 _add("GET", "/api/imports/{kind}/template", _IMPORT)
 _add("POST", "/api/imports/{kind}/preview", _IMPORT)
@@ -311,6 +311,7 @@ _add("POST", "/api/sync/failures/{queue_id}/retry", _p("sync.write"))
 for _path in ("/api/sync/pull", "/api/sync/status", "/api/sync/failures"):
     _add("GET", _path, _p("sync.read"))
 _add("GET", "/api/dashboard/notifications", AUTH)
+_add("GET", "/api/billing/consistency-check", _p("billing.read", "reconciliation.read"))
 _add("GET", "/api/reports/registry", _p("reports.read"))
 _add("GET", "/api/reports/{report_id}", _p("reports.read"))
 _add("GET", "/api/reports/{report_id}/export", _p("reports.export"))
