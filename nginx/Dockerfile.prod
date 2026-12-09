@@ -7,7 +7,8 @@ COPY package*.json ./
 RUN npm ci
 COPY . .
 ENV VITE_API_URL=/api
-# "npm run build" type-checks first, so a TypeScript error stops the release.
+# A TypeScript error stops the release.
+RUN npm run typecheck
 RUN npm run build
 
 FROM nginx:1.27-alpine

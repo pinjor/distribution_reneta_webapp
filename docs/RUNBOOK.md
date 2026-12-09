@@ -27,7 +27,7 @@ Every service restarts by itself after a crash or a server reboot (`restart: unl
 
 ## Deploy an update
 ```bash
-git fetch && git checkout arif && git pull --ff-only
+git fetch && git checkout arif-v2 && git pull --ff-only
 dms exec backup sh /scripts/pg-backup.sh     # backup first
 dms up -d --build                            # rebuilds web + API; the API runs new migrations on start
 dms ps && curl -fsS https://<domain>/api/health
@@ -38,6 +38,13 @@ Users stay signed in. The API is down for the few seconds its container restarts
 1. `git log --oneline` and pick the previous good commit; `git checkout <commit>`.
 2. If the bad release ran a **new migration**, restore the backup taken just before it (below). Otherwise go straight to step 3.
 3. `dms up -d --build`.
+
+## Consistency checks (daily in the first weeks, then weekly)
+Signed in as an administrator, open these API addresses in the browser (or call them with the admin's token):
+- `/api/stock/maintenance/consistency-check`: batch balances, depot totals, the stock ledger and open reservations agree.
+- `/api/billing/consistency-check`: each memo's collected amount equals its collection records, nothing is collected above the delivered value, and every deposit adds up (deposit + cash handed in = total) and covers exactly its collections.
+
+Both return `"ok": true`. If not, the `issues` list names the memo, batch or deposit; do not correct the database by hand: fix it with a stock adjustment or by contacting the developer.
 
 ## Backups
 The `backup` service writes, once a day at `BACKUP_HOUR_UTC` (default 20:00 UTC = 02:00 Dhaka):

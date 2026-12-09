@@ -433,3 +433,21 @@ def test_import_opening_stock_refuses_a_product_held_by_an_opening_request(clien
     preview = client.post("/api/imports/opening_stock/preview", headers=auth_headers,
                           files={"file": ("s.csv", csv_data, "text/csv")}).json()
     assert any("OS-TEST-0001" in e for e in preview["rows"][0]["errors"])
+
+
+def test_go_live_workbook_can_be_uploaded_whole(client, auth_headers, tmp_path):
+    """The importer reads the sheet whose header matches the import type (not the Read me sheet)."""
+    from db.golive_workbook import build
+    from app.services.import_service import KINDS
+
+    path = tmp_path / "go-live.xlsx"
+    build(str(path))
+    data = path.read_bytes()
+    for key in ("products", "routes", "opening_stock"):
+        preview = client.post(f"/api/imports/{key}/preview", headers=auth_headers,
+                              files={"file": ("go-live.xlsx", data, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")})
+        assert preview.status_code == 200, preview.text
+        rows = preview.json()["rows"]
+        assert len(rows) == 1, key  # the example row of that sheet
+        first_column = KINDS[key].columns[0]
+        assert str(rows[0]["data"][first_column.name]) == str(first_column.example), key

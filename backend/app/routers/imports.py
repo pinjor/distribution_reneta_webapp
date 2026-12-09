@@ -24,13 +24,13 @@ def _kind_for(user: Employee, key: str) -> imports.Kind:
     return kind
 
 
-def _read(file: UploadFile) -> list[dict]:
+def _read(file: UploadFile, kind: imports.Kind) -> list[dict]:
     data = file.file.read(MAX_FILE_MB * 1024 * 1024 + 1)
     if not data:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="The file is empty")
     if len(data) > MAX_FILE_MB * 1024 * 1024:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"The file is larger than {MAX_FILE_MB} MB")
-    return imports.read_rows(file.filename or "", data)
+    return imports.read_rows(file.filename or "", data, expected=[c.name for c in kind.columns])
 
 
 @router.get("")
@@ -57,7 +57,7 @@ def preview_import(
     user: Employee = Depends(require_auth),
 ):
     spec = _kind_for(user, kind)
-    rows = imports.validate(db, spec, _read(file))
+    rows = imports.validate(db, spec, _read(file, spec))
     db.rollback()  # preview never writes
     return {"type": spec.key, "file": file.filename, **imports.preview(rows)}
 
@@ -71,7 +71,7 @@ def commit_import(
 ):
     spec = _kind_for(user, kind)
     try:
-        rows = imports.validate(db, spec, _read(file))
+        rows = imports.validate(db, spec, _read(file, spec))
         summary = imports.commit(db, spec, rows, user, file.filename or "")
         db.commit()
     except Exception:

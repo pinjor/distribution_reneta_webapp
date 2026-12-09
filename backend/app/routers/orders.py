@@ -1460,7 +1460,7 @@ def print_route_wise_orders(
     from app.reports.packing_report import generate_packing_report
     from app.reports.invoice_report import generate_invoice_report
     from app.models import Company, Depot, Customer
-    from PyPDF2 import PdfWriter, PdfReader
+    from pypdf import PdfWriter, PdfReader
     import io
     import logging
     

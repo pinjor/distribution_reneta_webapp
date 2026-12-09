@@ -220,10 +220,10 @@ The v1 work now lives on `arif-v2`: the manager's `new-version` design plus the 
 - [x] Catalogue screens (Products, Price Setup, UOM, Primary Packaging, Company, Vendors) hide add/edit/delete without `catalog.write`.
 
 ## Phase E: Production readiness
-- [ ] Production stack, deployment and runbook docs for arif-v2
-- [ ] Security pass
-- [ ] Go-live data kit
-- [ ] Signed release APK
+- [x] Production stack verified on the :9091 test site (production mode). Backup + restore drill run: dump readable, restored copy complete. `DEPLOYMENT.md` / `RUNBOOK.md` updated for arif-v2: way A (production stack, recommended) and way B (manual deploy to the manager's staging server), daily consistency checks. Both web images type-check before building again.
+- [x] Security pass: no secrets in tracked files; API docs off; signup admin-only; no foreign CORS; security headers; login throttling (429 after 5 failures). Dependencies (pip-audit): python-multipart 0.0.34, python-dotenv 1.2.4, pypdf 7.3.1 (replaces discontinued PyPDF2), FastAPI 0.130 / Starlette 0.52.1, Pydantic 2.14, pytest 9.2 — 372 tests and lifecycle 56/56 pass on them. FastAPI kept below 0.140 (nested routers break the RBAC lookup). Remaining advisories assessed as not applicable: Starlette Host/path URL rebuild (nginx validates Host; no security decision uses request.url), StaticFiles on Windows and HTTPEndpoint (unused), urlencoded form size (nginx 10 MB cap), ecdsa (JWT is HS256). Web: react-router open-redirect and zod advisories need major upgrades; the app never navigates to user-supplied URLs and zod runs only in the browser — accepted for launch, upgrade after go-live.
+- [x] Go-live data kit: `docs/templates/renata-go-live-data.xlsx` (sheet per import, Read me, Column guide; generated from the importer by `python -m db.golive_workbook`); the whole workbook can be uploaded at each step (the importer picks the matching sheet). `GO_LIVE_DATA.md` updated (depot codes required, catalogue head office only, opening stock both ways).
+- [x] Release APK build verified (55 MB, app id `com.renata.logicollect`, v1.0.0+1; release builds refuse plain HTTP). **Waiting on:** Renata's signing keystore (`DEPLOYMENT.md` §6, made once by their IT and kept safe) and the production HTTPS domain, then `flutter build apk --release --dart-define=API_BASE_URL=https://<domain>/api`.
 
 ## Phase F: User testing and fixes
 ## Phase G: Go-live (when hosting is decided)

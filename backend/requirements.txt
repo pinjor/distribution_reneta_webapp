@@ -1,22 +1,25 @@
-fastapi==0.109.0
-uvicorn[standard]==0.27.0
+# Security update 2026-12-09 (pip-audit): python-multipart, python-dotenv, pypdf (PyPDF2 is discontinued), starlette 0.52.
+# FastAPI stays below 0.140: from 0.140 included routers are nested and the RBAC route lookup (route_policies) breaks.
+fastapi==0.130.0
+starlette==0.52.1
+uvicorn[standard]==0.56.0
 sqlalchemy==2.0.25
 psycopg2-binary==2.9.9
 alembic==1.13.1
 redis==5.0.1
-pydantic==2.5.3
-pydantic-settings==2.1.0
-pydantic[email]==2.5.3
+pydantic==2.14.4
+pydantic-settings==2.16.4
+pydantic[email]==2.14.4
 python-jose[cryptography]==3.3.0
 passlib[bcrypt]==1.7.4
-python-multipart==0.0.6
-python-dotenv==1.0.0
-email-validator==2.1.0
+python-multipart==0.0.34
+python-dotenv==1.2.4
+email-validator==2.4.0
 reportlab==4.0.7
-PyPDF2==3.0.1
+pypdf==7.3.1
 openpyxl==3.1.2
 haversine==2.8.0
-pytest==8.2.0
-pytest-asyncio==0.24.0
-httpx==0.26.0
+pytest==9.2.0
+pytest-asyncio==1.5.0
+httpx==0.29.0
 

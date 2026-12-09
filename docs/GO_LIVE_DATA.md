@@ -2,6 +2,8 @@
 
 For the Renata staff who prepare the day-one data, and for whoever loads it. The system starts empty (no demo data). Everything is entered on a few screens, then loaded from Excel or CSV files on **Master Data → Data Import**.
 
+**Ready-made workbook:** `docs/templates/renata-go-live-data.xlsx` has a sheet per import (columns in the order the importer expects, one example row to delete), a "Read me" sheet with the order, and a "Column guide" sheet with every column's meaning. Fill the sheets and upload the **whole workbook** at each import step: the importer reads the sheet that matches the import type. Regenerate it after a column change: `python -m db.golive_workbook docs/templates/renata-go-live-data.xlsx`.
+
 This order was rehearsed on an empty production-style database (2026-12-07). After loading, one order ran through the whole cycle without problems: order, memo, loading, app delivery, cash, credit, deposit and reconciliation.
 
 ## Order of loading
@@ -9,14 +11,14 @@ This order was rehearsed on an empty production-style database (2026-12-07). Aft
 |---|---|---|
 | 1 | Server (IT) | First administrator: `python -m db.create_admin` (`DEPLOYMENT.md` §4) |
 | 2 | Master Data → Company | Renata Limited |
-| 3 | Master Data → Depot | Every depot. **Note each depot code** (e.g. `DEPOT-0001`): the import files refer to it |
+| 3 | Master Data → Depot | Every depot, each with a **depot code** (required, e.g. `DEPOT-0001`): the import files refer to it |
 | 4 | Transport → Vehicles, Drivers | Delivery vans and drivers, per depot |
-| 5 | Data Import → Products and prices | |
+| 5 | Data Import → Products and prices | **Administrator (head office) only**: products, prices, units, packaging, companies and vendors are company-wide |
 | 6 | Data Import → Customers / chemists | |
 | 7 | Data Import → Routes | Needs the depot codes |
 | 8 | Data Import → Route stops | Needs routes and customers |
 | 9 | Data Import → Users and staff | Depot staff and delivery persons. Administrators are made on screen only |
-| 10 | Data Import → Opening stock | Needs depots and products. Count the stock on the cut-over day |
+| 10 | Data Import → Opening stock, **or** Stock Receive → Opening Stock | Needs depots and products. Count the stock on the cut-over day. Either way works; a depot/product can only get one opening (the other path refuses it). The screens route the count through an administrator's approval |
 
 Each import is **Download template → fill → Preview → Commit**. Preview shows every problem row by row and changes nothing. Commit loads the whole file or nothing. Loading a file again updates the rows that already exist (matched by code), except opening stock, which loads once per batch.
 

@@ -2,7 +2,14 @@
 
 How to put the Renata DMS on the production server and build the release Android app. For day-to-day operations (updates, backups, restores, users, secrets) see `RUNBOOK.md`.
 
-The local development stack (`docker-compose.yml`) is **not** for production: it runs the Vite dev server, `uvicorn --reload`, source mounts, default passwords and published database ports. Production uses `docker-compose.prod.yml`.
+The code to deploy is branch **`arif-v2`** (the manager's design with the v1 logic). There are two ways to run it:
+
+| Way | Stack | Use it for |
+|---|---|---|
+| **A. Production stack** (this document, recommended for real data) | `docker-compose.prod.yml`: nginx with HTTPS, API with several workers in production mode, nightly backups, certificate renewal | Go-live on the manager's server or any Linux server |
+| **B. The manager's staging server** | `docker-compose.yml` on `/var/www/renetapp`, updated by the GitHub workflow **Deploy arif-v2 (manual)** (`.github/workflows/deploy-arif-v2.yml`) | Testing on reneta.apptriangle.com. See "Deploying to the staging server" at the end |
+
+`docker-compose.yml` has no backup service and runs the API in development mode unless the server's `.env` sets `ENVIRONMENT=production`; use way A for real data.
 
 ## What runs
 | Service | Image | Role |
@@ -26,7 +33,7 @@ The old trial stack on the server (`swift_distro_*` containers, port 8081) is se
 
 ## 1. Get the code and settings
 ```bash
-git clone -b arif <repo-url> renata-dms && cd renata-dms
+git clone -b arif-v2 <repo-url> renata-dms && cd renata-dms
 cp .env.prod.example .env.prod
 chmod 600 .env.prod
 openssl rand -hex 24    # POSTGRES_PASSWORD
@@ -90,7 +97,16 @@ flutter build apk --release --dart-define=API_BASE_URL=https://<domain>/api
 The APK is in `build/app/outputs/flutter-apk/app-release.apk`. Raise `version:` in `pubspec.yaml` (e.g. `1.0.1+2`) for every release you hand out; Android refuses to install a lower build number over a higher one. For the Play Store, build an app bundle with `flutter build appbundle` instead.
 
 ## 7. After going live
+- Run both consistency checks once a day for the first weeks (as an administrator): `GET /api/stock/maintenance/consistency-check` and `GET /api/billing/consistency-check`. Both must return `"ok": true` (see `RUNBOOK.md`).
 - Check that tomorrow morning's backup exists: `ls -lh backups/db` (see `RUNBOOK.md`).
 - Run a restore drill once: `RUNBOOK.md`, "Restore drill".
 - Add an uptime check (for example UptimeRobot, free) on `https://<domain>/api/health`. It returns 503 when the database is down.
 - Copy `backups/` off the server regularly (another machine or cloud storage). A backup on the same disk does not survive a disk failure.
+
+## Deploying to the staging server (way B)
+The manager's server (`/var/www/renetapp`, reneta.apptriangle.com) runs `docker-compose.yml` with its own `.env`. Branch `new-version` deploys there automatically; **arif-v2 deploys only by hand**:
+1. GitHub → Actions → **Deploy arif-v2 (manual)** → Run workflow → type `DEPLOY`.
+2. The workflow pulls arif-v2, writes a database backup to `~/renetapp-backups/before-arif-v2-*.dump` on the server, rebuilds, and restarts. The API applies the migrations on start: the manager's database (at `f3_export_draft`) is upgraded in place to the latest revision (rehearsed on a copy: data kept, lifecycle check 55/55).
+3. It waits until the API is healthy.
+
+The next push to `new-version` would deploy the manager's code over it again (its database is then newer than his code expects). Agree with the manager which branch the server follows before running it.

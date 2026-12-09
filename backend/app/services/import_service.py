@@ -70,8 +70,23 @@ def _cell(value: Any) -> Any:
     return value
 
 
-def read_rows(filename: str, data: bytes) -> list[dict]:
-    """Rows as {normalised header: value}; blank rows are skipped. Row numbers match the sheet."""
+def _pick_sheet(book, expected: Optional[list]):
+    """The first sheet whose header row holds most of the expected columns (so the go-live workbook,
+    with its Read me and other sheets, can be uploaded as it is); otherwise the first sheet."""
+    if not expected:
+        return book.worksheets[0]
+    wanted = {_norm(name) for name in expected}
+    for sheet in book.worksheets:
+        header = next(sheet.iter_rows(max_row=1, values_only=True), ())
+        found = {_norm(h) for h in header if h is not None}
+        if len(wanted & found) >= max(1, (len(wanted) + 1) // 2):
+            return sheet
+    return book.worksheets[0]
+
+
+def read_rows(filename: str, data: bytes, expected: Optional[list] = None) -> list[dict]:
+    """Rows as {normalised header: value}; blank rows are skipped. Row numbers match the sheet.
+    For a workbook with several sheets, the sheet matching `expected` column names is read."""
     name = (filename or "").lower()
     rows: list[dict] = []
     if name.endswith(".xlsx") or data[:2] == b"PK":
@@ -81,7 +96,7 @@ def read_rows(filename: str, data: bytes) -> list[dict]:
             book = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
         except Exception:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="The file is not a readable .xlsx workbook")
-        sheet = book.worksheets[0]
+        sheet = _pick_sheet(book, expected)
         values = sheet.iter_rows(values_only=True)
         headers = [_norm(h) for h in next(values, [])]
         for number, raw in enumerate(values, start=2):
