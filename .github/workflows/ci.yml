@@ -2,8 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, master, develop]
+    branches: [arif-v2]
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -20,7 +21,7 @@ jobs:
     env:
       ENVIRONMENT: development
       SECRET_KEY: ci-pytest-secret-not-production
-      DATABASE_URL: sqlite:///:memory:
+      DATABASE_URL: "sqlite:///:memory:"
       SAMPLE_GIFT_DRAFT_WRITES: "yes"
       EXPORT_DRAFT_WRITES: "yes"
       REQUIRE_AUTH: "true"
@@ -53,13 +54,17 @@ jobs:
           node-version: "20"
           cache: npm
       - run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
       - name: Vitest
         run: npm test
       - name: Production build
         run: npm run build
 
+  # Isolated (development-only) workflow E2E: run by hand from the Actions tab.
   playwright-isolated:
     name: Playwright Chromium isolated E2E
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     services:

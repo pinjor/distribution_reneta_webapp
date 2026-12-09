@@ -1,0 +1,86 @@
+name: Deploy arif-v2 (manual)
+
+# Runs only when started by hand (Actions tab > "Deploy arif-v2 (manual)" > Run workflow).
+# Same server and stack as deploy.yml, but deploys the arif-v2 branch.
+# The API applies database migrations on start (alembic upgrade head); a backup is taken first.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type DEPLOY to deploy arif-v2 to the server'
+        required: true
+
+concurrency:
+  group: reneta-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event.inputs.confirm == 'DEPLOY'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy arif-v2
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.STAGE_HOST }}
+          username: ${{ secrets.STAGE_USER }}
+          key: ${{ secrets.STAGE_KEY }}
+          port: ${{ secrets.STAGE_PORT }}
+          timeout: 60s
+          command_timeout: 45m
+          script_stop: true
+
+          # script_stop adds an exit check after every line: no case/else, and no "cmd && break" lines.
+          script: |
+            set -e
+
+            cd /var/www/renetapp
+
+            echo "Pulling arif-v2..."
+            git fetch origin arif-v2
+            git reset --hard origin/arif-v2
+            git log -1 --oneline
+
+            echo "Validating Docker Compose..."
+            docker compose --env-file .env config --quiet
+
+            echo "Backing up the database before deploying..."
+            docker compose --env-file .env up -d postgres
+            for i in $(seq 1 30); do
+              if docker exec reneta-postgres sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >/dev/null 2>&1; then break; fi
+              sleep 2
+            done
+            mkdir -p "$HOME/renetapp-backups"
+            BACKUP="$HOME/renetapp-backups/before-arif-v2-$(date +%Y%m%d-%H%M%S).dump"
+            docker exec reneta-postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > "$BACKUP"
+            test -s "$BACKUP"
+            echo "Backup written: $BACKUP"
+
+            echo "Building backend..."
+            docker compose --env-file .env build backend
+
+            echo "Building compiled frontend..."
+            docker compose --env-file .env build frontend
+
+            echo "Starting containers (the API applies migrations first)..."
+            docker compose --env-file .env up -d \
+              --force-recreate \
+              --remove-orphans
+
+            echo "Waiting for the API..."
+            for i in $(seq 1 60); do
+              if docker exec reneta-backend python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)" >/dev/null 2>&1; then break; fi
+              sleep 5
+            done
+            docker exec reneta-backend python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"
+            echo "API healthy."
+
+            echo "Container status:"
+            docker compose --env-file .env ps
+
+            echo "Cleaning unused images..."
+            docker image prune -f
+
+            echo "arif-v2 deployment completed."

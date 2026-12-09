@@ -183,3 +183,46 @@ Notes:
 - [x] Fixed while writing it: memos paid in full in the app, or put on credit in the app, never reached **Approval for Collection** (the list and the loading approve only took partly collected/postponed), so their Collection lifecycle step could never complete. Both now include fully collected and credit memos; the page's Approve button shows for every listed loading and its filter has Fully Collected and Credit. Tests in `test_phase5.py`; staging rebuilt
 - [x] Fixed while preparing: BR-CREDIT never ran (it was limited to CREDIT/INVOICE order types, which no screen sets; the overdue rule was configured but not written); it now runs for every order. Orders held for approval had no screen: Delivery Order now shows "Needs approval" / "Validation failed", reports the real validation result (it always said "validated") and has **Approve exception** with a required reason for `orders.approve_exception`. lifecycle-check approves held orders and can use an existing delivery person (`DMS_DA_PHONE`). lifecycle-check 48/48 on staging
 - [ ] User manual testing; fixes applied
+
+---
+
+# Production plan on arif-v2 (approved 2026-12-09)
+The v1 work now lives on `arif-v2`: the manager's `new-version` design plus the v1 logic (see `docs/ARIF_V2_PORT_PLAN.md`).
+
+**Decisions:**
+- Card design everywhere.
+- Sample/Gift and Export take stock out on approval.
+- Opening stock can be loaded both ways (Data Import, or the Opening Stock screens with approval posting).
+- Deploy from `arif-v2` by hand (`deploy-arif-v2.yml`).
+- `new-version` and `main` are not touched.
+
+## Phase A: Branch, CI and deploy groundwork
+- [x] `CLAUDE.md` (workspace and web): arif-v2 branch rule; card-style patterns and reference pages
+- [x] CI fixed. `ci.yml` was invalid YAML (an unquoted `sqlite:///:memory:`), so every run failed with 0 jobs. It now runs on arif-v2 pushes and PRs: pytest, typecheck, vitest, build. The isolated Playwright job is manual.
+- [x] `deploy-arif-v2.yml`: manual only (type DEPLOY). It takes a backup first; migrations run on API start; it waits for health.
+- [ ] Stale branch `merge/arif-into-new-version`: delete after the user confirms
+
+## Phase B: Business flows completed
+- [ ] Sample/Gift and Export: submit, approve (FEFO stock out through the ledger), deliver, cancel, print
+- [ ] Opening Stock module: tables in the main migration chain; approval posts through the ledger; one shared guard with Data Import
+- [ ] Header notifications from the API (expiry, low stock, pending approvals per role)
+- [ ] Adjustment Work List: date filter, voucher print, store names
+- [ ] Legacy screens hidden or redirected (Route Planning, Masters, old Stock Receipt/Issuance, /distribution/vehicles|drivers)
+
+## Phase C: Whole-flow business audit
+- [ ] Every flow end to end by API (extended lifecycle check) and screen review
+- [ ] Role × endpoint tests, including depot isolation of detail reads
+- [ ] Cross-checks: memo/delivery/invoice totals, wallet, receivables, ledger vs balances
+- [ ] Mobile app against arif-v2 (analyze, test, APK)
+
+## Phase D: One design (card style)
+- [ ] The 35 ThemeScope screens converted, behaviour unchanged, with a visual check per screen
+
+## Phase E: Production readiness
+- [ ] Production stack, deployment and runbook docs for arif-v2
+- [ ] Security pass
+- [ ] Go-live data kit
+- [ ] Signed release APK
+
+## Phase F: User testing and fixes
+## Phase G: Go-live (when hosting is decided)

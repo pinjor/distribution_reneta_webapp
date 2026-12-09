@@ -28,13 +28,15 @@ Backend layering is `app/routers/*` (HTTP) → `app/services/*` (business logic)
 The frontend API client is `src/lib/api.ts` (`apiEndpoints.*`, same-origin `/api`). Auth state is in `src/contexts/AuthContext.tsx`. The menu is defined in `src/lib/menuNavigation.ts`, and routes in `src/App.tsx`.
 
 ## Frontend patterns to copy
-- **Page shell:** `<ThemeScope className="-mx-6 -my-6 min-h-full px-6 py-6">`. Order pages use `OrderPageShell`, `OrderPageHeading`, `OrderPanel` and `FilterSelect` from `components/orders/orderMgmtUi.tsx`.
-- **Tables:** `components/data-table/DataTable.tsx` together with `DataTableRowActions`. Do not use `MasterDataTable`, which is unused.
-- **Buttons:** `variant="ntPrimary" | "ntSecondary"` with `className="!h-8"`.
-- **Form helpers:** `fieldClass`, `labelClass`, `requiredMark`, `dialogContentClass`, `asList`, `StatusPill` in `components/transport/transportUi.tsx`, plus `NtDateField`, `DateRangeField` and `SearchableCombobox`.
+The approved design is the manager's **card style** (branch `new-version`). Every screen uses it; the older `ThemeScope`/`OrderPageShell` style is being converted (see `docs/RELEASE_PLAN.md`, Phase D) and must not be used for new work.
+- **Page shell:** `<div className="space-y-6 p-6">` with `PageHeader` (`components/layout/PageHeader.tsx`: icon, title, subtitle, actions) or the card header block (navy icon tile + `text-[#0C4CA1]` title + `text-[#2C4A73]` subtitle).
+- **Panels:** `Card` with `className="card-elevated overflow-hidden border border-[#D5E1F2] bg-white shadow-[0_16px_40px_-28px_rgba(12,76,161,0.45)]"`, `CardHeader`/`CardContent`.
+- **Tables:** shadcn `Table` (striped rows `bg-white` / `bg-gray-50`); master-data lists use `MasterDataTable` (`components/master-data/MasterDataTable.tsx`).
+- **Buttons:** primary `className="bg-[#0C4CA1] text-white hover:bg-[#08357A]"`; secondary `variant="outline"` with `border-[#0C4CA1] bg-white text-[#0C4CA1] hover:bg-[#E7EEF8]`. Field class: `border-[#D5E1F2] bg-white text-[#0B1B33] placeholder:text-[#8AA0BE] focus-visible:ring-[#0C4CA1]/30`.
+- **Form helpers:** `SearchableCombobox` for long pick lists; local-date helpers in `lib/dates.ts`.
 - **Toasts:** `useToast` from `@/hooks/use-toast`, with `variant: "destructive"` for errors. Do not use sonner.
 - **Data:** `useQuery({ queryKey, queryFn: async () => asList(await apiEndpoints.x.getAll()) })`. Mutations use `useMutation` with `onSuccess` (toast, then `invalidateQueries`) and `onError`, and drive busy state from `isPending` (not `isLoading`, which does not exist in v5).
-- **Reference pages:** list = `pages/settings/Customers.tsx`; form = `pages/NewAdjustment.tsx`; detail with approve = `pages/delivery/DepotDeliveryDetail.tsx` plus the confirm dialog in `pages/Reconciliation.tsx`.
+- **Reference pages (card style):** list = `pages/settings/Customers.tsx`; work list with row actions = `pages/AdjustmentRequest.tsx`; form = `pages/NewAdjustment.tsx` and `pages/receive/ReceiveFormPage.tsx`; detail = `pages/delivery/SampleGiftDeliveryDetail.tsx`.
 - **Dates:** business dates are local Asia/Dhaka. Never use `toISOString().split("T")[0]` for a date-only value; use the local-date helper.
 
 ## Run locally
