@@ -96,7 +96,7 @@ function StatusFilterOption({
   tone: "navy" | "green" | "amber" | "red" | "purple";
 }) {
   const toneClass = {
-    navy: "bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]",
+    navy: "bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]",
     green: "bg-[#ECFDF5] text-[#15803D] dark:bg-[#052E1C] dark:text-[#4ADE80]",
     amber: "bg-[#FFFBEB] text-[#B45309] dark:bg-[#3B2A0A] dark:text-[#FBBF24]",
     red: "bg-[#FEF2F2] text-[#B91C1C] dark:bg-[#3B1212] dark:text-[#FCA5A5]",
@@ -117,7 +117,7 @@ function InfoRow({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="min-w-0">
       <p className="text-[11px] text-[#64748B] dark:text-[#A9B8CC]">{label}</p>
-      <p className="mt-0.5 truncate text-[13px] font-medium text-[#172B4D] dark:text-[#F1F5F9]">{value}</p>
+      <p className="mt-0.5 truncate text-[13px] font-medium text-[#0B1B33] dark:text-[#F1F5F9]">{value}</p>
     </div>
   );
 }
@@ -201,17 +201,17 @@ function ReviewDialog({
       <DialogContent
         className={cn(
           NAVY_TEAL_SCOPE_CLASS,
-          "flex max-h-[85vh] w-[calc(100%-1.5rem)] max-w-[760px] flex-col gap-0 overflow-hidden rounded-[20px] border border-[#E3EAF3] p-0 shadow-[0_24px_48px_rgba(15,23,42,0.16)] dark:border-[#2C3B50] dark:bg-[#151F30]",
+          "flex max-h-[85vh] w-[calc(100%-1.5rem)] max-w-[760px] flex-col gap-0 overflow-hidden rounded-[20px] border border-[#D5E1F2] p-0 shadow-[0_24px_48px_rgba(15,23,42,0.16)] dark:border-[#2C3B50] dark:bg-[#151F30]",
         )}
       >
-        <div className="shrink-0 border-b border-[#E3EAF3] px-5 py-4 dark:border-[#2C3B50]">
+        <div className="shrink-0 border-b border-[#D5E1F2] px-5 py-4 dark:border-[#2C3B50]">
           <DialogHeader className="space-y-0 text-left">
             <div className="flex items-start gap-3 pr-6">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
                 <Scale className="h-5 w-5" />
               </span>
               <div className="min-w-0">
-                <DialogTitle className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+                <DialogTitle className="text-base font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                   Review {run?.reconciliation_no || "reconciliation"}
                 </DialogTitle>
                 <DialogDescription className="mt-1 text-sm leading-relaxed text-[#64748B] dark:text-[#A9B8CC]">
@@ -231,7 +231,7 @@ function ReviewDialog({
             <p className="text-sm text-[#B91C1C]">{(detail.error as Error)?.message || "Unable to load reconciliation"}</p>
           ) : run ? (
             <>
-              <div className="grid grid-cols-2 gap-3 rounded-xl border border-[#E3EAF3] bg-[#F8FBFF] p-3 sm:grid-cols-4 dark:border-[#2C3B50] dark:bg-[#1B283B]">
+              <div className="grid grid-cols-2 gap-3 rounded-xl border border-[#D5E1F2] bg-[#F8FBFF] p-3 sm:grid-cols-4 dark:border-[#2C3B50] dark:bg-[#1B283B]">
                 <InfoRow label="Delivered" value={formatMoney(money(run.total_delivered_value))} />
                 <InfoRow label="Collected" value={formatMoney(money(run.total_collection_value))} />
                 <InfoRow label="Cash in hand" value={formatMoney(money(run.cash_in_hand))} />
@@ -246,8 +246,8 @@ function ReviewDialog({
               </div>
 
               <div>
-                <p className="mb-2 text-[13px] font-semibold text-[#172B4D] dark:text-[#F1F5F9]">Memos ({lines.length})</p>
-                <div className="overflow-x-auto rounded-xl border border-[#E3EAF3] dark:border-[#2C3B50]">
+                <p className="mb-2 text-[13px] font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">Memos ({lines.length})</p>
+                <div className="overflow-x-auto rounded-xl border border-[#D5E1F2] dark:border-[#2C3B50]">
                   <table className="w-full text-[12px]">
                     <thead className="bg-[#F8FAFC] text-left text-[#64748B] dark:bg-[#1B283B]">
                       <tr>
@@ -266,7 +266,7 @@ function ReviewDialog({
                         </tr>
                       ) : (
                         lines.map((line) => (
-                          <tr key={line.id} className="border-t border-[#E3EAF3] dark:border-[#2C3B50]">
+                          <tr key={line.id} className="border-t border-[#D5E1F2] dark:border-[#2C3B50]">
                             <td className="px-3 py-2 font-mono">{line.invoice_no || "—"}</td>
                             <td className="px-3 py-2 text-right tabular-nums">{formatMoney(money(line.delivered_value))}</td>
                             <td className="px-3 py-2 text-right tabular-nums">{formatMoney(money(line.collected_value))}</td>
@@ -289,7 +289,7 @@ function ReviewDialog({
               </div>
 
               <div>
-                <p className="mb-2 text-[13px] font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+                <p className="mb-2 text-[13px] font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                   Variances ({openVariances.length} open)
                 </p>
                 {variances.length === 0 ? (
@@ -302,10 +302,10 @@ function ReviewDialog({
                       return (
                         <div
                           key={variance.id}
-                          className="rounded-xl border border-[#E3EAF3] p-3 dark:border-[#2C3B50]"
+                          className="rounded-xl border border-[#D5E1F2] p-3 dark:border-[#2C3B50]"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-[13px] font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+                            <span className="text-[13px] font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                               {variance.variance_type.replace(/_/g, " ")} · {formatMoney(money(variance.variance_amount))}
                             </span>
                             <span
@@ -329,7 +329,7 @@ function ReviewDialog({
                                 onChange={(event) => setNotes((prev) => ({ ...prev, [variance.id]: event.target.value }))}
                                 placeholder="How was this variance explained or settled?"
                                 rows={2}
-                                className="min-h-[56px] flex-1 rounded-lg border border-[#CBD5E1] text-[13px] shadow-none focus-visible:border-[#0C4DA1] focus-visible:ring-2 focus-visible:ring-[#0C4DA1]/20 dark:border-[#2C3B50] dark:bg-[#151F30]"
+                                className="min-h-[56px] flex-1 rounded-lg border border-[#D5E1F2] text-[13px] shadow-none focus-visible:border-[#0C4CA1] focus-visible:ring-2 focus-visible:ring-[#0C4CA1]/20 dark:border-[#2C3B50] dark:bg-[#151F30]"
                                 disabled={busy}
                               />
                               <Button
@@ -354,7 +354,7 @@ function ReviewDialog({
           ) : null}
         </div>
 
-        <DialogFooter className="shrink-0 gap-2 border-t border-[#E3EAF3] bg-[#F8FAFC] px-5 py-3 dark:border-[#2C3B50] dark:bg-[#1B283B] sm:space-x-0">
+        <DialogFooter className="shrink-0 gap-2 border-t border-[#D5E1F2] bg-[#F8FAFC] px-5 py-3 dark:border-[#2C3B50] dark:bg-[#1B283B] sm:space-x-0">
           <Button type="button" variant="ntSecondary" disabled={busy} className="!h-9" onClick={() => onOpenChange(false)}>
             Close
           </Button>
@@ -406,7 +406,7 @@ function DecisionDialog({
       <DialogContent
         className={cn(
           NAVY_TEAL_SCOPE_CLASS,
-          "max-w-[520px] gap-0 overflow-hidden rounded-[20px] border border-[#E3EAF3] p-0 shadow-[0_24px_48px_rgba(15,23,42,0.16)] dark:border-[#2C3B50] dark:bg-[#151F30]",
+          "max-w-[520px] gap-0 overflow-hidden rounded-[20px] border border-[#D5E1F2] p-0 shadow-[0_24px_48px_rgba(15,23,42,0.16)] dark:border-[#2C3B50] dark:bg-[#151F30]",
         )}
         onPointerDownOutside={(event) => {
           if (busy) event.preventDefault();
@@ -418,7 +418,7 @@ function DecisionDialog({
           if (busy) event.preventDefault();
         }}
       >
-        <div className="border-b border-[#E3EAF3] px-5 py-4 dark:border-[#2C3B50]">
+        <div className="border-b border-[#D5E1F2] px-5 py-4 dark:border-[#2C3B50]">
           <DialogHeader className="space-y-0 text-left">
             <div className="flex items-start gap-3 pr-6">
               <span
@@ -426,13 +426,13 @@ function DecisionDialog({
                   "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
                   isReject
                     ? "bg-[#FEF2F2] text-[#DC2626] dark:bg-[#3B1212] dark:text-[#FCA5A5]"
-                    : "bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]",
+                    : "bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]",
                 )}
               >
                 {isReject ? <XCircle className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}
               </span>
               <div className="min-w-0">
-                <DialogTitle className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+                <DialogTitle className="text-base font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                   {isReject ? "Reject this reconciliation?" : "Approve this reconciliation?"}
                 </DialogTitle>
                 <DialogDescription className="mt-1 text-sm leading-relaxed text-[#64748B] dark:text-[#A9B8CC]">
@@ -447,8 +447,8 @@ function DecisionDialog({
 
         {run ? (
           <div className="space-y-3 px-5 py-4">
-            <div className="rounded-xl border border-[#E3EAF3] bg-[#F8FBFF] p-3 dark:border-[#2C3B50] dark:bg-[#1B283B]">
-              <p className="font-mono text-sm font-semibold text-[#0C4DA1] dark:text-[#70ADFF]">{run.reconciliation_no}</p>
+            <div className="rounded-xl border border-[#D5E1F2] bg-[#F8FBFF] p-3 dark:border-[#2C3B50] dark:bg-[#1B283B]">
+              <p className="font-mono text-sm font-semibold text-[#0C4CA1] dark:text-[#70ADFF]">{run.reconciliation_no}</p>
               <p className="mt-0.5 text-xs text-[#64748B] dark:text-[#A9B8CC]">Loading {run.loading_number || "—"}</p>
               <div className="mt-3 grid grid-cols-2 gap-3">
                 <InfoRow label="Delivered" value={formatMoney(money(run.total_delivered_value))} />
@@ -474,7 +474,7 @@ function DecisionDialog({
                   onChange={(event) => onReasonChange(event.target.value)}
                   placeholder="Why is this reconciliation being rejected?"
                   rows={3}
-                  className="min-h-[72px] rounded-lg border border-[#CBD5E1] text-[13px] shadow-none focus-visible:border-[#0C4DA1] focus-visible:ring-2 focus-visible:ring-[#0C4DA1]/20 dark:border-[#2C3B50] dark:bg-[#151F30]"
+                  className="min-h-[72px] rounded-lg border border-[#D5E1F2] text-[13px] shadow-none focus-visible:border-[#0C4CA1] focus-visible:ring-2 focus-visible:ring-[#0C4CA1]/20 dark:border-[#2C3B50] dark:bg-[#151F30]"
                 />
               </div>
             ) : null}
@@ -483,7 +483,7 @@ function DecisionDialog({
                 "flex items-start gap-2 rounded-lg px-3 py-2 text-xs",
                 isReject || hasVariance
                   ? "bg-[#FEF2F2] text-[#B91C1C] dark:bg-[#3B1212] dark:text-[#FCA5A5]"
-                  : "bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]",
+                  : "bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]",
               )}
             >
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -498,7 +498,7 @@ function DecisionDialog({
           </div>
         ) : null}
 
-        <DialogFooter className="gap-2 border-t border-[#E3EAF3] bg-[#F8FAFC] px-5 py-3 dark:border-[#2C3B50] dark:bg-[#1B283B] sm:space-x-0">
+        <DialogFooter className="gap-2 border-t border-[#D5E1F2] bg-[#F8FAFC] px-5 py-3 dark:border-[#2C3B50] dark:bg-[#1B283B] sm:space-x-0">
           <Button type="button" variant="ntSecondary" disabled={busy} className="!h-9" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
@@ -508,7 +508,7 @@ function DecisionDialog({
             onClick={onConfirm}
             className={cn(
               "!h-9 rounded-lg border-0 text-white shadow-none",
-              isReject ? "bg-[#DC2626] hover:bg-[#B91C1C]" : "bg-[#0C4DA1] hover:bg-[#0A3F86]",
+              isReject ? "bg-[#DC2626] hover:bg-[#B91C1C]" : "bg-[#0C4CA1] hover:bg-[#0A3F86]",
             )}
           >
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : isReject ? <XCircle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
@@ -614,7 +614,7 @@ export default function Reconciliation() {
       key: "reconciliation_no",
       label: "Reconciliation No",
       render: (val) => (
-        <span className="font-medium text-[#0C4DA1] dark:text-[#70ADFF]">{String(val || "—")}</span>
+        <span className="font-medium text-[#0C4CA1] dark:text-[#70ADFF]">{String(val || "—")}</span>
       ),
     },
     {
@@ -669,7 +669,7 @@ export default function Reconciliation() {
             : status === "PENDING_VERIFICATION"
               ? "bg-[#F3E8FF] text-[#7C3AED] dark:bg-[#2E1064] dark:text-[#C4B5FD]"
               : status === "PENDING_APPROVAL"
-                ? "bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]"
+                ? "bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]"
                 : "bg-[#FFFBEB] text-[#B45309] dark:bg-[#3B2A0A] dark:text-[#FBBF24]";
         return (
           <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold", className)}>
@@ -690,7 +690,7 @@ export default function Reconciliation() {
             label="Review and verify"
             disabled={decisionBusy}
             onClick={() => setReviewRunId(row.id)}
-            className="text-[#475569] hover:bg-[#EAF2FC] hover:text-[#0C4DA1]"
+            className="text-[#475569] hover:bg-[#EAF2FC] hover:text-[#0C4CA1]"
           >
             <Eye className="h-4 w-4" />
           </ActionIconButton>
@@ -699,7 +699,7 @@ export default function Reconciliation() {
             label="Approve reconciliation"
             disabled={decisionBusy}
             onClick={() => setDecision({ type: "approve", run: row })}
-            className="text-[#0C4DA1] hover:bg-[#EAF2FC] hover:text-[#0A3F86]"
+            className="text-[#0C4CA1] hover:bg-[#EAF2FC] hover:text-[#0A3F86]"
           >
             {approveMutation.isPending && decision?.run.id === row.id ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -803,16 +803,16 @@ export default function Reconciliation() {
                   <DialogContent
                     className={cn(
                       NAVY_TEAL_SCOPE_CLASS,
-                      "flex w-[calc(100%-1.5rem)] max-w-[420px] flex-col gap-0 overflow-hidden rounded-[20px] border border-[#E3EAF3] bg-white p-0 shadow-[0_24px_48px_rgba(15,23,42,0.16)] dark:border-[#2C3B50] dark:bg-[#151F30]",
+                      "flex w-[calc(100%-1.5rem)] max-w-[420px] flex-col gap-0 overflow-hidden rounded-[20px] border border-[#D5E1F2] bg-white p-0 shadow-[0_24px_48px_rgba(15,23,42,0.16)] dark:border-[#2C3B50] dark:bg-[#151F30]",
                     )}
                   >
-                    <DialogHeader className="shrink-0 space-y-0.5 border-b border-[#E3EAF3] px-4 py-3 text-left dark:border-[#2C3B50]">
+                    <DialogHeader className="shrink-0 space-y-0.5 border-b border-[#D5E1F2] px-4 py-3 text-left dark:border-[#2C3B50]">
                       <div className="flex items-start gap-3 pr-6">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
                           <Scale className="h-4 w-4" />
                         </span>
                         <div>
-                          <DialogTitle className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+                          <DialogTitle className="text-base font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                             Create Reconciliation
                           </DialogTitle>
                           <DialogDescription className="text-sm text-[#64748B] dark:text-[#A9B8CC]">
@@ -843,7 +843,7 @@ export default function Reconciliation() {
                           />
                         </div>
                       </div>
-                      <DialogFooter className="shrink-0 gap-2 border-t border-[#E3EAF3] px-4 py-2.5 dark:border-[#2C3B50]">
+                      <DialogFooter className="shrink-0 gap-2 border-t border-[#D5E1F2] px-4 py-2.5 dark:border-[#2C3B50]">
                         <Button type="button" variant="ntSecondary" onClick={() => setShowCreate(false)} disabled={createMutation.isPending}>
                           Cancel
                         </Button>

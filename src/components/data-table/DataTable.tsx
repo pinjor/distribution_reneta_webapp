@@ -83,7 +83,7 @@ export function DataTable<T>({
   return (
     <div
       className={cn(
-        "flex min-h-0 flex-col overflow-hidden rounded-2xl border border-[#E3EAF3] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#2C3B50] dark:bg-[#151F30]",
+        "flex min-h-0 flex-col card-elevated overflow-hidden rounded-xl border border-[#D5E1F2] bg-white shadow-[0_16px_40px_-28px_rgba(12,76,161,0.45)] dark:border-[#2C3B50] dark:bg-[#151F30]",
         className,
       )}
     >
@@ -106,8 +106,8 @@ export function DataTable<T>({
         transition={{ duration: reduceMotion ? 0 : 0.16 }}
       >
         <table className="w-full min-w-[720px] caption-bottom text-sm">
-          <thead className="sticky top-0 z-10 bg-[#F8FAFC] dark:bg-[#1B283B]">
-            <tr className="border-b border-[#E3EAF3] dark:border-[#2C3B50]">
+          <thead className="sticky top-0 z-10 bg-[#F7FAFE] dark:bg-[#1B283B]">
+            <tr className="border-b border-[#D5E1F2] dark:border-[#2C3B50]">
               {columns.map((column) => (
                 <th
                   key={String(column.key)}
@@ -124,9 +124,9 @@ export function DataTable<T>({
                       type="button"
                       onClick={() => onSort(column.key)}
                       className={cn(
-                        "inline-flex items-center gap-1.5 rounded-md transition-colors duration-150 hover:text-[#0C4DA1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C4DA1]/30",
+                        "inline-flex items-center gap-1.5 rounded-md transition-colors duration-150 hover:text-[#0C4CA1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C4CA1]/30",
                         column.align === "right" && "w-full justify-end",
-                        sortKey === column.key && "text-[#0C4DA1] dark:text-[#70ADFF]",
+                        sortKey === column.key && "text-[#0C4CA1] dark:text-[#70ADFF]",
                       )}
                     >
                       {column.label}
@@ -171,7 +171,7 @@ export function DataTable<T>({
                       : undefined
                   }
                   className={cn(
-                    "border-b border-[#E3EAF3] transition-colors duration-150 last:border-0 hover:bg-[#F4F8FD] dark:border-[#2C3B50] dark:hover:bg-[#1B304D]/50",
+                    "border-b border-[#D5E1F2] transition-colors duration-150 last:border-0 hover:bg-[#F4F8FD] dark:border-[#2C3B50] dark:hover:bg-[#1B304D]/50",
                     onRowClick && "cursor-pointer",
                     getRowClassName?.(row),
                   )}
@@ -180,7 +180,7 @@ export function DataTable<T>({
                     <td
                       key={String(column.key)}
                       className={cn(
-                        "px-4 py-3 align-middle text-[13px] text-[#172B4D] dark:text-[#F1F5F9]",
+                        "px-4 py-3 align-middle text-[13px] text-[#0B1B33] dark:text-[#F1F5F9]",
                         alignClass(column.align),
                         column.className,
                       )}

@@ -80,7 +80,7 @@ function OptionGlyph({ kind, label, size = "md" }: { kind: ComboboxKind; label?:
     return (
       <span
         className={cn(
-          "inline-flex shrink-0 items-center justify-center rounded-full bg-[#0C4DA1]/10 font-semibold tracking-wide text-[#0C4DA1]",
+          "inline-flex shrink-0 items-center justify-center rounded-full bg-[#0C4CA1]/10 font-semibold tracking-wide text-[#0C4CA1]",
           box,
         )}
         aria-hidden
@@ -93,7 +93,7 @@ function OptionGlyph({ kind, label, size = "md" }: { kind: ComboboxKind; label?:
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-full bg-[#F1F5F9] text-[#0C4DA1] dark:bg-[#1B283B] dark:text-[#93C5FD]",
+        "inline-flex shrink-0 items-center justify-center rounded-full bg-[#F1F5F9] text-[#0C4CA1] dark:bg-[#1B283B] dark:text-[#93C5FD]",
         box,
       )}
       aria-hidden
@@ -259,7 +259,7 @@ function SearchableCombobox({
                           </span>
                         )}
                       </span>
-                      <Check className={cn("h-4 w-4 shrink-0 text-[#0C4DA1]", isActive ? "opacity-100" : "opacity-0")} />
+                      <Check className={cn("h-4 w-4 shrink-0 text-[#0C4CA1]", isActive ? "opacity-100" : "opacity-0")} />
                     </CommandItem>
                   );
                 })}
@@ -1087,7 +1087,7 @@ export default function OrderEntry() {
 
       <OrderPanel className="p-4">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-          <h2 className="text-sm font-semibold text-[#172B4D] dark:text-[#F1F5F9]">Order type</h2>
+          <h2 className="text-sm font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">Order type</h2>
           <RadioGroup
             value={orderType}
             onValueChange={(value) => setOrderType(value as "without" | "with")}
@@ -1101,7 +1101,7 @@ export default function OrderEntry() {
             </div>
             <div className="flex items-center gap-2">
               <RadioGroupItem value="without" id="order-type-without" />
-              <Label htmlFor="order-type-without" className="text-sm font-medium text-[#172B4D] dark:text-[#F1F5F9]">
+              <Label htmlFor="order-type-without" className="text-sm font-medium text-[#0B1B33] dark:text-[#F1F5F9]">
                 Without reference
               </Label>
             </div>
@@ -1341,19 +1341,19 @@ export default function OrderEntry() {
       </OrderPanel>
 
       <OrderPanel className="p-5">
-        <h2 className="mb-3 text-sm font-semibold text-[#172B4D] dark:text-[#F1F5F9]">Draft items ({items.length})</h2>
+        <h2 className="mb-3 text-sm font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">Draft items ({items.length})</h2>
         <div className="space-y-4">
           <div className="grid gap-4 rounded-lg bg-[#F8FAFC] p-4 text-sm text-[#64748B] dark:bg-[#1B283B] dark:text-[#A9B8CC] md:grid-cols-4">
             <div>
-              <span className="block font-medium text-[#172B4D] dark:text-[#F1F5F9]">Customer</span>
+              <span className="block font-medium text-[#0B1B33] dark:text-[#F1F5F9]">Customer</span>
               <span>{selectedCustomer ? `${selectedCustomer.name} (${selectedCustomer.code})` : "—"}</span>
             </div>
             <div>
-              <span className="block font-medium text-[#172B4D] dark:text-[#F1F5F9]">PSO / Employee</span>
+              <span className="block font-medium text-[#0B1B33] dark:text-[#F1F5F9]">PSO / Employee</span>
               <span>{selectedEmployee ? `${selectedEmployee.name} (${selectedEmployee.code})` : "—"}</span>
             </div>
             <div>
-              <span className="block font-medium text-[#172B4D] dark:text-[#F1F5F9]">Delivery date</span>
+              <span className="block font-medium text-[#0B1B33] dark:text-[#F1F5F9]">Delivery date</span>
               <span>{form.deliveryDate || "—"}</span>
             </div>
           </div>
@@ -1417,10 +1417,10 @@ export default function OrderEntry() {
 
           <div className="flex items-center justify-between text-sm text-[#64748B] dark:text-[#A9B8CC]">
             <span>
-              Total quantity: <span className="font-semibold text-[#172B4D] dark:text-[#F1F5F9]">{items.reduce((sum, item) => sum + item.totalQuantity, 0)}</span>
+              Total quantity: <span className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{items.reduce((sum, item) => sum + item.totalQuantity, 0)}</span>
             </span>
             <span>
-              Total value: <span className="font-semibold text-[#172B4D] dark:text-[#F1F5F9]">৳{items
+              Total value: <span className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">৳{items
                 .filter((item) => item.selected !== false)
                 .reduce((sum, item) => sum + lineAmount(item.quantity, item.unitPrice, item.discountPercent), 0)
                 .toFixed(2)}</span>
@@ -1578,7 +1578,7 @@ export default function OrderEntry() {
               </div>
             </div>
           )}
-          <DialogFooter className="border-t border-[#E3EAF3] px-5 py-3 dark:border-[#2C3B50]">
+          <DialogFooter className="border-t border-[#D5E1F2] px-5 py-3 dark:border-[#2C3B50]">
             <Button type="button" variant="ntSecondary" onClick={cancelEditItem}>
               Cancel
             </Button>

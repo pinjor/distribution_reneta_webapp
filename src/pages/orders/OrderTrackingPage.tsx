@@ -98,7 +98,7 @@ export default function OrderTrackingPage() {
       {/* Reference pipeline legend */}
       {!tracking && (
         <OrderPanel className="overflow-hidden p-5">
-          <h2 className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+          <h2 className="text-base font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
               8-Step Distribution Lifecycle
           </h2>
             <p className="mb-3 text-sm text-[#64748B] dark:text-[#A9B8CC]">
@@ -171,9 +171,9 @@ export default function OrderTrackingPage() {
 
       {!tracking && !loading && (
         <OrderPanel className="grid place-items-center gap-3 py-14 text-center">
-            <PackageSearch className="h-14 w-14 text-[#0C4DA1]/50" />
+            <PackageSearch className="h-14 w-14 text-[#0C4CA1]/50" />
             <div className="space-y-1 max-w-md">
-              <p className="text-sm font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+              <p className="text-sm font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                 Track an order to view its lifecycle stage
               </p>
               <p className="text-xs text-[#64748B] dark:text-[#A9B8CC]">

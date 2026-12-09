@@ -36,7 +36,7 @@ const collectionBadgeClass = (status: string) => {
     case "Postponed":
       return "bg-[#FEE2E2] text-[#B91C1C]";
     case "Pending":
-      return "bg-[#EAF2FC] text-[#0C4DA1]";
+      return "bg-[#EAF2FC] text-[#0C4CA1]";
     default:
       return "bg-[#F1F5F9] text-[#475569]";
   }
@@ -359,7 +359,7 @@ export default function RemainingCashList() {
       <div className="space-y-2">
         {loading ? (
           <OrderPanel className="flex flex-col items-center gap-2 py-10 text-center">
-            <Loader2 className="h-8 w-8 animate-spin text-[#0C4DA1]" />
+            <Loader2 className="h-8 w-8 animate-spin text-[#0C4CA1]" />
             <p className="text-sm text-[#64748B]">Loading remaining cash list…</p>
           </OrderPanel>
         ) : loadingGroups.length === 0 ? (
@@ -381,14 +381,14 @@ export default function RemainingCashList() {
                     aria-expanded={isExpanded}
                     aria-label={isExpanded ? "Collapse loading" : "Expand loading"}
                   >
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#E3EAF3] text-[#64748B] dark:border-[#2C3B50]">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#D5E1F2] text-[#64748B] dark:border-[#2C3B50]">
                       {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-sm font-semibold text-[#172B4D] dark:text-[#F1F5F9]">{group.loading_number}</span>
+                        <span className="text-sm font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{group.loading_number}</span>
                         {group.area && (
-                          <span className="rounded-md bg-[#EAF2FC] px-1.5 py-0.5 text-[11px] font-semibold text-[#0C4DA1]">{group.area}</span>
+                          <span className="rounded-md bg-[#EAF2FC] px-1.5 py-0.5 text-[11px] font-semibold text-[#0C4CA1]">{group.area}</span>
                         )}
                         {!canCollect && (
                           <span className="rounded-md bg-[#ECFDF5] px-1.5 py-0.5 text-[11px] font-semibold text-[#047857]">Collected</span>
@@ -409,7 +409,7 @@ export default function RemainingCashList() {
                           </span>
                         )}
                         <span>{group.total_orders} orders</span>
-                        <span className="font-semibold text-[#172B4D] dark:text-[#F1F5F9]">৳{group.total_amount.toFixed(2)}</span>
+                        <span className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">৳{group.total_amount.toFixed(2)}</span>
                         <span className="font-semibold text-[#047857]">৳{group.total_collected.toFixed(2)}</span>
                         <span className="font-semibold text-[#C2410C]">৳{group.total_pending.toFixed(2)}</span>
                       </span>
@@ -434,13 +434,13 @@ export default function RemainingCashList() {
                 </div>
 
                 {isExpanded && (
-                  <div className="space-y-2 border-t border-[#E3EAF3] px-3 py-2.5 dark:border-[#2C3B50]">
+                  <div className="space-y-2 border-t border-[#D5E1F2] px-3 py-2.5 dark:border-[#2C3B50]">
                     <p className="text-xs font-medium text-[#64748B]">Memos ({group.orders.length})</p>
                     {group.orders.map((order) => (
-                      <div key={order.id} className="flex items-center gap-3 rounded-lg border border-[#E3EAF3] px-3 py-2 dark:border-[#2C3B50]">
+                      <div key={order.id} className="flex items-center gap-3 rounded-lg border border-[#D5E1F2] px-3 py-2 dark:border-[#2C3B50]">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-sm font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+                            <span className="text-sm font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                               {order.memo_number || order.order_number || `order-${order.id}`}
                             </span>
                             {getStatusBadge(order.collection_status)}
@@ -451,7 +451,7 @@ export default function RemainingCashList() {
                           <div className="mt-0.5 flex flex-wrap gap-x-3 text-[12px] text-[#64748B]">
                             <span>{order.customer_name} {order.customer_code ? `(${order.customer_code})` : ""}</span>
                             <span>{order.pso_name}{order.pso_code ? ` (${order.pso_code})` : ""}</span>
-                            <span className="font-semibold text-[#172B4D] dark:text-[#F1F5F9]">৳{order.total_amount.toFixed(2)}</span>
+                            <span className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">৳{order.total_amount.toFixed(2)}</span>
                             <span className="font-semibold text-[#047857]">৳{order.collected_amount.toFixed(2)}</span>
                             <span className="font-semibold text-[#C2410C]">৳{order.pending_amount.toFixed(2)}</span>
                           </div>
@@ -491,9 +491,9 @@ export default function RemainingCashList() {
             if (isCollecting) event.preventDefault();
           }}
         >
-          <div className="border-b border-[#E3EAF3] px-5 py-4 dark:border-[#2C3B50]">
+          <div className="border-b border-[#D5E1F2] px-5 py-4 dark:border-[#2C3B50]">
             <DialogHeader className="space-y-1 pr-6 text-left">
-              <DialogTitle className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+              <DialogTitle className="text-base font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                 Collect remaining cash
               </DialogTitle>
               <DialogDescription className="text-sm leading-relaxed text-[#64748B]">
@@ -503,26 +503,26 @@ export default function RemainingCashList() {
           </div>
 
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4">
-            <div className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-xl border border-[#E3EAF3] bg-[#F8FBFF] px-4 py-3 text-[13px] dark:border-[#2C3B50] dark:bg-[#1B283B] sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-xl border border-[#D5E1F2] bg-[#F8FBFF] px-4 py-3 text-[13px] dark:border-[#2C3B50] dark:bg-[#1B283B] sm:grid-cols-4">
               <div>
                 <p className="text-[11px] text-[#64748B]">Loading</p>
-                <p className="font-semibold text-[#172B4D] dark:text-[#F1F5F9]">{selectedLoadingGroup?.loading_number}</p>
+                <p className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{selectedLoadingGroup?.loading_number}</p>
               </div>
               <div>
                 <p className="text-[11px] text-[#64748B]">Date</p>
-                <p className="font-semibold text-[#172B4D] dark:text-[#F1F5F9]">{formatDate(selectedLoadingGroup?.loading_date)}</p>
+                <p className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{formatDate(selectedLoadingGroup?.loading_date)}</p>
               </div>
               <div>
                 <p className="text-[11px] text-[#64748B]">Employee</p>
-                <p className="font-semibold text-[#172B4D] dark:text-[#F1F5F9]">{selectedLoadingGroup?.employee_name || "—"}</p>
+                <p className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{selectedLoadingGroup?.employee_name || "—"}</p>
               </div>
               <div>
                 <p className="text-[11px] text-[#64748B]">Vehicle</p>
-                <p className="font-semibold text-[#172B4D] dark:text-[#F1F5F9]">{selectedLoadingGroup?.vehicle_registration || "—"}</p>
+                <p className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{selectedLoadingGroup?.vehicle_registration || "—"}</p>
               </div>
             </div>
 
-            <div className="overflow-hidden rounded-xl border border-[#E3EAF3] dark:border-[#2C3B50]">
+            <div className="overflow-hidden rounded-xl border border-[#D5E1F2] dark:border-[#2C3B50]">
               <Table>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
@@ -537,7 +537,7 @@ export default function RemainingCashList() {
                 <TableBody>
                   {collectionMemos.map((memo) => (
                     <TableRow key={memo.memo_number} className="hover:bg-[#F8FAFC] dark:hover:bg-[#1B283B]">
-                      <TableCell className="font-mono text-[13px] font-semibold text-[#172B4D] dark:text-[#F1F5F9]">{memo.memo_number}</TableCell>
+                      <TableCell className="font-mono text-[13px] font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{memo.memo_number}</TableCell>
                       <TableCell>{getStatusBadge(memo.collection_status)}</TableCell>
                       <TableCell className="text-right text-[13px] font-medium tabular-nums">৳{memo.total_amount.toFixed(2)}</TableCell>
                       <TableCell className="text-right">
@@ -599,7 +599,7 @@ export default function RemainingCashList() {
             </p>
           </div>
 
-          <DialogFooter className="border-t border-[#E3EAF3] px-5 py-3 dark:border-[#2C3B50]">
+          <DialogFooter className="border-t border-[#D5E1F2] px-5 py-3 dark:border-[#2C3B50]">
             <Button type="button" variant="ntSecondary" onClick={() => setShowCollectDialog(false)} disabled={isCollecting}>
               Cancel
             </Button>

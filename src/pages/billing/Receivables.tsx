@@ -96,17 +96,17 @@ function MemosDialog({ customer, onOpenChange }: { customer: CustomerReceivable 
       <DialogContent
         className={cn(
           NAVY_TEAL_SCOPE_CLASS,
-          "flex max-h-[85vh] w-[calc(100%-1.5rem)] max-w-[820px] flex-col gap-0 overflow-hidden rounded-[20px] border border-[#E3EAF3] p-0 shadow-[0_24px_48px_rgba(15,23,42,0.16)] dark:border-[#2C3B50] dark:bg-[#151F30]",
+          "flex max-h-[85vh] w-[calc(100%-1.5rem)] max-w-[820px] flex-col gap-0 overflow-hidden rounded-[20px] border border-[#D5E1F2] p-0 shadow-[0_24px_48px_rgba(15,23,42,0.16)] dark:border-[#2C3B50] dark:bg-[#151F30]",
         )}
       >
-        <div className="shrink-0 border-b border-[#E3EAF3] px-5 py-4 dark:border-[#2C3B50]">
+        <div className="shrink-0 border-b border-[#D5E1F2] px-5 py-4 dark:border-[#2C3B50]">
           <DialogHeader className="space-y-0 text-left">
             <div className="flex items-start gap-3 pr-6">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
                 <ReceiptText className="h-5 w-5" />
               </span>
               <div className="min-w-0">
-                <DialogTitle className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+                <DialogTitle className="text-base font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                   {customer?.customer_name || "Customer"}
                 </DialogTitle>
                 <DialogDescription className="mt-1 text-sm leading-relaxed text-[#64748B] dark:text-[#A9B8CC]">
@@ -127,7 +127,7 @@ function MemosDialog({ customer, onOpenChange }: { customer: CustomerReceivable 
           ) : memos.isError ? (
             <p className="text-sm text-[#B91C1C]">{(memos.error as Error)?.message || "Unable to load memos"}</p>
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-[#E3EAF3] dark:border-[#2C3B50]">
+            <div className="overflow-x-auto rounded-xl border border-[#D5E1F2] dark:border-[#2C3B50]">
               <table className="w-full text-[12px]">
                 <thead className="bg-[#F8FAFC] text-left text-[#64748B] dark:bg-[#1B283B]">
                   <tr>
@@ -147,7 +147,7 @@ function MemosDialog({ customer, onOpenChange }: { customer: CustomerReceivable 
                     </tr>
                   ) : (
                     rows.map((memo) => (
-                      <tr key={memo.order_id} className="border-t border-[#E3EAF3] dark:border-[#2C3B50]">
+                      <tr key={memo.order_id} className="border-t border-[#D5E1F2] dark:border-[#2C3B50]">
                         <td className="px-3 py-2 font-mono">{memo.memo_number || "—"}</td>
                         <td className="px-3 py-2 whitespace-nowrap">{formatDate(memo.delivery_date)}</td>
                         <td className="px-3 py-2 whitespace-nowrap">{formatDate(memo.due_date)}</td>
@@ -249,7 +249,7 @@ export default function Receivables() {
       label: "Customer",
       render: (_val, row) => (
         <div className="min-w-0">
-          <p className="font-medium text-[#172B4D] dark:text-[#F1F5F9]">{row.customer_name || "—"}</p>
+          <p className="font-medium text-[#0B1B33] dark:text-[#F1F5F9]">{row.customer_name || "—"}</p>
           <InfoText>
             {row.customer_code}
             {row.phone ? ` · ${row.phone}` : ""}
@@ -291,7 +291,7 @@ export default function Receivables() {
       key: "credit_note_balance",
       label: "Credit Notes",
       align: "right",
-      className: "tabular-nums text-[#0C4DA1]",
+      className: "tabular-nums text-[#0C4CA1]",
       render: (val) => (Number(val) > 0 ? `− ${formatMoney(Number(val))}` : "—"),
     },
     {
@@ -314,7 +314,7 @@ export default function Receivables() {
       headerClassName: "text-right",
       render: (_val, row) => (
         <div className="flex justify-end" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
-          <ActionIconButton label="Open memos" onClick={() => setOpenCustomer(row)} className="text-[#0C4DA1] hover:bg-[#EAF2FC]">
+          <ActionIconButton label="Open memos" onClick={() => setOpenCustomer(row)} className="text-[#0C4CA1] hover:bg-[#EAF2FC]">
             <FileText className="h-4 w-4" />
           </ActionIconButton>
         </div>
@@ -326,7 +326,7 @@ export default function Receivables() {
     {
       key: "credit_note_number",
       label: "Credit Note",
-      render: (val) => <span className="font-medium text-[#0C4DA1] dark:text-[#70ADFF]">{String(val)}</span>,
+      render: (val) => <span className="font-medium text-[#0C4CA1] dark:text-[#70ADFF]">{String(val)}</span>,
     },
     { key: "credit_note_date", label: "Date", className: "whitespace-nowrap", render: (val) => formatDate(val as string) },
     {
@@ -397,14 +397,14 @@ export default function Receivables() {
         <motion.div {...motionProps} className="grid shrink-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <KpiCard title="Customers Owing" value={totals?.customers ?? 0} icon={Users} accent="purple" />
           <KpiCard title="Outstanding" value={formatMoney(totals?.outstanding)} icon={Coins} accent="blue" />
-          <div className="rounded-xl border border-[#E3EAF3] bg-white px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#2C3B50] dark:bg-[#151F30]">
+          <div className="rounded-xl border border-[#D5E1F2] bg-white px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#2C3B50] dark:bg-[#151F30]">
             <div className="flex items-center gap-3">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FEF2F2] text-[#B91C1C] dark:bg-[#3B1212] dark:text-[#FCA5A5]">
                 <AlertTriangle className="h-4 w-4" aria-hidden />
               </span>
               <div className="min-w-0">
                 <p className="text-[11px] font-medium uppercase tracking-wide text-[#64748B] dark:text-[#A9B8CC]">Overdue</p>
-                <p className="text-xl font-semibold tabular-nums tracking-tight text-[#172B4D] dark:text-[#F1F5F9]">
+                <p className="text-xl font-semibold tabular-nums tracking-tight text-[#0B1B33] dark:text-[#F1F5F9]">
                   {formatMoney(totals?.overdue_amount)}
                 </p>
               </div>
@@ -488,7 +488,7 @@ export default function Receivables() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="space-y-1.5">
-            <Label htmlFor="cn-note" className="text-[13px] font-medium text-[#172B4D] dark:text-[#F1F5F9]">
+            <Label htmlFor="cn-note" className="text-[13px] font-medium text-[#0B1B33] dark:text-[#F1F5F9]">
               How was it settled?
             </Label>
             <Textarea
@@ -496,7 +496,7 @@ export default function Receivables() {
               value={adjustNote}
               onChange={(event) => setAdjustNote(event.target.value)}
               placeholder="e.g. Refunded in cash"
-              className="min-h-[72px] rounded-lg border-[#CBD5E1] text-[13px] shadow-none dark:border-[#2C3B50] dark:bg-[#151F30]"
+              className="min-h-[72px] rounded-lg border-[#D5E1F2] text-[13px] shadow-none dark:border-[#2C3B50] dark:bg-[#151F30]"
               disabled={adjustMutation.isPending}
             />
           </div>

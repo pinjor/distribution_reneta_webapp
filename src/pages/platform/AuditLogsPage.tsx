@@ -36,7 +36,7 @@ function actionTone(action?: string) {
     return "bg-[#ECFDF5] text-[#15803D] dark:bg-[#052E1C] dark:text-[#4ADE80]";
   }
   if (value.includes("UPDATE") || value.includes("VERIFY")) {
-    return "bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]";
+    return "bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]";
   }
   return "bg-[#F8FAFC] text-[#475569] dark:bg-[#1B283B] dark:text-[#A9B8CC]";
 }
@@ -111,7 +111,7 @@ export default function AuditLogsPage() {
       label: "Entity",
       render: (_val, row) => (
         <span>
-          <span className="font-medium text-[#172B4D] dark:text-[#F1F5F9]">{row.entity_type || "—"}</span>
+          <span className="font-medium text-[#0B1B33] dark:text-[#F1F5F9]">{row.entity_type || "—"}</span>
           <span className="text-[#64748B] dark:text-[#A9B8CC]"> / {row.entity_id || "—"}</span>
         </span>
       ),

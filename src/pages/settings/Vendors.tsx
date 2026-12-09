@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Users, ArrowLeft, Star, Mail, Phone } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/contexts/AuthContext";
 import { MasterDataTable, ColumnDef } from "@/components/master-data/MasterDataTable";
 import { generateCode } from "@/utils/codeGenerator";
 import { getBadgeVariant } from "@/utils/badgeColors";
@@ -24,6 +25,9 @@ interface Vendor {
 }
 
 export default function Vendors() {
+  // Company-wide catalogue: head office only (catalog.write, decision 2026-12-09).
+  const { hasPermission } = useAuth();
+  const canEdit = hasPermission("catalog.write");
   const { toast } = useToast();
   const [showAddForm, setShowAddForm] = useState(false);
   const [editMode, setEditMode] = useState(false);
@@ -362,9 +366,9 @@ export default function Vendors() {
         searchPlaceholder="Search vendors..."
         searchFields={["name", "code", "category", "email"]}
         itemsPerPage={10}
-        onAdd={() => setShowAddForm(true)}
-        onEdit={handleEdit}
-        onDelete={handleDelete}
+        onAdd={canEdit ? () => setShowAddForm(true) : undefined}
+        onEdit={canEdit ? handleEdit : undefined}
+        onDelete={canEdit ? handleDelete : undefined}
         emptyMessage={loading ? "Loading vendors..." : "No vendors found"}
         showCode={true}
         codeKey="code"

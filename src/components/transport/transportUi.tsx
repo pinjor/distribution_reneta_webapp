@@ -5,9 +5,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { NAVY_TEAL_SCOPE_CLASS } from "@/lib/navyTealTheme";
 import { cn } from "@/lib/utils";
 
+// Manager's card-style form controls (one design everywhere, 2026-12-09).
 export const fieldClass =
-  "h-10 rounded-lg border border-[#CBD5E1] bg-white text-[13px] shadow-none focus:ring-0 focus-visible:border-[#0C4DA1] focus-visible:ring-2 focus-visible:ring-[#0C4DA1]/20 dark:border-[#2C3B50] dark:bg-[#151F30]";
-export const labelClass = "text-[13px] font-medium text-[#172B4D] dark:text-[#F1F5F9]";
+  "h-10 rounded-lg border border-[#D5E1F2] bg-white text-[13px] text-[#0B1B33] placeholder:text-[#8AA0BE] shadow-none focus:ring-0 focus-visible:border-[#0C4CA1] focus-visible:ring-2 focus-visible:ring-[#0C4CA1]/30 dark:border-[#2C3B50] dark:bg-[#151F30]";
+export const labelClass = "text-sm font-medium text-[#2C4A73] dark:text-[#F1F5F9]";
 export const selectPanelClass = "nt-select-panel z-[200] rounded-xl border p-1 shadow-lg";
 export const selectItemClass = "cursor-pointer rounded-md py-2 pl-8 pr-3 text-[13px] leading-snug";
 export const fieldWrapClass = "min-w-0 space-y-1";
@@ -15,7 +16,7 @@ export const requiredMark = <span className="text-[#DC2626]">*</span>;
 
 export const dialogContentClass = cn(
   NAVY_TEAL_SCOPE_CLASS,
-  "flex max-h-[90vh] w-[calc(100%-1.5rem)] max-w-[720px] flex-col gap-0 overflow-hidden rounded-[20px] border border-[#E3EAF3] bg-white p-0 shadow-[0_24px_48px_rgba(15,23,42,0.16)] dark:border-[#2C3B50] dark:bg-[#151F30]",
+  "flex max-h-[90vh] w-[calc(100%-1.5rem)] max-w-[720px] flex-col gap-0 overflow-hidden rounded-[20px] border border-[#D5E1F2] bg-white p-0 shadow-[0_24px_48px_rgba(15,23,42,0.16)] dark:border-[#2C3B50] dark:bg-[#151F30]",
 );
 
 export function asList<T>(data: unknown): T[] {
@@ -92,17 +93,17 @@ export function KpiCard({
       ? "bg-[#ECFDF5] text-[#15803D] dark:bg-[#052E1C] dark:text-[#4ADE80]"
       : accent === "purple"
         ? "bg-[#F3E8FF] text-[#7C3AED] dark:bg-[#2E1064] dark:text-[#C4B5FD]"
-        : "bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]";
+        : "bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]";
 
   return (
-    <div className="rounded-xl border border-[#E3EAF3] bg-white px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-shadow duration-150 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)] dark:border-[#2C3B50] dark:bg-[#151F30]">
+    <div className="rounded-xl border border-[#D5E1F2] bg-white px-4 py-3 shadow-[0_16px_40px_-28px_rgba(12,76,161,0.45)] transition-shadow duration-150 dark:border-[#2C3B50] dark:bg-[#151F30]">
       <div className="flex items-center gap-3">
         <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", accentClass)}>
           <Icon className="h-4 w-4" aria-hidden />
         </span>
         <div className="min-w-0">
           <p className="text-[11px] font-medium uppercase tracking-wide text-[#64748B] dark:text-[#A9B8CC]">{title}</p>
-          <p className="text-xl font-semibold tabular-nums tracking-tight text-[#172B4D] dark:text-[#F1F5F9]">{value}</p>
+          <p className="text-xl font-semibold tabular-nums tracking-tight text-[#0B1B33] dark:text-[#F1F5F9]">{value}</p>
           {description ? <p className="text-[11px] text-[#64748B] dark:text-[#A9B8CC]">{description}</p> : null}
         </div>
       </div>

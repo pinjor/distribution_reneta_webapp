@@ -206,7 +206,7 @@ export default function TripAssignment() {
       key: "trip_number",
       label: "Trip Number",
       sortable: true,
-      render: (val) => <span className="font-medium text-[#172B4D] dark:text-[#F1F5F9]">{String(val || "—")}</span>,
+      render: (val) => <span className="font-medium text-[#0B1B33] dark:text-[#F1F5F9]">{String(val || "—")}</span>,
     },
     {
       key: "trip_date",
@@ -325,13 +325,13 @@ export default function TripAssignment() {
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className={dialogContentClass}>
-          <DialogHeader className="shrink-0 space-y-0.5 border-b border-[#E3EAF3] px-5 py-3 text-left dark:border-[#2C3B50]">
+          <DialogHeader className="shrink-0 space-y-0.5 border-b border-[#D5E1F2] px-5 py-3 text-left dark:border-[#2C3B50]">
             <div className="flex items-start gap-3 pr-6">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
                 <Route className="h-4 w-4" />
               </span>
               <div className="min-w-0">
-                <DialogTitle className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">Assign trip</DialogTitle>
+                <DialogTitle className="text-base font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">Assign trip</DialogTitle>
                 <DialogDescription className="text-sm text-[#64748B] dark:text-[#A9B8CC]">
                   Assign a vehicle and driver to a delivery route
                 </DialogDescription>
@@ -383,9 +383,9 @@ export default function TripAssignment() {
                 </div>
 
                 {calculatedDistance !== null && (
-                  <div className="mt-2.5 rounded-lg border border-[#EAF2FC] bg-[#F8FAFC] px-3 py-2 text-[13px] text-[#172B4D] dark:border-[#2C3B50] dark:bg-[#1B283B] dark:text-[#F1F5F9]">
+                  <div className="mt-2.5 rounded-lg border border-[#EAF2FC] bg-[#F8FAFC] px-3 py-2 text-[13px] text-[#0B1B33] dark:border-[#2C3B50] dark:bg-[#1B283B] dark:text-[#F1F5F9]">
                     <span className="inline-flex items-center gap-2">
-                      <MapPin className="h-4 w-4 text-[#0C4DA1]" />
+                      <MapPin className="h-4 w-4 text-[#0C4CA1]" />
                       Calculated Distance: <strong className="tabular-nums">{calculatedDistance} km</strong>
                     </span>
                   </div>
@@ -454,7 +454,7 @@ export default function TripAssignment() {
                 </div>
 
                 {estimatedCost !== null && (
-                  <div className="mt-2.5 rounded-lg border border-[#ECFDF5] bg-[#F0FDF4] px-3 py-2 text-[13px] text-[#172B4D] dark:border-[#052E1C] dark:bg-[#052E1C] dark:text-[#F1F5F9]">
+                  <div className="mt-2.5 rounded-lg border border-[#ECFDF5] bg-[#F0FDF4] px-3 py-2 text-[13px] text-[#0B1B33] dark:border-[#052E1C] dark:bg-[#052E1C] dark:text-[#F1F5F9]">
                     <span className="inline-flex items-center gap-2">
                       <Calculator className="h-4 w-4 text-[#15803D]" />
                       Estimated Fuel Cost: <strong className="tabular-nums">৳{estimatedCost.toFixed(2)}</strong>
@@ -491,7 +491,7 @@ export default function TripAssignment() {
                   />
                 </div>
               </div>
-              <DialogFooter className="shrink-0 gap-2 border-t border-[#E3EAF3] px-5 py-3 dark:border-[#2C3B50]">
+              <DialogFooter className="shrink-0 gap-2 border-t border-[#D5E1F2] px-5 py-3 dark:border-[#2C3B50]">
                 <Button
                   type="button"
                   variant="ntSecondary"

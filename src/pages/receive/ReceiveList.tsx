@@ -38,8 +38,8 @@ interface ReceiptItem {
 type ReceiptRow = ReceiptItem & { sl: number; totalQty: number };
 
 const fieldClass =
-  "h-10 rounded-lg border border-[#CBD5E1] bg-white text-[13px] shadow-none focus:ring-0 focus-visible:border-[#0C4DA1] focus-visible:ring-2 focus-visible:ring-[#0C4DA1]/20 dark:border-[#2C3B50] dark:bg-[#151F30]";
-const labelClass = "text-[13px] font-medium text-[#172B4D] dark:text-[#F1F5F9]";
+  "h-10 rounded-lg border border-[#D5E1F2] bg-white text-[13px] shadow-none focus:ring-0 focus-visible:border-[#0C4CA1] focus-visible:ring-2 focus-visible:ring-[#0C4CA1]/20 dark:border-[#2C3B50] dark:bg-[#151F30]";
+const labelClass = "text-[13px] font-medium text-[#0B1B33] dark:text-[#F1F5F9]";
 const selectPanelClass = "nt-select-panel z-[200] rounded-xl border p-1 shadow-lg";
 const selectItemClass = "cursor-pointer rounded-md py-2 pl-8 pr-3 text-[13px] leading-snug";
 
@@ -177,13 +177,13 @@ export default function ReceiveList() {
     {
       key: "receipt_number",
       label: "Receipt number",
-      render: (val) => <span className="font-medium text-[#172B4D] dark:text-[#F1F5F9]">{String(val || "—")}</span>,
+      render: (val) => <span className="font-medium text-[#0B1B33] dark:text-[#F1F5F9]">{String(val || "—")}</span>,
     },
     {
       key: "source_type",
       label: "Source",
       render: (val) => (
-        <span className="inline-flex rounded-full border border-[#E3EAF3] bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-semibold text-[#0C4DA1] dark:border-[#2C3B50] dark:bg-[#1B304D] dark:text-[#70ADFF]">
+        <span className="inline-flex rounded-full border border-[#D5E1F2] bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-semibold text-[#0C4CA1] dark:border-[#2C3B50] dark:bg-[#1B304D] dark:text-[#70ADFF]">
           {sourceLabel(val as ReceiptItem["source_type"])}
         </span>
       ),
@@ -230,18 +230,18 @@ export default function ReceiveList() {
         const isDraft = row.status === "Draft";
         return (
           <div className="flex justify-end gap-0.5">
-            <ActionIconButton label="View report" onClick={() => handleView(row.id)} className="text-[#475569] hover:bg-[#EAF2FC] hover:text-[#0C4DA1]">
+            <ActionIconButton label="View report" onClick={() => handleView(row.id)} className="text-[#475569] hover:bg-[#EAF2FC] hover:text-[#0C4CA1]">
               <Eye className="h-4 w-4" />
             </ActionIconButton>
             <ActionIconButton
               label="Edit receipt"
               disabled={!isDraft}
               onClick={() => navigate(`/receive/${row.source_type.toLowerCase()}?receiptId=${row.id}`)}
-              className="text-[#475569] hover:bg-[#EAF2FC] hover:text-[#0C4DA1]"
+              className="text-[#475569] hover:bg-[#EAF2FC] hover:text-[#0C4CA1]"
             >
               <Pencil className="h-4 w-4" />
             </ActionIconButton>
-            <ActionIconButton label="Print report" onClick={() => handlePrint(row.id)} className="text-[#475569] hover:bg-[#EAF2FC] hover:text-[#0C4DA1]">
+            <ActionIconButton label="Print report" onClick={() => handlePrint(row.id)} className="text-[#475569] hover:bg-[#EAF2FC] hover:text-[#0C4CA1]">
               <Download className="h-4 w-4" />
             </ActionIconButton>
             <ActionIconButton
@@ -320,7 +320,7 @@ export default function ReceiveList() {
             </div>
             <p className="ml-auto pb-1 text-[13px] text-[#64748B]">
               Total quantity{" "}
-              <span className="font-semibold tabular-nums text-[#172B4D] dark:text-[#F1F5F9]">{totalQuantity.toLocaleString()}</span>
+              <span className="font-semibold tabular-nums text-[#0B1B33] dark:text-[#F1F5F9]">{totalQuantity.toLocaleString()}</span>
             </p>
           </div>
         </motion.div>

@@ -123,7 +123,7 @@ export default function CollectionReports() {
     {
       key: "collection_person_name",
       label: "Collection Person",
-      render: (val) => <span className="font-medium text-[#172B4D] dark:text-[#F1F5F9]">{String(val || "—")}</span>,
+      render: (val) => <span className="font-medium text-[#0B1B33] dark:text-[#F1F5F9]">{String(val || "—")}</span>,
     },
     {
       key: "transaction_count",
@@ -142,7 +142,7 @@ export default function CollectionReports() {
       key: "total_deposited",
       label: "Deposited",
       align: "right",
-      className: "tabular-nums font-medium text-[#0C4DA1]",
+      className: "tabular-nums font-medium text-[#0C4CA1]",
       render: (val) => formatMoney(Number(val)),
     },
     {
@@ -168,7 +168,7 @@ export default function CollectionReports() {
             <ActionIconButton
               label={isExpanded ? "Hide details" : "Show details"}
               onClick={() => togglePerson(row.collection_person_id)}
-              className="text-[#0C4DA1] hover:bg-[#EAF2FC]"
+              className="text-[#0C4CA1] hover:bg-[#EAF2FC]"
             >
               {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
             </ActionIconButton>
@@ -182,7 +182,7 @@ export default function CollectionReports() {
     {
       key: "deposit_number",
       label: "Deposit Number",
-      render: (val) => <span className="font-medium text-[#0C4DA1] dark:text-[#70ADFF]">{String(val || "—")}</span>,
+      render: (val) => <span className="font-medium text-[#0C4CA1] dark:text-[#70ADFF]">{String(val || "—")}</span>,
     },
     {
       key: "deposit_date",
@@ -194,7 +194,7 @@ export default function CollectionReports() {
       key: "deposit_method",
       label: "Method",
       render: (val) => (
-        <span className="inline-flex rounded-full border border-[#E3EAF3] bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-semibold text-[#0C4DA1] dark:border-[#2C3B50] dark:bg-[#1B304D] dark:text-[#70ADFF]">
+        <span className="inline-flex rounded-full border border-[#D5E1F2] bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-semibold text-[#0C4CA1] dark:border-[#2C3B50] dark:bg-[#1B304D] dark:text-[#70ADFF]">
           {String(val || "—")}
         </span>
       ),
@@ -265,7 +265,7 @@ export default function CollectionReports() {
               "inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold",
               full
                 ? "bg-[#ECFDF5] text-[#15803D] dark:bg-[#052E1C] dark:text-[#4ADE80]"
-                : "border border-[#E3EAF3] bg-[#F8FAFC] text-[#475569] dark:border-[#2C3B50] dark:bg-[#1B283B] dark:text-[#A9B8CC]",
+                : "border border-[#D5E1F2] bg-[#F8FAFC] text-[#475569] dark:border-[#2C3B50] dark:bg-[#1B283B] dark:text-[#A9B8CC]",
             )}
           >
             {type}
@@ -304,14 +304,14 @@ export default function CollectionReports() {
         <motion.div {...motionProps} className="grid shrink-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <KpiCard title="Total Collected" value={formatMoney(totals.total_collected)} icon={Coins} accent="green" />
           <KpiCard title="Total Deposited" value={formatMoney(totals.total_deposited)} icon={TrendingUp} accent="blue" />
-          <div className="rounded-xl border border-[#E3EAF3] bg-white px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#2C3B50] dark:bg-[#151F30]">
+          <div className="rounded-xl border border-[#D5E1F2] bg-white px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#2C3B50] dark:bg-[#151F30]">
             <div className="flex items-center gap-3">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FFFBEB] text-[#B45309] dark:bg-[#3B2A0A] dark:text-[#FBBF24]">
                 <FileText className="h-4 w-4" aria-hidden />
               </span>
               <div className="min-w-0">
                 <p className="text-[11px] font-medium uppercase tracking-wide text-[#64748B] dark:text-[#A9B8CC]">Total Pending</p>
-                <p className="text-xl font-semibold tabular-nums tracking-tight text-[#172B4D] dark:text-[#F1F5F9]">
+                <p className="text-xl font-semibold tabular-nums tracking-tight text-[#0B1B33] dark:text-[#F1F5F9]">
                   {formatMoney(totals.total_pending)}
                 </p>
               </div>
@@ -386,11 +386,11 @@ export default function CollectionReports() {
           <motion.div
             key={report.collection_person_id}
             {...motionProps}
-            className="nt-page-scroll flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto rounded-2xl border border-[#E3EAF3] bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#2C3B50] dark:bg-[#151F30]"
+            className="nt-page-scroll flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto rounded-2xl border border-[#D5E1F2] bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#2C3B50] dark:bg-[#151F30]"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
               <div>
-                <p className="text-sm font-semibold text-[#172B4D] dark:text-[#F1F5F9]">{report.collection_person_name}</p>
+                <p className="text-sm font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{report.collection_person_name}</p>
                 <p className="text-[12px] text-[#64748B] dark:text-[#A9B8CC]">{report.transaction_count} transactions</p>
               </div>
               <Button type="button" variant="ntSecondary" className="!h-8" onClick={() => togglePerson(report.collection_person_id)}>

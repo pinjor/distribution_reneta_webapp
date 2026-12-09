@@ -26,8 +26,8 @@ import { NAVY_TEAL_SCOPE_CLASS } from "@/lib/navyTealTheme";
 import { cn } from "@/lib/utils";
 
 const fieldClass =
-  "h-10 rounded-lg border border-[#CBD5E1] bg-white text-[13px] shadow-none focus:ring-0 focus-visible:border-[#0C4DA1] focus-visible:ring-2 focus-visible:ring-[#0C4DA1]/20 dark:border-[#2C3B50] dark:bg-[#151F30]";
-const labelClass = "text-[13px] font-medium text-[#172B4D] dark:text-[#F1F5F9]";
+  "h-10 rounded-lg border border-[#D5E1F2] bg-white text-[13px] shadow-none focus:ring-0 focus-visible:border-[#0C4CA1] focus-visible:ring-2 focus-visible:ring-[#0C4CA1]/20 dark:border-[#2C3B50] dark:bg-[#151F30]";
+const labelClass = "text-[13px] font-medium text-[#0B1B33] dark:text-[#F1F5F9]";
 const selectPanelClass = "nt-select-panel z-[200] rounded-xl border p-1 shadow-lg";
 const selectItemClass = "cursor-pointer rounded-md py-2 pl-8 pr-3 text-[13px] leading-snug";
 const fieldWrapClass = "min-w-0 space-y-1";
@@ -342,7 +342,7 @@ export default function Vehicles() {
       label: "Vehicle ID",
       sortable: true,
       render: (val, row) => (
-        <span className="font-medium text-[#172B4D] dark:text-[#F1F5F9]">{String(val || row.id || "—")}</span>
+        <span className="font-medium text-[#0B1B33] dark:text-[#F1F5F9]">{String(val || row.id || "—")}</span>
       ),
     },
     { key: "vehicle_type", label: "Type", sortable: true, render: (val) => String(val || "—") },
@@ -398,7 +398,7 @@ export default function Vehicles() {
             label="Edit vehicle"
             onClick={() => handleEdit(row)}
             disabled={createVehicle.isPending || updateVehicle.isPending}
-            className="text-[#475569] hover:bg-[#EAF2FC] hover:text-[#0C4DA1]"
+            className="text-[#475569] hover:bg-[#EAF2FC] hover:text-[#0C4CA1]"
           >
             <Pencil className="h-4 w-4" />
           </ActionIconButton>
@@ -450,20 +450,20 @@ export default function Vehicles() {
             </div>
             <p className="pb-2 text-[13px] text-[#64748B]">
               Total{" "}
-              <span className="font-semibold tabular-nums text-[#172B4D] dark:text-[#F1F5F9]">{vehicles.length}</span>
-              <span className="mx-1.5 text-[#CBD5E1]">·</span>
+              <span className="font-semibold tabular-nums text-[#0B1B33] dark:text-[#F1F5F9]">{vehicles.length}</span>
+              <span className="mx-1.5 text-[#D5E1F2]">·</span>
               Active{" "}
-              <span className="font-semibold tabular-nums text-[#172B4D] dark:text-[#F1F5F9]">
+              <span className="font-semibold tabular-nums text-[#0B1B33] dark:text-[#F1F5F9]">
                 {vehicles.filter((v: any) => isActiveStatus(v.status)).length}
               </span>
-              <span className="mx-1.5 text-[#CBD5E1]">·</span>
+              <span className="mx-1.5 text-[#D5E1F2]">·</span>
               Refrigerated{" "}
-              <span className="font-semibold tabular-nums text-[#172B4D] dark:text-[#F1F5F9]">
+              <span className="font-semibold tabular-nums text-[#0B1B33] dark:text-[#F1F5F9]">
                 {vehicles.filter((v: any) => isRefrigerated(v.vehicle_type)).length}
               </span>
-              <span className="mx-1.5 text-[#CBD5E1]">·</span>
+              <span className="mx-1.5 text-[#D5E1F2]">·</span>
               Standard{" "}
-              <span className="font-semibold tabular-nums text-[#172B4D] dark:text-[#F1F5F9]">
+              <span className="font-semibold tabular-nums text-[#0B1B33] dark:text-[#F1F5F9]">
                 {vehicles.filter((v: any) => isStandard(v.vehicle_type)).length}
               </span>
             </p>
@@ -511,16 +511,16 @@ export default function Vehicles() {
         <DialogContent
           className={cn(
             NAVY_TEAL_SCOPE_CLASS,
-            "flex max-h-[90vh] w-[calc(100%-1.5rem)] max-w-[640px] flex-col gap-0 overflow-hidden rounded-[20px] border border-[#E3EAF3] bg-white p-0 shadow-[0_24px_48px_rgba(15,23,42,0.16)] dark:border-[#2C3B50] dark:bg-[#151F30]",
+            "flex max-h-[90vh] w-[calc(100%-1.5rem)] max-w-[640px] flex-col gap-0 overflow-hidden rounded-[20px] border border-[#D5E1F2] bg-white p-0 shadow-[0_24px_48px_rgba(15,23,42,0.16)] dark:border-[#2C3B50] dark:bg-[#151F30]",
           )}
         >
-          <DialogHeader className="shrink-0 space-y-0.5 border-b border-[#E3EAF3] px-5 py-3 text-left dark:border-[#2C3B50]">
+          <DialogHeader className="shrink-0 space-y-0.5 border-b border-[#D5E1F2] px-5 py-3 text-left dark:border-[#2C3B50]">
             <div className="flex items-start gap-3 pr-6">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
                 <Truck className="h-4 w-4" />
               </span>
               <div className="min-w-0">
-                <DialogTitle className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+                <DialogTitle className="text-base font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                   {isEdit ? "Edit vehicle" : "Add vehicle"}
                 </DialogTitle>
                 <DialogDescription className="text-sm text-[#64748B] dark:text-[#A9B8CC]">Enter vehicle details</DialogDescription>
@@ -616,7 +616,7 @@ export default function Vehicles() {
                     >
                       {formData.vendorName ? (
                         <span className="flex min-w-0 flex-col text-left">
-                          <span className="truncate text-[13px] font-medium text-[#172B4D]">{formData.vendorName}</span>
+                          <span className="truncate text-[13px] font-medium text-[#0B1B33]">{formData.vendorName}</span>
                         </span>
                       ) : (
                         "Select vendor"
@@ -660,7 +660,7 @@ export default function Vehicles() {
             </div>
           </div>
 
-          <DialogFooter className="shrink-0 gap-2 border-t border-[#E3EAF3] px-5 py-3 dark:border-[#2C3B50]">
+          <DialogFooter className="shrink-0 gap-2 border-t border-[#D5E1F2] px-5 py-3 dark:border-[#2C3B50]">
             <Button type="button" variant="ntSecondary" onClick={handleDialogClose} disabled={saving}>
               Cancel
             </Button>

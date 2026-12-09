@@ -29,7 +29,7 @@ function ActionButton({
           type="button"
           variant="ghost"
           size="sm"
-          className="h-8 gap-1.5 rounded-md px-2 text-[#475569] hover:bg-[#EAF2FC] hover:text-[#0C4DA1] dark:text-[#A9B8CC] dark:hover:bg-[#1B304D] dark:hover:text-[#70ADFF]"
+          className="h-8 gap-1.5 rounded-md px-2 text-[#475569] hover:bg-[#EAF2FC] hover:text-[#0C4CA1] dark:text-[#A9B8CC] dark:hover:bg-[#1B304D] dark:hover:text-[#70ADFF]"
           onClick={onClick}
           aria-label={label}
         >

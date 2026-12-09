@@ -21,12 +21,12 @@ import { NAVY_TEAL_SCOPE_CLASS } from "@/lib/navyTealTheme";
 import { cn } from "@/lib/utils";
 
 const fieldClass =
-  "h-10 rounded-lg border border-[#CBD5E1] bg-white text-[13px] shadow-none focus:ring-0 focus-visible:border-[#0C4DA1] focus-visible:ring-2 focus-visible:ring-[#0C4DA1]/20 dark:border-[#2C3B50] dark:bg-[#151F30]";
-const labelClass = "text-[13px] font-medium text-[#172B4D] dark:text-[#F1F5F9]";
+  "h-10 rounded-lg border border-[#D5E1F2] bg-white text-[13px] shadow-none focus:ring-0 focus-visible:border-[#0C4CA1] focus-visible:ring-2 focus-visible:ring-[#0C4CA1]/20 dark:border-[#2C3B50] dark:bg-[#151F30]";
+const labelClass = "text-[13px] font-medium text-[#0B1B33] dark:text-[#F1F5F9]";
 const selectPanelClass = "nt-select-panel z-[200] rounded-xl border p-1 shadow-lg";
 const selectItemClass = "cursor-pointer rounded-md py-2 pl-8 pr-3 text-[13px] leading-snug";
 const fieldWrapClass = "min-w-0 space-y-1";
-const sectionTitleClass = "mb-2 text-sm font-semibold text-[#172B4D] dark:text-[#F1F5F9]";
+const sectionTitleClass = "mb-2 text-sm font-semibold text-[#0B1B33] dark:text-[#F1F5F9]";
 const requiredMark = <span className="text-[#DC2626]">*</span>;
 
 const vehicleSchema = z.object({
@@ -128,17 +128,17 @@ function KpiCard({
       ? "bg-[#ECFDF5] text-[#15803D] dark:bg-[#052E1C] dark:text-[#4ADE80]"
       : accent === "purple"
         ? "bg-[#F3E8FF] text-[#7C3AED] dark:bg-[#2E1064] dark:text-[#C4B5FD]"
-        : "bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]";
+        : "bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]";
 
   return (
-    <div className="rounded-xl border border-[#E3EAF3] bg-white px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-shadow duration-150 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)] dark:border-[#2C3B50] dark:bg-[#151F30]">
+    <div className="rounded-xl border border-[#D5E1F2] bg-white px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-shadow duration-150 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)] dark:border-[#2C3B50] dark:bg-[#151F30]">
       <div className="flex items-center gap-3">
         <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", accentClass)}>
           <Icon className="h-4 w-4" aria-hidden />
         </span>
         <div className="min-w-0">
           <p className="text-[11px] font-medium uppercase tracking-wide text-[#64748B] dark:text-[#A9B8CC]">{title}</p>
-          <p className="text-xl font-semibold tabular-nums tracking-tight text-[#172B4D] dark:text-[#F1F5F9]">{value}</p>
+          <p className="text-xl font-semibold tabular-nums tracking-tight text-[#0B1B33] dark:text-[#F1F5F9]">{value}</p>
         </div>
       </div>
     </div>
@@ -322,7 +322,7 @@ export default function VehicleManagement() {
       key: "vehicle_id",
       label: "Vehicle ID",
       sortable: true,
-      render: (val) => <span className="font-medium text-[#172B4D] dark:text-[#F1F5F9]">{String(val || "—")}</span>,
+      render: (val) => <span className="font-medium text-[#0B1B33] dark:text-[#F1F5F9]">{String(val || "—")}</span>,
     },
     {
       key: "registration_number",
@@ -371,7 +371,7 @@ export default function VehicleManagement() {
           <ActionIconButton
             label="Edit vehicle"
             onClick={() => handleEdit(row)}
-            className="text-[#475569] hover:bg-[#EAF2FC] hover:text-[#0C4DA1]"
+            className="text-[#475569] hover:bg-[#EAF2FC] hover:text-[#0C4CA1]"
           >
             <Pencil className="h-4 w-4" />
           </ActionIconButton>
@@ -453,16 +453,16 @@ export default function VehicleManagement() {
         <DialogContent
           className={cn(
             NAVY_TEAL_SCOPE_CLASS,
-            "flex max-h-[90vh] w-[calc(100%-1.5rem)] max-w-[720px] flex-col gap-0 overflow-hidden rounded-[20px] border border-[#E3EAF3] bg-white p-0 shadow-[0_24px_48px_rgba(15,23,42,0.16)] dark:border-[#2C3B50] dark:bg-[#151F30]",
+            "flex max-h-[90vh] w-[calc(100%-1.5rem)] max-w-[720px] flex-col gap-0 overflow-hidden rounded-[20px] border border-[#D5E1F2] bg-white p-0 shadow-[0_24px_48px_rgba(15,23,42,0.16)] dark:border-[#2C3B50] dark:bg-[#151F30]",
           )}
         >
-          <DialogHeader className="shrink-0 space-y-0.5 border-b border-[#E3EAF3] px-5 py-3 text-left dark:border-[#2C3B50]">
+          <DialogHeader className="shrink-0 space-y-0.5 border-b border-[#D5E1F2] px-5 py-3 text-left dark:border-[#2C3B50]">
             <div className="flex items-start gap-3 pr-6">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
                 <Truck className="h-4 w-4" />
               </span>
               <div className="min-w-0">
-                <DialogTitle className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+                <DialogTitle className="text-base font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                   {editingVehicle ? "Edit vehicle" : "Add vehicle"}
                 </DialogTitle>
                 <DialogDescription className="text-sm text-[#64748B] dark:text-[#A9B8CC]">
@@ -608,7 +608,7 @@ export default function VehicleManagement() {
                   </div>
                 </section>
 
-                <section className="mt-3 border-t border-[#E3EAF3] pt-3 dark:border-[#2C3B50]">
+                <section className="mt-3 border-t border-[#D5E1F2] pt-3 dark:border-[#2C3B50]">
                   <h3 className={sectionTitleClass}>Fuel</h3>
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                     <FormField
@@ -683,7 +683,7 @@ export default function VehicleManagement() {
                   </div>
                 </section>
 
-                <section className="mt-3 border-t border-[#E3EAF3] pt-3 dark:border-[#2C3B50]">
+                <section className="mt-3 border-t border-[#D5E1F2] pt-3 dark:border-[#2C3B50]">
                   <h3 className={sectionTitleClass}>Specs and maintenance</h3>
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     <FormField
@@ -784,7 +784,7 @@ export default function VehicleManagement() {
                 </section>
               </div>
 
-              <DialogFooter className="shrink-0 gap-2 border-t border-[#E3EAF3] px-5 py-3 dark:border-[#2C3B50]">
+              <DialogFooter className="shrink-0 gap-2 border-t border-[#D5E1F2] px-5 py-3 dark:border-[#2C3B50]">
                 <Button
                   type="button"
                   variant="ntSecondary"

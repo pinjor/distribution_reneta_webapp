@@ -55,7 +55,7 @@ interface Trail {
 
 // Bangladesh, before anyone has sent a position.
 const DEFAULT_CENTER: LatLngExpression = [23.685, 90.3563];
-const BRAND = "#0C4DA1";
+const BRAND = "#0C4CA1";
 const ONLINE = "#15803D";
 const OFFLINE = "#64748B";
 const STOP = "#B45309";
@@ -132,12 +132,12 @@ export default function DeliveryTracking() {
 
         <motion.div
           {...motionProps}
-          className="flex min-h-[36rem] shrink-0 flex-col overflow-hidden rounded-xl border border-[#E3EAF3] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#2C3B50] dark:bg-[#151F30] lg:h-[40rem] lg:flex-row"
+          className="flex min-h-[36rem] shrink-0 flex-col overflow-hidden rounded-xl border border-[#D5E1F2] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#2C3B50] dark:bg-[#151F30] lg:h-[40rem] lg:flex-row"
         >
-          <aside className="flex min-h-0 w-full shrink-0 flex-col border-b border-[#E3EAF3] dark:border-[#2C3B50] lg:w-[320px] lg:border-b-0 lg:border-r">
-            <div className="flex items-center gap-2 border-b border-[#E3EAF3] px-3 py-2.5 dark:border-[#2C3B50]">
-              <Navigation className="h-4 w-4 text-[#0C4DA1] dark:text-[#70ADFF]" />
-              <p className="flex-1 text-[14px] font-semibold text-[#172B4D] dark:text-[#F1F5F9]">Delivery Tracking</p>
+          <aside className="flex min-h-0 w-full shrink-0 flex-col border-b border-[#D5E1F2] dark:border-[#2C3B50] lg:w-[320px] lg:border-b-0 lg:border-r">
+            <div className="flex items-center gap-2 border-b border-[#D5E1F2] px-3 py-2.5 dark:border-[#2C3B50]">
+              <Navigation className="h-4 w-4 text-[#0C4CA1] dark:text-[#70ADFF]" />
+              <p className="flex-1 text-[14px] font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">Delivery Tracking</p>
               <Button
                 type="button"
                 variant="ntSecondary"
@@ -193,7 +193,7 @@ export default function DeliveryTracking() {
                       className={cn(
                         "mb-1 w-full rounded-lg border px-3 py-2 text-left transition-colors",
                         active
-                          ? "border-[#0C4DA1] bg-[#EFF6FF] dark:border-[#70ADFF] dark:bg-[#10223D]"
+                          ? "border-[#0C4CA1] bg-[#EFF6FF] dark:border-[#70ADFF] dark:bg-[#10223D]"
                           : "border-transparent hover:bg-[#F8FAFC] dark:hover:bg-[#1B2638]",
                       )}
                     >
@@ -203,7 +203,7 @@ export default function DeliveryTracking() {
                           style={{ backgroundColor: p.online ? ONLINE : OFFLINE }}
                           aria-label={p.online ? "Online" : "Offline"}
                         />
-                        <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-[#172B4D] dark:text-[#F1F5F9]">{p.name}</span>
+                        <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-[#0B1B33] dark:text-[#F1F5F9]">{p.name}</span>
                         <span className="text-[11px] tabular-nums text-[#64748B] dark:text-[#A9B8CC]">
                           {p.memos_done}/{p.memos_today}
                         </span>
@@ -296,8 +296,8 @@ export default function DeliveryTracking() {
             </MapContainer>
 
             {selectedPerson ? (
-              <div className="pointer-events-none absolute bottom-3 left-3 z-[500] max-w-[280px] rounded-lg border border-[#E3EAF3] bg-white/95 px-3 py-2 text-[12px] shadow-md dark:border-[#2C3B50] dark:bg-[#151F30]/95">
-                <p className="font-semibold text-[#172B4D] dark:text-[#F1F5F9]">{selectedPerson.name}</p>
+              <div className="pointer-events-none absolute bottom-3 left-3 z-[500] max-w-[280px] rounded-lg border border-[#D5E1F2] bg-white/95 px-3 py-2 text-[12px] shadow-md dark:border-[#2C3B50] dark:bg-[#151F30]/95">
+                <p className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{selectedPerson.name}</p>
                 {selectedPerson.phone ? (
                   <p className="flex items-center gap-1 text-[#64748B] dark:text-[#A9B8CC]">
                     <Phone className="h-3 w-3" /> {selectedPerson.phone}

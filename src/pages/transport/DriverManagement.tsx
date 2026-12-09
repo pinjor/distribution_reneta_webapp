@@ -206,7 +206,7 @@ export default function DriverManagement() {
       key: "driver_id",
       label: "Driver ID",
       sortable: true,
-      render: (val) => <span className="font-medium text-[#172B4D] dark:text-[#F1F5F9]">{String(val || "—")}</span>,
+      render: (val) => <span className="font-medium text-[#0B1B33] dark:text-[#F1F5F9]">{String(val || "—")}</span>,
     },
     { key: "name", label: "Name", sortable: true, render: (val) => String(val || "—") },
     { key: "license_number", label: "License Number", sortable: true, render: (val) => String(val || "—") },
@@ -228,7 +228,7 @@ export default function DriverManagement() {
           <ActionIconButton
             label="Edit driver"
             onClick={() => handleEdit(row)}
-            className="text-[#475569] hover:bg-[#EAF2FC] hover:text-[#0C4DA1]"
+            className="text-[#475569] hover:bg-[#EAF2FC] hover:text-[#0C4CA1]"
           >
             <Pencil className="h-4 w-4" />
           </ActionIconButton>
@@ -300,13 +300,13 @@ export default function DriverManagement() {
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className={dialogContentClass}>
-          <DialogHeader className="shrink-0 space-y-0.5 border-b border-[#E3EAF3] px-5 py-3 text-left dark:border-[#2C3B50]">
+          <DialogHeader className="shrink-0 space-y-0.5 border-b border-[#D5E1F2] px-5 py-3 text-left dark:border-[#2C3B50]">
             <div className="flex items-start gap-3 pr-6">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
                 <Users className="h-4 w-4" />
               </span>
               <div className="min-w-0">
-                <DialogTitle className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+                <DialogTitle className="text-base font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                   {editingDriver ? "Edit driver" : "Add driver"}
                 </DialogTitle>
                 <DialogDescription className="text-sm text-[#64748B] dark:text-[#A9B8CC]">
@@ -447,7 +447,7 @@ export default function DriverManagement() {
                   />
                 </div>
               </div>
-              <DialogFooter className="shrink-0 gap-2 border-t border-[#E3EAF3] px-5 py-3 dark:border-[#2C3B50]">
+              <DialogFooter className="shrink-0 gap-2 border-t border-[#D5E1F2] px-5 py-3 dark:border-[#2C3B50]">
                 <Button
                   type="button"
                   variant="ntSecondary"

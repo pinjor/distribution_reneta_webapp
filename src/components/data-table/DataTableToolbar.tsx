@@ -24,17 +24,17 @@ export function DataTableToolbar({
   actions,
 }: DataTableToolbarProps) {
   return (
-    <div className="flex shrink-0 flex-col gap-4 border-b border-[#E3EAF3] px-4 py-4 dark:border-[#2C3B50] sm:flex-row sm:items-start sm:justify-between sm:px-5">
+    <div className="flex shrink-0 flex-col gap-4 border-b border-[#D5E1F2] px-4 py-4 dark:border-[#2C3B50] sm:flex-row sm:items-start sm:justify-between sm:px-5">
       {title ? (
       <div className="flex min-w-0 items-start gap-3">
-        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
+        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
           {icon ?? <ClipboardList className="h-4 w-4" aria-hidden />}
         </span>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">{title}</h3>
+            <h3 className="text-base font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{title}</h3>
             {typeof count === "number" && (
-              <span className="rounded-full bg-[#EAF2FC] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
+              <span className="rounded-full bg-[#EAF2FC] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
                 {count}
               </span>
             )}
@@ -56,8 +56,8 @@ export function DataTableToolbar({
               onChange={(event) => search.onChange(event.target.value)}
               placeholder={search.placeholder ?? "Search..."}
               className={cn(
-                "h-9 rounded-lg border-[#E3EAF3] bg-white pl-9 pr-8 text-sm shadow-none",
-                "focus-visible:ring-2 focus-visible:ring-[#0C4DA1]/20 focus-visible:ring-offset-0",
+                "h-9 rounded-lg border-[#D5E1F2] bg-white pl-9 pr-8 text-sm shadow-none",
+                "focus-visible:ring-2 focus-visible:ring-[#0C4CA1]/20 focus-visible:ring-offset-0",
                 "dark:border-[#2C3B50] dark:bg-[#151F30]",
               )}
               aria-label={search.placeholder ?? "Search"}
@@ -65,7 +65,7 @@ export function DataTableToolbar({
             {search.value ? (
               <button
                 type="button"
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-[#94A3B8] hover:text-[#172B4D] dark:hover:text-[#F1F5F9]"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-[#94A3B8] hover:text-[#0B1B33] dark:hover:text-[#F1F5F9]"
                 onClick={() => search.onChange("")}
                 aria-label="Clear search"
               >

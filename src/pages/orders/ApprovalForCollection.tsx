@@ -34,7 +34,7 @@ const collectionBadgeClass = (status: string) => {
     case "Postponed":
       return "bg-[#FEE2E2] text-[#B91C1C]";
     case "Pending":
-      return "bg-[#EAF2FC] text-[#0C4DA1]";
+      return "bg-[#EAF2FC] text-[#0C4CA1]";
     default:
       return "bg-[#F1F5F9] text-[#475569]";
   }
@@ -270,7 +270,7 @@ export default function ApprovalForCollection() {
       <div className="space-y-2">
         {loading ? (
           <OrderPanel className="flex flex-col items-center gap-2 py-10 text-center">
-            <Loader2 className="h-8 w-8 animate-spin text-[#0C4DA1]" />
+            <Loader2 className="h-8 w-8 animate-spin text-[#0C4CA1]" />
             <p className="text-sm text-[#64748B]">Loading orders…</p>
           </OrderPanel>
         ) : loadingGroups.length === 0 ? (
@@ -292,14 +292,14 @@ export default function ApprovalForCollection() {
                     aria-expanded={isExpanded}
                     aria-label={isExpanded ? "Collapse loading" : "Expand loading"}
                   >
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#E3EAF3] text-[#64748B] dark:border-[#2C3B50]">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#D5E1F2] text-[#64748B] dark:border-[#2C3B50]">
                       {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-sm font-semibold text-[#172B4D] dark:text-[#F1F5F9]">{group.loading_number}</span>
+                        <span className="text-sm font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{group.loading_number}</span>
                         {group.area && group.area !== "N/A" && (
-                          <span className="rounded-md bg-[#EAF2FC] px-1.5 py-0.5 text-[11px] font-semibold text-[#0C4DA1]">{group.area}</span>
+                          <span className="rounded-md bg-[#EAF2FC] px-1.5 py-0.5 text-[11px] font-semibold text-[#0C4CA1]">{group.area}</span>
                         )}
                       </span>
                       <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-[#64748B]">
@@ -313,7 +313,7 @@ export default function ApprovalForCollection() {
                           {group.vehicle_registration}
                         </span>
                         <span>{group.total_orders} orders</span>
-                        <span className="font-semibold text-[#172B4D] dark:text-[#F1F5F9]">৳{group.total_amount.toFixed(2)}</span>
+                        <span className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">৳{group.total_amount.toFixed(2)}</span>
                         <span className="font-semibold text-[#047857]">৳{group.total_collected.toFixed(2)}</span>
                         <span className="font-semibold text-[#C2410C]">৳{group.total_pending.toFixed(2)}</span>
                       </span>
@@ -338,16 +338,16 @@ export default function ApprovalForCollection() {
                 </div>
 
                 {isExpanded && (
-                  <div className="space-y-2 border-t border-[#E3EAF3] px-3 py-2.5 dark:border-[#2C3B50]">
+                  <div className="space-y-2 border-t border-[#D5E1F2] px-3 py-2.5 dark:border-[#2C3B50]">
                     <p className="text-xs font-medium text-[#64748B]">Memos ({group.orders.length})</p>
                     {group.orders.length === 0 ? (
                       <p className="py-3 text-center text-sm text-[#64748B]">No orders found in this loading group.</p>
                     ) : (
                       group.orders.map((order) => (
-                        <div key={order.id} className="flex items-center gap-3 rounded-lg border border-[#E3EAF3] px-3 py-2 dark:border-[#2C3B50]">
+                        <div key={order.id} className="flex items-center gap-3 rounded-lg border border-[#D5E1F2] px-3 py-2 dark:border-[#2C3B50]">
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-sm font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+                              <span className="text-sm font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                                 {order.memo_number || order.order_number || `order-${order.id}`}
                               </span>
                               {getStatusBadge(order.collection_status)}
@@ -356,7 +356,7 @@ export default function ApprovalForCollection() {
                               <span>{order.customer_name} {order.customer_code ? `(${order.customer_code})` : ""}</span>
                               <span>{order.pso_name}</span>
                               <span>{formatDate(order.delivery_date)}</span>
-                              <span className="font-semibold text-[#172B4D] dark:text-[#F1F5F9]">৳{Number(order.total_amount || 0).toFixed(2)}</span>
+                              <span className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">৳{Number(order.total_amount || 0).toFixed(2)}</span>
                               <span className="font-semibold text-[#047857]">৳{Number(order.collected_amount || 0).toFixed(2)}</span>
                               <span className="font-semibold text-[#C2410C]">৳{Number(order.pending_amount || 0).toFixed(2)}</span>
                             </div>

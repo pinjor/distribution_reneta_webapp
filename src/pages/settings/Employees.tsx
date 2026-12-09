@@ -112,7 +112,7 @@ function StatusFilterOption({
   tone: "navy" | "green" | "red";
 }) {
   const toneClass = {
-    navy: "bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]",
+    navy: "bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]",
     green: "bg-[#ECFDF5] text-[#15803D] dark:bg-[#052E1C] dark:text-[#4ADE80]",
     red: "bg-[#FEF2F2] text-[#B91C1C] dark:bg-[#3B1212] dark:text-[#FCA5A5]",
   }[tone];
@@ -346,7 +346,7 @@ export default function Employees() {
       key: "first_name",
       label: "Name",
       render: (_val, row) => (
-        <span className="font-medium text-[#0C4DA1] dark:text-[#70ADFF]">{employeeName(row) || "—"}</span>
+        <span className="font-medium text-[#0C4CA1] dark:text-[#70ADFF]">{employeeName(row) || "—"}</span>
       ),
     },
     {
@@ -420,7 +420,7 @@ export default function Employees() {
             label="Edit employee"
             disabled={formBusy || deleteMutation.isPending}
             onClick={() => openEdit(row)}
-            className="text-[#0C4DA1] hover:bg-[#EAF2FC] hover:text-[#0A3F86]"
+            className="text-[#0C4CA1] hover:bg-[#EAF2FC] hover:text-[#0A3F86]"
           >
             <Pencil className="h-4 w-4" />
           </ActionIconButton>
@@ -525,13 +525,13 @@ export default function Employees() {
             if (formBusy) event.preventDefault();
           }}
         >
-          <DialogHeader className="shrink-0 space-y-0.5 border-b border-[#E3EAF3] px-5 py-3 text-left dark:border-[#2C3B50]">
+          <DialogHeader className="shrink-0 space-y-0.5 border-b border-[#D5E1F2] px-5 py-3 text-left dark:border-[#2C3B50]">
             <div className="flex items-start gap-3 pr-6">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
                 <UserSquare2 className="h-4 w-4" />
               </span>
               <div>
-                <DialogTitle className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+                <DialogTitle className="text-base font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                   {editTarget ? "Edit Employee" : "Add Employee"}
                 </DialogTitle>
                 <DialogDescription className="text-sm text-[#64748B] dark:text-[#A9B8CC]">
@@ -543,7 +543,7 @@ export default function Employees() {
           <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
             <div className="nt-form nt-form-compact min-h-0 flex-1 overflow-y-auto px-5 py-3">
               <section>
-                <h3 className="mb-2 text-sm font-semibold text-[#172B4D] dark:text-[#F1F5F9]">Employee details</h3>
+                <h3 className="mb-2 text-sm font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">Employee details</h3>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   <div className={fieldWrapClass}>
                     <Label className={labelClass}>Employee code</Label>
@@ -664,7 +664,7 @@ export default function Employees() {
                 </div>
               </section>
               <section className="mt-3">
-                <h3 className="mb-2 text-sm font-semibold text-[#172B4D] dark:text-[#F1F5F9]">Sign-in access</h3>
+                <h3 className="mb-2 text-sm font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">Sign-in access</h3>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   <div className={fieldWrapClass}>
                     <Label className={labelClass} htmlFor="emp-login-role">
@@ -708,7 +708,7 @@ export default function Employees() {
                 </div>
               </section>
             </div>
-            <DialogFooter className="shrink-0 gap-2 border-t border-[#E3EAF3] px-5 py-3 dark:border-[#2C3B50] sm:justify-between">
+            <DialogFooter className="shrink-0 gap-2 border-t border-[#D5E1F2] px-5 py-3 dark:border-[#2C3B50] sm:justify-between">
               {editTarget ? (
                 <label className="mr-auto flex items-center gap-2">
                   <span
@@ -723,7 +723,7 @@ export default function Employees() {
                     checked={isActive}
                     onCheckedChange={setIsActive}
                     aria-label="Employee status"
-                    className="data-[state=checked]:bg-[#15803D] data-[state=unchecked]:bg-[#CBD5E1] dark:data-[state=unchecked]:bg-[#2C3B50]"
+                    className="data-[state=checked]:bg-[#15803D] data-[state=unchecked]:bg-[#D5E1F2] dark:data-[state=unchecked]:bg-[#2C3B50]"
                   />
                 </label>
               ) : (
@@ -747,17 +747,17 @@ export default function Employees() {
         <DialogContent
           className={cn(
             NAVY_TEAL_SCOPE_CLASS,
-            "max-w-[440px] gap-0 overflow-hidden rounded-[20px] border border-[#E3EAF3] p-0 shadow-[0_24px_48px_rgba(15,23,42,0.16)] dark:border-[#2C3B50] dark:bg-[#151F30]",
+            "max-w-[440px] gap-0 overflow-hidden rounded-[20px] border border-[#D5E1F2] p-0 shadow-[0_24px_48px_rgba(15,23,42,0.16)] dark:border-[#2C3B50] dark:bg-[#151F30]",
           )}
         >
-          <div className="border-b border-[#E3EAF3] px-5 py-4 dark:border-[#2C3B50]">
+          <div className="border-b border-[#D5E1F2] px-5 py-4 dark:border-[#2C3B50]">
             <DialogHeader className="space-y-0 text-left">
               <div className="flex items-start gap-3 pr-6">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FEF2F2] text-[#DC2626] dark:bg-[#3B1212] dark:text-[#FCA5A5]">
                   <Trash2 className="h-5 w-5" />
                 </span>
                 <div>
-                  <DialogTitle className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+                  <DialogTitle className="text-base font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                     Deactivate this employee?
                   </DialogTitle>
                   <DialogDescription className="mt-1 text-sm text-[#64748B] dark:text-[#A9B8CC]">
@@ -771,7 +771,7 @@ export default function Employees() {
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             Their history is kept. You can reactivate them from Edit.
           </div>
-          <DialogFooter className="gap-2 border-t border-[#E3EAF3] bg-[#F8FAFC] px-5 py-3 dark:border-[#2C3B50] dark:bg-[#1B283B] sm:space-x-0">
+          <DialogFooter className="gap-2 border-t border-[#D5E1F2] bg-[#F8FAFC] px-5 py-3 dark:border-[#2C3B50] dark:bg-[#1B283B] sm:space-x-0">
             <Button type="button" variant="ntSecondary" disabled={deleteMutation.isPending} onClick={() => setDeleteTarget(null)}>
               Cancel
             </Button>

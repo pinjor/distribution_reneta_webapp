@@ -150,7 +150,7 @@ export default function DataImport() {
             Error
           </span>
         ) : row.action === "update" ? (
-          <span className="inline-flex rounded-full bg-[#EAF2FC] px-2 py-0.5 text-[11px] font-semibold text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
+          <span className="inline-flex rounded-full bg-[#EAF2FC] px-2 py-0.5 text-[11px] font-semibold text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
             Update
           </span>
         ) : (
@@ -184,14 +184,14 @@ export default function DataImport() {
       <div className="nt-page-scroll flex min-h-0 min-w-0 w-full flex-1 flex-col gap-3 overflow-y-auto">
         <motion.div
           {...motionProps}
-          className="shrink-0 rounded-2xl border border-[#E3EAF3] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#2C3B50] dark:bg-[#151F30]"
+          className="shrink-0 rounded-2xl border border-[#D5E1F2] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#2C3B50] dark:bg-[#151F30]"
         >
           <div className="flex flex-wrap items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
               <FileSpreadsheet className="h-5 w-5" />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">Import from Excel or CSV</p>
+              <p className="text-base font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">Import from Excel or CSV</p>
               <p className="text-[13px] text-[#64748B] dark:text-[#A9B8CC]">
                 Pick what you are importing, download the template, fill it in, then preview. Nothing is saved until you
                 press Import, and a file with any error is not saved at all. Import in this order: products, customers,
@@ -265,8 +265,8 @@ export default function DataImport() {
           </div>
 
           {kind ? (
-            <div className="mt-4 rounded-xl border border-[#E3EAF3] bg-[#F8FBFF] p-3 dark:border-[#2C3B50] dark:bg-[#1B283B]">
-              <p className="text-[13px] text-[#172B4D] dark:text-[#F1F5F9]">{kind.description}</p>
+            <div className="mt-4 rounded-xl border border-[#D5E1F2] bg-[#F8FBFF] p-3 dark:border-[#2C3B50] dark:bg-[#1B283B]">
+              <p className="text-[13px] text-[#0B1B33] dark:text-[#F1F5F9]">{kind.description}</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {kind.columns.map((column) => (
                   <span
@@ -275,8 +275,8 @@ export default function DataImport() {
                     className={cn(
                       "inline-flex rounded-full border px-2 py-0.5 font-mono text-[11px]",
                       column.required
-                        ? "border-[#0C4DA1]/30 bg-[#EAF2FC] text-[#0C4DA1] dark:border-[#70ADFF]/30 dark:bg-[#1B304D] dark:text-[#70ADFF]"
-                        : "border-[#E3EAF3] bg-white text-[#475569] dark:border-[#2C3B50] dark:bg-[#151F30] dark:text-[#A9B8CC]",
+                        ? "border-[#0C4CA1]/30 bg-[#EAF2FC] text-[#0C4CA1] dark:border-[#70ADFF]/30 dark:bg-[#1B304D] dark:text-[#70ADFF]"
+                        : "border-[#D5E1F2] bg-white text-[#475569] dark:border-[#2C3B50] dark:bg-[#151F30] dark:text-[#A9B8CC]",
                     )}
                   >
                     {column.name}
@@ -295,14 +295,14 @@ export default function DataImport() {
               <KpiCard title="Rows" value={preview.total} icon={Rows3} accent="blue" />
               <KpiCard title="New" value={preview.creates} icon={CheckCircle2} accent="green" />
               <KpiCard title="Updates" value={preview.updates} icon={FileSpreadsheet} accent="purple" />
-              <div className="rounded-xl border border-[#E3EAF3] bg-white px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#2C3B50] dark:bg-[#151F30]">
+              <div className="rounded-xl border border-[#D5E1F2] bg-white px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#2C3B50] dark:bg-[#151F30]">
                 <div className="flex items-center gap-3">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FEF2F2] text-[#B91C1C] dark:bg-[#3B1212] dark:text-[#FCA5A5]">
                     <AlertTriangle className="h-4 w-4" aria-hidden />
                   </span>
                   <div className="min-w-0">
                     <p className="text-[11px] font-medium uppercase tracking-wide text-[#64748B] dark:text-[#A9B8CC]">Rows with errors</p>
-                    <p className="text-xl font-semibold tabular-nums tracking-tight text-[#172B4D] dark:text-[#F1F5F9]">{preview.invalid}</p>
+                    <p className="text-xl font-semibold tabular-nums tracking-tight text-[#0B1B33] dark:text-[#F1F5F9]">{preview.invalid}</p>
                   </div>
                 </div>
               </div>

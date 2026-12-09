@@ -51,7 +51,7 @@ type ItemRow = DepotTransferItem & { sl: number; amount: number };
 const statusClass: Record<string, string> = {
   Draft: "bg-[#F1F5F9] text-[#475569] dark:bg-[#1B283B] dark:text-[#A9B8CC]",
   Pending: "bg-[#FEF3C7] text-[#B45309] dark:bg-[#3B2A0A] dark:text-[#FBBF24]",
-  Approved: "bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]",
+  Approved: "bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]",
   "In Transit": "bg-[#FFEDD5] text-[#C2410C] dark:bg-[#3B1F0A] dark:text-[#FB923C]",
   Received: "bg-[#ECFDF5] text-[#15803D] dark:bg-[#052E1C] dark:text-[#4ADE80]",
   Cancelled: "bg-[#FEF2F2] text-[#DC2626] dark:bg-[#3B1212] dark:text-[#F87171]",
@@ -77,14 +77,14 @@ function printTransferChallan(transfer: DepotTransfer) {
     .join("");
   const html = `<!DOCTYPE html><html><head><title>Transfer ${escapeHtml(transfer.transfer_number)}</title>
     <style>
-      body { font-family: Arial, sans-serif; font-size: 12px; margin: 24px; color: #172B4D; }
+      body { font-family: Arial, sans-serif; font-size: 12px; margin: 24px; color: #0B1B33; }
       h1 { font-size: 18px; margin: 0 0 4px; } h2 { font-size: 13px; margin: 0 0 16px; color: #64748B; }
       .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 16px; margin-bottom: 16px; }
       .label { color: #64748B; font-size: 11px; text-transform: uppercase; }
-      table { width: 100%; border-collapse: collapse; } th, td { border: 1px solid #CBD5E1; padding: 5px 6px; text-align: left; }
+      table { width: 100%; border-collapse: collapse; } th, td { border: 1px solid #D5E1F2; padding: 5px 6px; text-align: left; }
       th { background: #F1F5F9; } .num { text-align: right; }
       .sign { display: flex; justify-content: space-between; margin-top: 56px; }
-      .sign div { border-top: 1px solid #172B4D; padding-top: 4px; width: 28%; text-align: center; }
+      .sign div { border-top: 1px solid #0B1B33; padding-top: 4px; width: 28%; text-align: center; }
     </style></head><body>
     <h1>Depot Transfer Challan</h1><h2>${escapeHtml(transfer.transfer_number)} · ${escapeHtml(transfer.status)}</h2>
     <div class="grid">
@@ -212,7 +212,7 @@ export default function DepotDeliveryDetail() {
   if (loading) {
     return (
       <ThemeScope className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center overflow-hidden">
-        <Loader2 className="h-8 w-8 animate-spin text-[#0C4DA1]" />
+        <Loader2 className="h-8 w-8 animate-spin text-[#0C4CA1]" />
         <p className="mt-3 text-sm text-[#64748B]">Loading delivery details...</p>
       </ThemeScope>
     );
@@ -243,7 +243,7 @@ export default function DepotDeliveryDetail() {
     {
       key: "product_name",
       label: "Product name",
-      render: (val) => <span className="font-medium text-[#172B4D] dark:text-[#F1F5F9]">{String(val || "—")}</span>,
+      render: (val) => <span className="font-medium text-[#0B1B33] dark:text-[#F1F5F9]">{String(val || "—")}</span>,
     },
     { key: "batch_number", label: "Batch number", className: "font-mono text-xs", render: (val) => String(val || "—") },
     {
@@ -278,18 +278,18 @@ export default function DepotDeliveryDetail() {
   const infoItem = (label: string, value: string) => (
     <div className="min-w-0 space-y-1">
       <p className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">{label}</p>
-      <p className="truncate text-[13px] font-medium text-[#172B4D] dark:text-[#F1F5F9]">{value}</p>
+      <p className="truncate text-[13px] font-medium text-[#0B1B33] dark:text-[#F1F5F9]">{value}</p>
     </div>
   );
 
   return (
     <ThemeScope className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-3 overflow-x-hidden">
-        <motion.div {...sectionMotion} className="nt-form nt-form-compact nt-form-card shrink-0 overflow-hidden px-4 py-3">
+        <motion.div {...sectionMotion} className="nt-form nt-form-compact card-elevated rounded-xl border border-[#D5E1F2] bg-white shadow-[0_16px_40px_-28px_rgba(12,76,161,0.45)] shrink-0 overflow-hidden px-4 py-3">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">Transfer</p>
-              <p className="truncate font-mono text-[13px] font-semibold text-[#172B4D] dark:text-[#F1F5F9]">{transfer.transfer_number}</p>
+              <p className="truncate font-mono text-[13px] font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{transfer.transfer_number}</p>
             </div>
             <DeliveryStatusBadge
               status={transfer.status}
@@ -335,7 +335,7 @@ export default function DepotDeliveryDetail() {
           />
         </motion.div>
 
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-[#E3EAF3] bg-white/80 py-2 dark:border-[#2C3B50] dark:bg-[#151F30]/80">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-[#D5E1F2] bg-white/80 py-2 dark:border-[#2C3B50] dark:bg-[#151F30]/80">
           <Button type="button" variant="ntSecondary" onClick={() => navigate("/delivery/depot")}>
             Back
           </Button>

@@ -28,10 +28,11 @@ const buttonVariants = cva(
         ),
         link: "rounded-none border-0 bg-transparent p-0 h-auto shadow-none text-brand-deep underline-offset-4 hover:text-brand-to hover:underline",
         headerAction: cn(shineHoverSoftClasses, brandButtonClasses, "shadow-md hover:shadow-lg"),
+        // Manager's card-style buttons (same look as bg-[#0C4CA1] / outline buttons on his screens).
         ntPrimary:
-          "nt-btn nt-btn-primary !h-9 !rounded-lg border-0 !px-4 text-[13px] font-semibold text-white shadow-none hover:text-white active:scale-100",
+          "!h-9 !px-4 border-0 bg-[#0C4CA1] text-xs font-semibold text-white shadow-none hover:bg-[#08357A] hover:text-white active:scale-100",
         ntSecondary:
-          "nt-btn nt-btn-secondary !h-9 !rounded-lg !px-4 text-[13px] font-semibold shadow-none active:scale-100",
+          "!h-9 !px-4 border border-[#0C4CA1] bg-white text-xs font-semibold text-[#0C4CA1] shadow-none hover:bg-[#E7EEF8] hover:text-[#08357A] active:scale-100",
       },
       size: {
         default: "h-10 px-5 rounded-full",

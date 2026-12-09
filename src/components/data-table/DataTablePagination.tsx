@@ -39,10 +39,10 @@ function PageButton({
       aria-label={ariaLabel}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "h-8 min-w-8 rounded-md border-[#E3EAF3] px-2 text-xs font-medium text-[#475569] shadow-none",
-        "hover:bg-[#EAF2FC] hover:text-[#0C4DA1] disabled:opacity-40",
+        "h-8 min-w-8 rounded-md border-[#D5E1F2] px-2 text-xs font-medium text-[#475569] shadow-none",
+        "hover:bg-[#EAF2FC] hover:text-[#0C4CA1] disabled:opacity-40",
         "dark:border-[#2C3B50] dark:text-[#A9B8CC] dark:hover:bg-[#1B304D]",
-        active && "border-[#0C4DA1] bg-[#0C4DA1] text-white hover:bg-[#0C4DA1] hover:text-white dark:border-[#70ADFF] dark:bg-[#70ADFF] dark:text-[#0B1220]",
+        active && "border-[#0C4CA1] bg-[#0C4CA1] text-white hover:bg-[#0C4CA1] hover:text-white dark:border-[#70ADFF] dark:bg-[#70ADFF] dark:text-[#0B1220]",
       )}
     >
       {label}
@@ -64,7 +64,7 @@ export function DataTablePagination({
   const pages = getPageNumbers(page, pageCount);
 
   return (
-    <div className="flex shrink-0 flex-col gap-3 border-t border-[#E3EAF3] bg-white px-4 py-3 dark:border-[#2C3B50] dark:bg-[#151F30] sm:flex-row sm:items-center sm:justify-between sm:px-5">
+    <div className="flex shrink-0 flex-col gap-3 border-t border-[#D5E1F2] bg-white px-4 py-3 dark:border-[#2C3B50] dark:bg-[#151F30] sm:flex-row sm:items-center sm:justify-between sm:px-5">
       <p className="text-xs text-[#64748B] dark:text-[#A9B8CC]">
         {total === 0 ? "Showing 0 records" : `Showing ${start}–${end} of ${total} records`}
       </p>
@@ -73,7 +73,7 @@ export function DataTablePagination({
         <label className="flex items-center gap-2 text-xs text-[#64748B] dark:text-[#A9B8CC]">
           Rows per page
           <select
-            className="h-8 rounded-md border border-[#E3EAF3] bg-white px-2 text-xs text-[#172B4D] dark:border-[#2C3B50] dark:bg-[#151F30] dark:text-[#F1F5F9]"
+            className="h-8 rounded-md border border-[#D5E1F2] bg-white px-2 text-xs text-[#0B1B33] dark:border-[#2C3B50] dark:bg-[#151F30] dark:text-[#F1F5F9]"
             value={pageSize}
             onChange={(event) => onPageSizeChange(Number(event.target.value))}
           >

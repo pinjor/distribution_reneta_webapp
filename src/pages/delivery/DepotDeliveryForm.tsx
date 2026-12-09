@@ -38,8 +38,8 @@ interface DeliveryItem {
 const createKey = () => Math.random().toString(36).substring(2, 8).toUpperCase() + Date.now().toString(36).toUpperCase();
 
 const fieldClass =
-  "h-10 rounded-lg border border-[#CBD5E1] bg-white text-[13px] shadow-none focus:ring-0 focus-visible:border-[#0C4DA1] focus-visible:ring-2 focus-visible:ring-[#0C4DA1]/20 dark:border-[#2C3B50] dark:bg-[#151F30]";
-const labelClass = "text-[13px] font-medium text-[#172B4D] dark:text-[#F1F5F9]";
+  "h-10 rounded-lg border border-[#D5E1F2] bg-white text-[13px] shadow-none focus:ring-0 focus-visible:border-[#0C4CA1] focus-visible:ring-2 focus-visible:ring-[#0C4CA1]/20 dark:border-[#2C3B50] dark:bg-[#151F30]";
+const labelClass = "text-[13px] font-medium text-[#0B1B33] dark:text-[#F1F5F9]";
 const selectPanelClass = "nt-select-panel z-[200] rounded-xl border p-1 shadow-lg";
 const selectItemClass = "cursor-pointer rounded-md py-2 pl-8 pr-3 text-[13px] leading-snug";
 const fieldWrapClass = "min-w-0 space-y-1";
@@ -271,7 +271,7 @@ export default function DepotDeliveryForm() {
     {
       key: "productName",
       label: "Product",
-      render: (val) => <span className="font-medium text-[#172B4D] dark:text-[#F1F5F9]">{String(val || "—")}</span>,
+      render: (val) => <span className="font-medium text-[#0B1B33] dark:text-[#F1F5F9]">{String(val || "—")}</span>,
     },
     { key: "oldCode", label: "Old code", className: "font-mono text-xs", render: (val) => String(val || "—") },
     { key: "newCode", label: "New code", className: "font-mono text-xs", render: (val) => String(val || "—") },
@@ -325,7 +325,7 @@ export default function DepotDeliveryForm() {
 
   const depotOptions = depots.map((depot) => (
     <SelectItem key={depot.id} value={String(depot.id)} className={selectItemClass}>
-      <span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#EAF2FC] text-[#0C4DA1]">
+      <span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#EAF2FC] text-[#0C4CA1]">
         <Warehouse className="h-3.5 w-3.5" />
       </span>
       {depot.name} ({depot.code})
@@ -343,20 +343,20 @@ export default function DepotDeliveryForm() {
       <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-3 overflow-x-hidden">
         <motion.form
           {...sectionMotion}
-          className="nt-form nt-form-compact nt-form-card shrink-0 overflow-hidden px-4 py-3"
+          className="nt-form nt-form-compact card-elevated rounded-xl border border-[#D5E1F2] bg-white shadow-[0_16px_40px_-28px_rgba(12,76,161,0.45)] shrink-0 overflow-hidden px-4 py-3"
           onSubmit={(e) => e.preventDefault()}
         >
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">Transfer</p>
-              <p className="truncate font-mono text-[13px] font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+              <p className="truncate font-mono text-[13px] font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                 {form.transferNumber || "Auto-generated"}
               </p>
             </div>
             <Button
               type="button"
               variant="ghost"
-              className="h-8 gap-1 px-2 text-[13px] text-[#0C4DA1] hover:bg-[#EAF2FC]"
+              className="h-8 gap-1 px-2 text-[13px] text-[#0C4CA1] hover:bg-[#EAF2FC]"
               aria-expanded={logisticsOpen}
               onClick={() => setLogisticsOpen((open) => !open)}
             >
@@ -442,7 +442,7 @@ export default function DepotDeliveryForm() {
             )}
           >
             <div className="min-h-0 overflow-hidden">
-              <div className="border-t border-[#E3EAF3] pt-3 dark:border-[#2C3B50]">
+              <div className="border-t border-[#D5E1F2] pt-3 dark:border-[#2C3B50]">
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
                   <div className={fieldWrapClass}>
                     <Label className={labelClass}>Vehicle</Label>
@@ -568,7 +568,7 @@ export default function DepotDeliveryForm() {
           />
         </motion.div>
 
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-[#E3EAF3] bg-white/80 py-2 dark:border-[#2C3B50] dark:bg-[#151F30]/80">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-[#D5E1F2] bg-white/80 py-2 dark:border-[#2C3B50] dark:bg-[#151F30]/80">
           <Button type="button" variant="ntSecondary" onClick={() => navigate("/delivery/depot")}>
             Cancel
           </Button>
@@ -591,16 +591,16 @@ export default function DepotDeliveryForm() {
         <DialogContent
           className={cn(
             NAVY_TEAL_SCOPE_CLASS,
-            "flex h-[100dvh] max-h-[100dvh] w-full max-w-none flex-col gap-0 overflow-hidden rounded-none border border-[#E3EAF3] bg-white p-0 shadow-[0_24px_48px_rgba(15,23,42,0.16)] dark:border-[#2C3B50] dark:bg-[#151F30] sm:h-auto sm:max-h-[90vh] sm:w-[calc(100%-1.5rem)] sm:max-w-[880px] sm:rounded-[20px]",
+            "flex h-[100dvh] max-h-[100dvh] w-full max-w-none flex-col gap-0 overflow-hidden rounded-none border border-[#D5E1F2] bg-white p-0 shadow-[0_24px_48px_rgba(15,23,42,0.16)] dark:border-[#2C3B50] dark:bg-[#151F30] sm:h-auto sm:max-h-[90vh] sm:w-[calc(100%-1.5rem)] sm:max-w-[880px] sm:rounded-[20px]",
           )}
         >
-          <DialogHeader className="shrink-0 space-y-0.5 border-b border-[#E3EAF3] px-5 py-3 text-left dark:border-[#2C3B50]">
+          <DialogHeader className="shrink-0 space-y-0.5 border-b border-[#D5E1F2] px-5 py-3 text-left dark:border-[#2C3B50]">
             <div className="flex items-start gap-3 pr-6">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
                 <PackagePlus className="h-4 w-4" />
               </span>
               <div className="min-w-0">
-                <DialogTitle className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">Add transfer item</DialogTitle>
+                <DialogTitle className="text-base font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">Add transfer item</DialogTitle>
                 <DialogDescription className="text-sm text-[#64748B] dark:text-[#A9B8CC]">
                   Select product, FEFO batch, quantity, and unit price.
                 </DialogDescription>
@@ -734,7 +734,7 @@ export default function DepotDeliveryForm() {
             </div>
           </div>
 
-          <DialogFooter className="shrink-0 flex-col gap-2 border-t border-[#E3EAF3] px-5 py-3 sm:flex-row sm:justify-end dark:border-[#2C3B50]">
+          <DialogFooter className="shrink-0 flex-col gap-2 border-t border-[#D5E1F2] px-5 py-3 sm:flex-row sm:justify-end dark:border-[#2C3B50]">
             <Button
               type="button"
               variant="ntSecondary"

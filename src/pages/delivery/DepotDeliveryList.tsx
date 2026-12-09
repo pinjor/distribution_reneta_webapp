@@ -33,8 +33,8 @@ interface DepotTransfer {
 type TransferRow = DepotTransfer & { sl: number };
 
 const fieldClass =
-  "h-10 rounded-lg border border-[#CBD5E1] bg-white text-[13px] shadow-none focus:ring-0 focus-visible:border-[#0C4DA1] focus-visible:ring-2 focus-visible:ring-[#0C4DA1]/20 dark:border-[#2C3B50] dark:bg-[#151F30]";
-const labelClass = "text-[13px] font-medium text-[#172B4D] dark:text-[#F1F5F9]";
+  "h-10 rounded-lg border border-[#D5E1F2] bg-white text-[13px] shadow-none focus:ring-0 focus-visible:border-[#0C4CA1] focus-visible:ring-2 focus-visible:ring-[#0C4CA1]/20 dark:border-[#2C3B50] dark:bg-[#151F30]";
+const labelClass = "text-[13px] font-medium text-[#0B1B33] dark:text-[#F1F5F9]";
 const selectPanelClass = "nt-select-panel z-[200] rounded-xl border p-1 shadow-lg";
 const selectItemClass = "cursor-pointer rounded-md py-2 pl-8 pr-3 text-[13px] leading-snug";
 
@@ -53,7 +53,7 @@ const normalizeStatus = (status: string): string => {
 const statusClass: Record<string, string> = {
   Draft: "bg-[#F1F5F9] text-[#475569] dark:bg-[#1B283B] dark:text-[#A9B8CC]",
   Pending: "bg-[#FEF3C7] text-[#B45309] dark:bg-[#3B2A0A] dark:text-[#FBBF24]",
-  Approved: "bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]",
+  Approved: "bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]",
   "In Transit": "bg-[#FFEDD5] text-[#C2410C] dark:bg-[#3B1F0A] dark:text-[#FB923C]",
   Received: "bg-[#ECFDF5] text-[#15803D] dark:bg-[#052E1C] dark:text-[#4ADE80]",
   Cancelled: "bg-[#FEF2F2] text-[#DC2626] dark:bg-[#3B1212] dark:text-[#F87171]",
@@ -202,7 +202,7 @@ export default function DepotDeliveryList() {
     {
       key: "transfer_number",
       label: "Transfer number",
-      render: (val) => <span className="font-medium text-[#172B4D] dark:text-[#F1F5F9]">{String(val || "—")}</span>,
+      render: (val) => <span className="font-medium text-[#0B1B33] dark:text-[#F1F5F9]">{String(val || "—")}</span>,
     },
     {
       key: "transfer_date",
@@ -261,14 +261,14 @@ export default function DepotDeliveryList() {
               label={canReceive ? "Receive this transfer" : "Only In Transit transfers can be received"}
               disabled={receivingId === row.id || !canReceive}
               onClick={() => handleReceive(row.id)}
-              className="text-[#0C4DA1] hover:bg-[#EAF2FC] hover:text-[#0C4DA1]"
+              className="text-[#0C4CA1] hover:bg-[#EAF2FC] hover:text-[#0C4CA1]"
             >
               {receivingId === row.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Package className="h-4 w-4" />}
             </ActionIconButton>
             <ActionIconButton
               label="View transfer"
               onClick={() => navigate(`/delivery/depot/${row.id}`)}
-              className="text-[#475569] hover:bg-[#EAF2FC] hover:text-[#0C4DA1]"
+              className="text-[#475569] hover:bg-[#EAF2FC] hover:text-[#0C4CA1]"
             >
               <Eye className="h-4 w-4" />
             </ActionIconButton>
@@ -328,7 +328,7 @@ export default function DepotDeliveryList() {
             </div>
             <p className="pb-2 text-[13px] text-[#64748B]">
               Total quantity{" "}
-              <span className="font-semibold tabular-nums text-[#172B4D] dark:text-[#F1F5F9]">{totalQuantity.toLocaleString()}</span>
+              <span className="font-semibold tabular-nums text-[#0B1B33] dark:text-[#F1F5F9]">{totalQuantity.toLocaleString()}</span>
             </p>
           </div>
         </motion.div>

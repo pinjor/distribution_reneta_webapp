@@ -45,8 +45,8 @@ interface DeliveryReturn {
 type ReturnRow = DeliveryReturn & { sl: number };
 
 const fieldClass =
-  "h-10 rounded-lg border border-[#CBD5E1] bg-white text-[13px] shadow-none focus:ring-0 focus-visible:border-[#0C4DA1] focus-visible:ring-2 focus-visible:ring-[#0C4DA1]/20 dark:border-[#2C3B50] dark:bg-[#151F30]";
-const labelClass = "text-[13px] font-medium text-[#172B4D] dark:text-[#F1F5F9]";
+  "h-10 rounded-lg border border-[#D5E1F2] bg-white text-[13px] shadow-none focus:ring-0 focus-visible:border-[#0C4CA1] focus-visible:ring-2 focus-visible:ring-[#0C4CA1]/20 dark:border-[#2C3B50] dark:bg-[#151F30]";
+const labelClass = "text-[13px] font-medium text-[#0B1B33] dark:text-[#F1F5F9]";
 const selectPanelClass = "nt-select-panel z-[200] rounded-xl border p-1 shadow-lg";
 const selectItemClass = "cursor-pointer rounded-md py-2 pl-8 pr-3 text-[13px] leading-snug";
 
@@ -147,7 +147,7 @@ export default function DeliveryReturns() {
     {
       key: "verification_number",
       label: "Return no.",
-      render: (val) => <span className="font-medium text-[#172B4D] dark:text-[#F1F5F9]">{String(val || "—")}</span>,
+      render: (val) => <span className="font-medium text-[#0B1B33] dark:text-[#F1F5F9]">{String(val || "—")}</span>,
     },
     { key: "loading_number", label: "Loading", className: "font-mono text-xs", render: (val) => String(val || "—") },
     {
@@ -263,7 +263,7 @@ export default function DeliveryReturns() {
             </div>
             <p className="ml-auto pb-1 text-[13px] text-[#64748B]">
               Waiting quantity{" "}
-              <span className="font-semibold tabular-nums text-[#172B4D] dark:text-[#F1F5F9]">{pendingQuantity.toLocaleString()}</span>
+              <span className="font-semibold tabular-nums text-[#0B1B33] dark:text-[#F1F5F9]">{pendingQuantity.toLocaleString()}</span>
             </p>
           </div>
         </motion.div>
@@ -292,23 +292,23 @@ export default function DeliveryReturns() {
         }}
       >
         <DialogContent className={cn(dialogContentClass, "max-w-[520px]")}>
-          <div className="border-b border-[#E3EAF3] px-5 py-4 dark:border-[#2C3B50]">
+          <div className="border-b border-[#D5E1F2] px-5 py-4 dark:border-[#2C3B50]">
             <DialogHeader className="space-y-1 pr-6 text-left">
-              <DialogTitle className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">Verify return</DialogTitle>
+              <DialogTitle className="text-base font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">Verify return</DialogTitle>
               <DialogDescription className="text-sm leading-relaxed text-[#64748B]">
                 Count what came back for memo {selected?.memo_number || "—"}, batch {selected?.batch_no}. Anything not received is written off.
               </DialogDescription>
             </DialogHeader>
           </div>
           <div className="space-y-3 px-5 py-4">
-            <div className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-xl border border-[#E3EAF3] bg-[#F8FBFF] px-4 py-3 text-[13px] dark:border-[#2C3B50] dark:bg-[#1B283B]">
+            <div className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-xl border border-[#D5E1F2] bg-[#F8FBFF] px-4 py-3 text-[13px] dark:border-[#2C3B50] dark:bg-[#1B283B]">
               <div>
                 <p className="text-[11px] text-[#64748B]">Product</p>
-                <p className="font-semibold text-[#172B4D] dark:text-[#F1F5F9]">{selected?.product_name || "—"}</p>
+                <p className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{selected?.product_name || "—"}</p>
               </div>
               <div>
                 <p className="text-[11px] text-[#64748B]">Returned qty</p>
-                <p className="font-semibold tabular-nums text-[#172B4D] dark:text-[#F1F5F9]">{expected.toLocaleString()}</p>
+                <p className="font-semibold tabular-nums text-[#0B1B33] dark:text-[#F1F5F9]">{expected.toLocaleString()}</p>
               </div>
             </div>
             <div className="space-y-1">
@@ -341,12 +341,12 @@ export default function DeliveryReturns() {
                 value={remarks}
                 onChange={(event) => setRemarks(event.target.value)}
                 placeholder="Optional (required in practice when something is missing)"
-                className="min-h-[64px] rounded-lg border-[#CBD5E1] text-[13px] shadow-none dark:border-[#2C3B50] dark:bg-[#151F30]"
+                className="min-h-[64px] rounded-lg border-[#D5E1F2] text-[13px] shadow-none dark:border-[#2C3B50] dark:bg-[#151F30]"
                 disabled={verifyMutation.isPending}
               />
             </div>
           </div>
-          <DialogFooter className="border-t border-[#E3EAF3] px-5 py-3 dark:border-[#2C3B50]">
+          <DialogFooter className="border-t border-[#D5E1F2] px-5 py-3 dark:border-[#2C3B50]">
             <Button type="button" variant="ntSecondary" onClick={() => setSelected(null)} disabled={verifyMutation.isPending}>
               Cancel
             </Button>

@@ -395,3 +395,14 @@ export function resolvePageTitle(pathname: string): PageTitleMeta {
 
   return { title: "RENATA DMS" };
 }
+
+/** Icon of the menu entry that best matches the location (exact path, else longest prefix). */
+export function resolvePageIcon(pathname: string): LucideIcon | undefined {
+  const path = normalizePathname(pathname);
+  let best: MenuNavItem | undefined;
+  for (const item of getNavigableMenuItems()) {
+    if (item.path === path) return item.icon;
+    if (path.startsWith(`${item.path}/`) && (!best || item.path.length > best.path.length)) best = item;
+  }
+  return best?.icon;
+}

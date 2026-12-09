@@ -24,6 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ThemeScope } from "@/components/theme/ThemeScope";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/contexts/AuthContext";
 import { apiEndpoints } from "@/lib/api";
 import { NAVY_TEAL_SCOPE_CLASS } from "@/lib/navyTealTheme";
 import { cn } from "@/lib/utils";
@@ -116,7 +117,7 @@ function StatusFilterOption({
   tone: "navy" | "green" | "red";
 }) {
   const toneClass = {
-    navy: "bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]",
+    navy: "bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]",
     green: "bg-[#ECFDF5] text-[#15803D] dark:bg-[#052E1C] dark:text-[#4ADE80]",
     red: "bg-[#FEF2F2] text-[#B91C1C] dark:bg-[#3B1212] dark:text-[#FCA5A5]",
   }[tone];
@@ -132,6 +133,9 @@ function StatusFilterOption({
 }
 
 export default function Products() {
+  // Company-wide catalogue: head office only (catalog.write, decision 2026-12-09).
+  const { hasPermission } = useAuth();
+  const canEdit = hasPermission("catalog.write");
   const reduceMotion = useReducedMotion();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -339,7 +343,7 @@ export default function Products() {
     {
       key: "name",
       label: "Product Name",
-      render: (val) => <span className="font-medium text-[#0C4DA1] dark:text-[#70ADFF]">{String(val || "—")}</span>,
+      render: (val) => <span className="font-medium text-[#0C4CA1] dark:text-[#70ADFF]">{String(val || "—")}</span>,
     },
     {
       key: "old_code",
@@ -388,7 +392,7 @@ export default function Products() {
             label="Edit product"
             disabled={formBusy || deleteMutation.isPending}
             onClick={() => openEdit(row)}
-            className="text-[#0C4DA1] hover:bg-[#EAF2FC] hover:text-[#0A3F86]"
+            className="text-[#0C4CA1] hover:bg-[#EAF2FC] hover:text-[#0A3F86]"
           >
             <Pencil className="h-4 w-4" />
           </ActionIconButton>
@@ -455,14 +459,14 @@ export default function Products() {
                   {isFetching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
                   Refresh
                 </Button>
-                <Button type="button" variant="ntPrimary" className="!h-8" onClick={openCreate}>
+                <Button type="button" variant="ntPrimary" className={canEdit ? "!h-8" : "!hidden"} onClick={openCreate}>
                   <Plus className="h-3.5 w-3.5" />
                   New Product
                 </Button>
               </div>
             }
             data={filtered}
-            columns={columns}
+            columns={canEdit ? columns : columns.filter((column) => column.label !== "Actions")}
             loading={isLoading}
             error={isError ? (error instanceof Error ? error.message : "Unable to load products") : undefined}
             getRowId={(row) => row.id}
@@ -493,13 +497,13 @@ export default function Products() {
             if (formBusy) event.preventDefault();
           }}
         >
-          <DialogHeader className="shrink-0 space-y-0.5 border-b border-[#E3EAF3] px-5 py-3 text-left dark:border-[#2C3B50]">
+          <DialogHeader className="shrink-0 space-y-0.5 border-b border-[#D5E1F2] px-5 py-3 text-left dark:border-[#2C3B50]">
             <div className="flex items-start gap-3 pr-6">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
                 <Package className="h-4 w-4" />
               </span>
               <div>
-                <DialogTitle className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+                <DialogTitle className="text-base font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                   {editTarget ? "Edit Product" : "Add Product"}
                 </DialogTitle>
                 <DialogDescription className="text-sm text-[#64748B] dark:text-[#A9B8CC]">
@@ -511,7 +515,7 @@ export default function Products() {
           <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
             <div className="nt-form nt-form-compact min-h-0 flex-1 overflow-y-auto px-5 py-3">
               <section>
-                <h3 className="mb-2 text-sm font-semibold text-[#172B4D] dark:text-[#F1F5F9]">Product details</h3>
+                <h3 className="mb-2 text-sm font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">Product details</h3>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   <div className={fieldWrapClass}>
                     <Label className={cn(labelClass, "inline-flex items-center gap-1.5")}>
@@ -631,7 +635,7 @@ export default function Products() {
                     </Select>
                   </div>
                 </div>
-                <div className="mt-2.5 rounded-lg border border-[#E3EAF3] px-3 py-2 dark:border-[#2C3B50]">
+                <div className="mt-2.5 rounded-lg border border-[#D5E1F2] px-3 py-2 dark:border-[#2C3B50]">
                   <Label className={labelClass}>Product type</Label>
                   <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
                     {[
@@ -654,7 +658,7 @@ export default function Products() {
               </section>
 
               <section className="mt-3">
-                <h3 className="mb-2 text-sm font-semibold text-[#172B4D] dark:text-[#F1F5F9]">Pack size</h3>
+                <h3 className="mb-2 text-sm font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">Pack size</h3>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   <div className={fieldWrapClass}>
                     <Label className={labelClass}>IFC</Label>
@@ -732,7 +736,7 @@ export default function Products() {
                 </div>
               </section>
             </div>
-            <DialogFooter className="shrink-0 gap-2 border-t border-[#E3EAF3] px-5 py-3 dark:border-[#2C3B50] sm:justify-between">
+            <DialogFooter className="shrink-0 gap-2 border-t border-[#D5E1F2] px-5 py-3 dark:border-[#2C3B50] sm:justify-between">
               {editTarget ? (
                 <label className="mr-auto flex items-center gap-2">
                   <span
@@ -747,7 +751,7 @@ export default function Products() {
                     checked={isActive}
                     onCheckedChange={setIsActive}
                     aria-label="Product status"
-                    className="data-[state=checked]:bg-[#15803D] data-[state=unchecked]:bg-[#CBD5E1] dark:data-[state=unchecked]:bg-[#2C3B50]"
+                    className="data-[state=checked]:bg-[#15803D] data-[state=unchecked]:bg-[#D5E1F2] dark:data-[state=unchecked]:bg-[#2C3B50]"
                   />
                 </label>
               ) : (
@@ -771,17 +775,17 @@ export default function Products() {
         <DialogContent
           className={cn(
             NAVY_TEAL_SCOPE_CLASS,
-            "max-w-[440px] gap-0 overflow-hidden rounded-[20px] border border-[#E3EAF3] p-0 shadow-[0_24px_48px_rgba(15,23,42,0.16)] dark:border-[#2C3B50] dark:bg-[#151F30]",
+            "max-w-[440px] gap-0 overflow-hidden rounded-[20px] border border-[#D5E1F2] p-0 shadow-[0_24px_48px_rgba(15,23,42,0.16)] dark:border-[#2C3B50] dark:bg-[#151F30]",
           )}
         >
-          <div className="border-b border-[#E3EAF3] px-5 py-4 dark:border-[#2C3B50]">
+          <div className="border-b border-[#D5E1F2] px-5 py-4 dark:border-[#2C3B50]">
             <DialogHeader className="space-y-0 text-left">
               <div className="flex items-start gap-3 pr-6">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FEF2F2] text-[#DC2626] dark:bg-[#3B1212] dark:text-[#FCA5A5]">
                   <Trash2 className="h-5 w-5" />
                 </span>
                 <div>
-                  <DialogTitle className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+                  <DialogTitle className="text-base font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                     Delete this product?
                   </DialogTitle>
                   <DialogDescription className="mt-1 text-sm text-[#64748B] dark:text-[#A9B8CC]">
@@ -795,7 +799,7 @@ export default function Products() {
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             This cannot be undone from this screen.
           </div>
-          <DialogFooter className="gap-2 border-t border-[#E3EAF3] bg-[#F8FAFC] px-5 py-3 dark:border-[#2C3B50] dark:bg-[#1B283B] sm:space-x-0">
+          <DialogFooter className="gap-2 border-t border-[#D5E1F2] bg-[#F8FAFC] px-5 py-3 dark:border-[#2C3B50] dark:bg-[#1B283B] sm:space-x-0">
             <Button type="button" variant="ntSecondary" disabled={deleteMutation.isPending} onClick={() => setDeleteTarget(null)}>
               Cancel
             </Button>

@@ -255,8 +255,8 @@ export default function DeliveryTargets() {
 
       <Dialog open={editing !== null} onOpenChange={(open) => !open && !saveMutation.isPending && setEditing(null)}>
         <DialogContent className={cn(dialogContentClass, "max-w-[520px]")}>
-          <DialogHeader className="border-b border-[#E3EAF3] px-6 py-4 dark:border-[#2C3B50]">
-            <DialogTitle className="text-[16px] font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+          <DialogHeader className="border-b border-[#D5E1F2] px-6 py-4 dark:border-[#2C3B50]">
+            <DialogTitle className="text-[16px] font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
               Target for {editing?.name}
             </DialogTitle>
             <DialogDescription className={greyText}>
@@ -316,7 +316,7 @@ export default function DeliveryTargets() {
             </div>
             {formError ? <p className="text-[12px] text-[#B91C1C] sm:col-span-2">{formError}</p> : null}
           </div>
-          <DialogFooter className="border-t border-[#E3EAF3] px-6 py-3 dark:border-[#2C3B50]">
+          <DialogFooter className="border-t border-[#D5E1F2] px-6 py-3 dark:border-[#2C3B50]">
             <Button type="button" variant="ntSecondary" className="!h-8" onClick={() => setEditing(null)} disabled={saveMutation.isPending}>
               Cancel
             </Button>

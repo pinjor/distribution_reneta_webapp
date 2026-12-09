@@ -672,7 +672,7 @@ export default function RouteWiseOrderList() {
 
       <OrderPanel className="p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="mr-1 text-sm font-semibold text-[#172B4D] dark:text-[#F1F5F9]">Memo & Packing list</h2>
+          <h2 className="mr-1 text-sm font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">Memo & Packing list</h2>
           <FilterSelect
             id="employee"
             label="Assign DA (Employee)"
@@ -811,7 +811,7 @@ export default function RouteWiseOrderList() {
       <div className="space-y-2">
         {ordersLoading ? (
           <OrderPanel className="flex flex-col items-center gap-2 py-10 text-center">
-            <Loader2 className="h-8 w-8 animate-spin text-[#0C4DA1]" />
+            <Loader2 className="h-8 w-8 animate-spin text-[#0C4CA1]" />
             <p className="text-sm text-[#64748B]">Loading orders…</p>
           </OrderPanel>
         ) : filteredRouteCards.length === 0 ? (
@@ -834,16 +834,16 @@ export default function RouteWiseOrderList() {
                   aria-expanded={isRouteExpanded}
                   aria-label={isRouteExpanded ? "Collapse route" : "Expand route"}
                 >
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#E3EAF3] text-[#64748B] dark:border-[#2C3B50]">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#D5E1F2] text-[#64748B] dark:border-[#2C3B50]">
                     {isRouteExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                   </span>
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EAF2FC] text-[#0C4DA1]">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EAF2FC] text-[#0C4CA1]">
                     <MapPinned className="h-4 w-4" />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-sm font-semibold text-[#172B4D] dark:text-[#F1F5F9]">{route.routeName}</span>
-                      <span className="rounded-md bg-[#EAF2FC] px-1.5 py-0.5 text-[11px] font-semibold text-[#0C4DA1]">
+                      <span className="text-sm font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{route.routeName}</span>
+                      <span className="rounded-md bg-[#EAF2FC] px-1.5 py-0.5 text-[11px] font-semibold text-[#0C4CA1]">
                         {route.routeCode}
                       </span>
                       <span
@@ -860,13 +860,13 @@ export default function RouteWiseOrderList() {
                   </span>
                   <span className="hidden shrink-0 items-center gap-4 text-[12px] text-[#64748B] sm:flex">
                     <span>
-                      ৳<span className="font-semibold tabular-nums text-[#172B4D] dark:text-[#F1F5F9]">{formatPrice(route.totalAmount)}</span>
+                      ৳<span className="font-semibold tabular-nums text-[#0B1B33] dark:text-[#F1F5F9]">{formatPrice(route.totalAmount)}</span>
                     </span>
                     <span>
-                      Orders <span className="font-semibold tabular-nums text-[#172B4D] dark:text-[#F1F5F9]">{route.totalOrderCount}</span>
+                      Orders <span className="font-semibold tabular-nums text-[#0B1B33] dark:text-[#F1F5F9]">{route.totalOrderCount}</span>
                     </span>
                     <span>
-                      Validated <span className="font-semibold tabular-nums text-[#172B4D] dark:text-[#F1F5F9]">{route.validatedCount}</span>
+                      Validated <span className="font-semibold tabular-nums text-[#0B1B33] dark:text-[#F1F5F9]">{route.validatedCount}</span>
                     </span>
                   </span>
                 </button>
@@ -877,7 +877,7 @@ export default function RouteWiseOrderList() {
                 </div>
 
                 {isRouteExpanded && (
-                  <div className="space-y-2 border-t border-[#E3EAF3] px-3 py-2.5 dark:border-[#2C3B50]">
+                  <div className="space-y-2 border-t border-[#D5E1F2] px-3 py-2.5 dark:border-[#2C3B50]">
                     <div className="flex items-center gap-2">
                       <Checkbox
                         checked={allRouteOrdersSelected}
@@ -896,8 +896,8 @@ export default function RouteWiseOrderList() {
                           className={cn(
                             "rounded-lg border px-3 py-2",
                             isSelected
-                              ? "border-[#0C4DA1] bg-[#EAF2FC]/70 dark:bg-[#1B304D]/40"
-                              : "border-[#E3EAF3] dark:border-[#2C3B50]",
+                              ? "border-[#0C4CA1] bg-[#EAF2FC]/70 dark:bg-[#1B304D]/40"
+                              : "border-[#D5E1F2] dark:border-[#2C3B50]",
                           )}
                         >
                           <div className="flex items-start gap-3">
@@ -907,7 +907,7 @@ export default function RouteWiseOrderList() {
                               className="mt-1"
                             />
                             <div className="min-w-0 flex-1">
-                              <p className="text-sm font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+                              <p className="text-sm font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                                 {order.memoNumber || `order-${order.orderId}`}
                               </p>
                               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-[#64748B]">
@@ -915,7 +915,7 @@ export default function RouteWiseOrderList() {
                                   {order.customerName}{" "}
                                   <span className="text-[#94A3B8]">({order.customerCode})</span>
                                 </span>
-                                <span className="font-semibold text-[#172B4D] dark:text-[#F1F5F9]">৳{formatPrice(order.totalAmount)}</span>
+                                <span className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">৳{formatPrice(order.totalAmount)}</span>
                                 <span>Disc. ৳{formatPrice(order.totalDiscount)}</span>
                                 <span>{order.totalItems} items</span>
                                 <span>
@@ -952,7 +952,7 @@ export default function RouteWiseOrderList() {
                               <button
                                 type="button"
                                 onClick={() => toggleOrderExpand(order.orderId)}
-                                className="flex h-7 w-7 items-center justify-center rounded-md border border-[#E3EAF3] text-[#64748B] hover:text-[#172B4D] dark:border-[#2C3B50]"
+                                className="flex h-7 w-7 items-center justify-center rounded-md border border-[#D5E1F2] text-[#64748B] hover:text-[#0B1B33] dark:border-[#2C3B50]"
                                 aria-label={isOrderExpanded ? "Collapse order" : "Expand order"}
                               >
                                 {isOrderExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
@@ -960,7 +960,7 @@ export default function RouteWiseOrderList() {
                             </div>
                           </div>
                           {isOrderExpanded && (
-                            <div className="mt-2 overflow-hidden rounded-lg border border-[#E3EAF3] dark:border-[#2C3B50]">
+                            <div className="mt-2 overflow-hidden rounded-lg border border-[#D5E1F2] dark:border-[#2C3B50]">
                               <Table>
                                 <TableHeader className={tableHeadClass}>
                                   <TableRow>

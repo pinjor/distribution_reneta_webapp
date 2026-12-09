@@ -103,8 +103,8 @@ interface MISReportMemoDetail extends MISReportMemo {
 
 const timelineToneClass = {
   done: "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]",
-  active: "border-[#BFDBFE] bg-[#EAF2FC] text-[#0C4DA1]",
-  pending: "border-[#E3EAF3] bg-[#F8FAFC] text-[#94A3B8] dark:border-[#2C3B50] dark:bg-[#1B283B]",
+  active: "border-[#BFDBFE] bg-[#EAF2FC] text-[#0C4CA1]",
+  pending: "border-[#D5E1F2] bg-[#F8FAFC] text-[#94A3B8] dark:border-[#2C3B50] dark:bg-[#1B283B]",
   warn: "border-[#FED7AA] bg-[#FFEDD5] text-[#C2410C]",
   danger: "border-[#FECACA] bg-[#FEE2E2] text-[#B91C1C]",
 } as const;
@@ -126,7 +126,7 @@ function TimelineStep({
         <Icon className="h-4 w-4" />
       </span>
       <div className="min-w-0 pt-0.5">
-        <p className="text-[13px] font-semibold text-[#172B4D] dark:text-[#F1F5F9]">{title}</p>
+        <p className="text-[13px] font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{title}</p>
         <p className="mt-0.5 text-[12px] leading-relaxed text-[#64748B]">{children}</p>
       </div>
     </div>
@@ -338,10 +338,10 @@ export default function MISReport() {
       </OrderPanel>
 
       <OrderPanel>
-          <div className="flex items-center justify-between border-b border-[#E3EAF3] px-5 py-3 dark:border-[#2C3B50]">
+          <div className="flex items-center justify-between border-b border-[#D5E1F2] px-5 py-3 dark:border-[#2C3B50]">
             <div>
-              <h2 className="flex items-center gap-2 text-sm font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
-                <FileText className="h-4 w-4 text-[#0C4DA1]" />
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
+                <FileText className="h-4 w-4 text-[#0C4CA1]" />
                 Memo List
               </h2>
               <p className="mt-1 text-xs text-[#64748B] dark:text-[#A9B8CC]">
@@ -445,9 +445,9 @@ export default function MISReport() {
 
       <Dialog open={showDetailDialog} onOpenChange={setShowDetailDialog}>
         <DialogContent className={cn(dialogContentClass, "max-w-[860px] !flex h-[min(90vh,52rem)]")}>
-          <div className="border-b border-[#E3EAF3] px-5 py-4 dark:border-[#2C3B50]">
+          <div className="border-b border-[#D5E1F2] px-5 py-4 dark:border-[#2C3B50]">
             <DialogHeader className="space-y-1 pr-6 text-left">
-              <DialogTitle className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+              <DialogTitle className="text-base font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                 {memoDetail?.memo_number || memoDetail?.order_number || `order-${selectedMemo}`}
               </DialogTitle>
               <DialogDescription className="text-sm leading-relaxed text-[#64748B]">
@@ -464,36 +464,36 @@ export default function MISReport() {
           <div className="px-5 py-4">
             {loadingDetail ? (
               <div className="flex items-center justify-center py-12">
-                <Loader2 className="h-8 w-8 animate-spin text-[#0C4DA1]" />
+                <Loader2 className="h-8 w-8 animate-spin text-[#0C4CA1]" />
               </div>
             ) : memoDetail ? (
               <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-xl border border-[#E3EAF3] bg-[#F8FBFF] px-4 py-3 dark:border-[#2C3B50] dark:bg-[#1B283B] sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-xl border border-[#D5E1F2] bg-[#F8FBFF] px-4 py-3 dark:border-[#2C3B50] dark:bg-[#1B283B] sm:grid-cols-4">
                   <div>
                     <p className="text-[11px] text-[#64748B]">Customer</p>
-                    <p className="text-[13px] font-semibold text-[#172B4D] dark:text-[#F1F5F9]">{memoDetail.customer_name}</p>
+                    <p className="text-[13px] font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{memoDetail.customer_name}</p>
                     {memoDetail.customer_code && <p className="text-[12px] text-[#64748B]">{memoDetail.customer_code}</p>}
                   </div>
                   <div>
                     <p className="text-[11px] text-[#64748B]">PSO</p>
-                    <p className="text-[13px] font-semibold text-[#172B4D] dark:text-[#F1F5F9]">{memoDetail.pso_name || "N/A"}</p>
+                    <p className="text-[13px] font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{memoDetail.pso_name || "N/A"}</p>
                     {memoDetail.pso_code && <p className="text-[12px] text-[#64748B]">{memoDetail.pso_code}</p>}
                   </div>
                   <div>
                     <p className="text-[11px] text-[#64748B]">Route</p>
-                    <p className="text-[13px] font-semibold text-[#172B4D] dark:text-[#F1F5F9]">{memoDetail.route_code || "N/A"}</p>
+                    <p className="text-[13px] font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{memoDetail.route_code || "N/A"}</p>
                     {memoDetail.route_name && <p className="text-[12px] text-[#64748B]">{memoDetail.route_name}</p>}
                   </div>
                   <div>
                     <p className="text-[11px] text-[#64748B]">Delivery date</p>
-                    <p className="text-[13px] font-semibold text-[#172B4D] dark:text-[#F1F5F9]">{formatDate(memoDetail.delivery_date)}</p>
+                    <p className="text-[13px] font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{formatDate(memoDetail.delivery_date)}</p>
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-[#E3EAF3] px-4 py-3 dark:border-[#2C3B50]">
-                  <p className="mb-3 text-[13px] font-semibold text-[#172B4D] dark:text-[#F1F5F9]">Lifecycle</p>
+                <div className="rounded-xl border border-[#D5E1F2] px-4 py-3 dark:border-[#2C3B50]">
+                  <p className="mb-3 text-[13px] font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">Lifecycle</p>
                   <div className="relative space-y-3">
-                    <div className="absolute bottom-2 left-4 top-2 w-px bg-[#E3EAF3] dark:bg-[#2C3B50]" />
+                    <div className="absolute bottom-2 left-4 top-2 w-px bg-[#D5E1F2] dark:bg-[#2C3B50]" />
                     <TimelineStep icon={FileText} tone="active" title="1. Order Creation">
                       Created on {formatDateTime(memoDetail.created_at)}
                       {memoDetail.order_number && <> • Order: {memoDetail.order_number || `order-${memoDetail.order_id}`}</>}
@@ -552,7 +552,7 @@ export default function MISReport() {
                         }
                         title="9. Delivery Status"
                       >
-                        <span className="font-medium text-[#172B4D] dark:text-[#F1F5F9]">{memoDetail.delivery_status}</span>
+                        <span className="font-medium text-[#0B1B33] dark:text-[#F1F5F9]">{memoDetail.delivery_status}</span>
                         {memoDetail.delivery_status === "Partial Delivered" && <> → Partial quantity delivered</>}
                         {memoDetail.delivery_status === "Postponed" && <> → Delivery postponed</>}
                       </TimelineStep>
@@ -607,9 +607,9 @@ export default function MISReport() {
                   </div>
                 </div>
 
-                <div className="overflow-hidden rounded-xl border border-[#E3EAF3] dark:border-[#2C3B50]">
-                  <div className="border-b border-[#E3EAF3] px-4 py-2.5 dark:border-[#2C3B50]">
-                    <p className="text-[13px] font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+                <div className="overflow-hidden rounded-xl border border-[#D5E1F2] dark:border-[#2C3B50]">
+                  <div className="border-b border-[#D5E1F2] px-4 py-2.5 dark:border-[#2C3B50]">
+                    <p className="text-[13px] font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                       Products ({memoDetail.total_items_count})
                     </p>
                   </div>
@@ -644,10 +644,10 @@ export default function MISReport() {
                         </TableRow>
                       ))}
                       <TableRow className="bg-[#F8FBFF] hover:bg-[#F8FBFF] dark:bg-[#1B283B] dark:hover:bg-[#1B283B]">
-                        <TableCell colSpan={7} className="text-right text-[13px] font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+                        <TableCell colSpan={7} className="text-right text-[13px] font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                           Total amount
                         </TableCell>
-                        <TableCell className="text-right tabular-nums text-[13px] font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+                        <TableCell className="text-right tabular-nums text-[13px] font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                           {formatCurrency(memoDetail.total_amount)}
                         </TableCell>
                       </TableRow>

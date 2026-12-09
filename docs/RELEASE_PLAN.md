@@ -216,7 +216,8 @@ The v1 work now lives on `arif-v2`: the manager's `new-version` design plus the 
 - [x] Mobile app: `flutter analyze` clean, 21 tests pass; delivery-app API steps pass in the lifecycle check.
 
 ## Phase D: One design (card style)
-- [ ] The 35 ThemeScope screens converted, behaviour unchanged, with a visual check per screen
+- [x] The 35 ThemeScope screens converted, behaviour unchanged. Done through the shared building blocks, so no screen logic changed: `ThemeScope` is now his page shell (PageHeader from the menu entry; these screens had no title under his header), the navy-teal token scope is retired (his global brand tokens everywhere, including dialogs and pickers), and panels, DataTable, buttons (`ntPrimary`/`ntSecondary`), fields and KPI cards use his card styling. The `main` palette (#0C4DA1, #E3EAF3, #172B4D, #CBD5E1) is mapped to his (544 values). Checked with screenshots against his Customers screen.
+- [x] Catalogue screens (Products, Price Setup, UOM, Primary Packaging, Company, Vendors) hide add/edit/delete without `catalog.write`.
 
 ## Phase E: Production readiness
 - [ ] Production stack, deployment and runbook docs for arif-v2

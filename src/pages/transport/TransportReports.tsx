@@ -42,8 +42,8 @@ import {
   Cell,
 } from "recharts";
 
-const CHART_COLORS = ["#0C4DA1", "#15803D", "#7C3AED", "#C2410C", "#DC2626", "#0E7490"];
-const PIE_COLORS = ["#0C4DA1", "#15803D", "#7C3AED", "#DC2626", "#C2410C"];
+const CHART_COLORS = ["#0C4CA1", "#15803D", "#7C3AED", "#C2410C", "#DC2626", "#0E7490"];
+const PIE_COLORS = ["#0C4CA1", "#15803D", "#7C3AED", "#DC2626", "#C2410C"];
 
 const tooltipStyle = {
   backgroundColor: "hsl(var(--card))",
@@ -97,9 +97,9 @@ function ChartCard({
   children: React.ReactNode;
 }) {
   return (
-    <Card className="min-w-0 overflow-hidden rounded-2xl border border-[#E3EAF3] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#2C3B50] dark:bg-[#151F30]">
-      <CardHeader className="border-b border-[#E3EAF3] pb-3 dark:border-[#2C3B50]">
-        <CardTitle className="text-base text-[#172B4D] dark:text-[#F1F5F9]">{title}</CardTitle>
+    <Card className="min-w-0 overflow-hidden rounded-2xl border border-[#D5E1F2] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#2C3B50] dark:bg-[#151F30]">
+      <CardHeader className="border-b border-[#D5E1F2] pb-3 dark:border-[#2C3B50]">
+        <CardTitle className="text-base text-[#0B1B33] dark:text-[#F1F5F9]">{title}</CardTitle>
         <CardDescription className="text-[#64748B]">{description}</CardDescription>
       </CardHeader>
       <CardContent className="pt-4">{children}</CardContent>
@@ -266,24 +266,24 @@ export default function TransportReports() {
       </motion.div>
 
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as typeof activeTab)} className="min-w-0 max-w-full">
-        <TabsList className="inline-flex h-auto w-fit justify-start gap-0.5 rounded-xl border border-[#E3EAF3] bg-[#F8FAFC] p-1 dark:border-[#2C3B50] dark:bg-[#1B283B]">
+        <TabsList className="inline-flex h-auto w-fit justify-start gap-0.5 rounded-xl border border-[#D5E1F2] bg-[#F8FAFC] p-1 dark:border-[#2C3B50] dark:bg-[#1B283B]">
           <TabsTrigger
             value="general"
-            className="gap-1.5 rounded-lg px-3 py-1.5 text-[13px] data-[state=active]:bg-white data-[state=active]:text-[#0C4DA1] data-[state=active]:shadow-sm"
+            className="gap-1.5 rounded-lg px-3 py-1.5 text-[13px] data-[state=active]:bg-white data-[state=active]:text-[#0C4CA1] data-[state=active]:shadow-sm"
           >
             <BarChart3 className="h-3.5 w-3.5" />
             General Report
           </TabsTrigger>
           <TabsTrigger
             value="vehicle"
-            className="gap-1.5 rounded-lg px-3 py-1.5 text-[13px] data-[state=active]:bg-white data-[state=active]:text-[#0C4DA1] data-[state=active]:shadow-sm"
+            className="gap-1.5 rounded-lg px-3 py-1.5 text-[13px] data-[state=active]:bg-white data-[state=active]:text-[#0C4CA1] data-[state=active]:shadow-sm"
           >
             <Truck className="h-3.5 w-3.5" />
             Vehicle Expenses
           </TabsTrigger>
           <TabsTrigger
             value="driver"
-            className="gap-1.5 rounded-lg px-3 py-1.5 text-[13px] data-[state=active]:bg-white data-[state=active]:text-[#0C4DA1] data-[state=active]:shadow-sm"
+            className="gap-1.5 rounded-lg px-3 py-1.5 text-[13px] data-[state=active]:bg-white data-[state=active]:text-[#0C4CA1] data-[state=active]:shadow-sm"
           >
             <User className="h-3.5 w-3.5" />
             Driver Expenses

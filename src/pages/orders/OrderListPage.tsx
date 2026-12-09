@@ -700,7 +700,7 @@ export default function OrderListPage() {
                 const allItemsValidated = false; // Will be true after validation, but order will disappear from list
 
                 return (
-                  <div key={order.id} className={`rounded-xl border border-[#E3EAF3] bg-white dark:border-[#2C3B50] dark:bg-[#151F30] ${selectedOrders.includes(order.id) ? 'border-[#0C4DA1] bg-[#EAF2FC]/50 dark:bg-[#1B304D]/40' : ''}`}>
+                  <div key={order.id} className={`rounded-xl border border-[#D5E1F2] bg-white dark:border-[#2C3B50] dark:bg-[#151F30] ${selectedOrders.includes(order.id) ? 'border-[#0C4CA1] bg-[#EAF2FC]/50 dark:bg-[#1B304D]/40' : ''}`}>
                     <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                       <div className="flex items-center gap-3">
                         <Checkbox

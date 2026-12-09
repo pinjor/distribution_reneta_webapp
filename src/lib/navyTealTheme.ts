@@ -6,7 +6,11 @@
 
 import { cn } from "@/lib/utils";
 
-export const NAVY_TEAL_SCOPE_CLASS = "theme-scope-navy-teal";
+/**
+ * Retired 2026-12-09: one design everywhere (the manager's card style), so pages, dialogs and pickers
+ * use the global brand tokens like his screens. Kept as an empty class so existing imports still work.
+ */
+export const NAVY_TEAL_SCOPE_CLASS = "";
 
 export const ntTileClasses =
   "nt-tile-card rounded-2xl border-2 transition-all duration-300 hover:-translate-y-1";

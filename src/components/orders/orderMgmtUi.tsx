@@ -14,7 +14,6 @@ import {
 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ThemeScope } from "@/components/theme/ThemeScope";
-import { OrderBreadcrumb } from "@/components/layout/OrderBreadcrumb";
 import { cn } from "@/lib/utils";
 
 import {
@@ -39,17 +38,18 @@ export {
   KpiCard,
 };
 
+// Manager's card style (one design everywhere, 2026-12-09).
 export const panelClass =
-  "rounded-xl border border-[#E3EAF3] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#2C3B50] dark:bg-[#151F30]";
+  "card-elevated overflow-hidden rounded-xl border border-[#D5E1F2] bg-white shadow-[0_16px_40px_-28px_rgba(12,76,161,0.45)] dark:border-[#2C3B50] dark:bg-[#151F30]";
 
 export const tableHeadClass =
-  "bg-[#F8FAFC] text-[11px] font-semibold uppercase tracking-wide text-[#64748B] dark:bg-[#1B283B] dark:text-[#A9B8CC]";
+  "bg-[#F7FAFE] text-xs font-semibold text-[#2C4A73] dark:bg-[#1B283B] dark:text-[#A9B8CC]";
 
 export const numberInputClass =
   "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none";
 
 export const filterTriggerClass =
-  "h-8 w-auto min-w-[11.25rem] gap-2 rounded-lg border border-[#CBD5E1] bg-white px-2 text-[13px] shadow-none focus:ring-0 focus-visible:border-[#0C4DA1] focus-visible:ring-2 focus-visible:ring-[#0C4DA1]/20 dark:border-[#2C3B50] dark:bg-[#151F30]";
+  "h-8 w-auto min-w-[11.25rem] gap-2 rounded-lg border border-[#D5E1F2] bg-white px-2 text-[13px] shadow-none focus:ring-0 focus-visible:border-[#0C4CA1] focus-visible:ring-2 focus-visible:ring-[#0C4CA1]/20 dark:border-[#2C3B50] dark:bg-[#151F30]";
 
 export type FilterSelectItem = {
   value: string;
@@ -83,7 +83,7 @@ export function FilterSelect({
   return (
     <Select value={value || undefined} onValueChange={onValueChange} disabled={disabled}>
       <SelectTrigger id={id} aria-label={label} className={cn(filterTriggerClass, triggerClassName)}>
-        {!value ? <Icon className="h-3.5 w-3.5 shrink-0 text-[#0C4DA1]" aria-hidden /> : null}
+        {!value ? <Icon className="h-3.5 w-3.5 shrink-0 text-[#0C4CA1]" aria-hidden /> : null}
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent className={selectPanelClass}>
@@ -95,7 +95,7 @@ export function FilterSelect({
             return (
               <SelectItem key={item.value} value={item.value} className={selectItemClass}>
                 <span className="inline-flex min-w-0 items-center gap-2">
-                  <ItemIcon className="h-3.5 w-3.5 shrink-0 text-[#0C4DA1]" aria-hidden />
+                  <ItemIcon className="h-3.5 w-3.5 shrink-0 text-[#0C4CA1]" aria-hidden />
                   <span className="truncate">{item.label}</span>
                 </span>
               </SelectItem>
@@ -118,14 +118,11 @@ export const OM_NAV = [
   { title: "MIS Report", path: "/orders/mis-report", icon: FileBarChart },
 ] as const;
 
+/** Order screens: the card-style page shell (PageHeader from the menu entry), like the manager's screens. */
 export function OrderPageShell({ children }: { children: ReactNode }) {
   return (
     <ThemeScope className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-3">
-        <OrderBreadcrumb />
-        <OrderQuickNav />
-        {children}
-      </div>
+      <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-4">{children}</div>
     </ThemeScope>
   );
 }
@@ -136,7 +133,7 @@ export function OrderQuickNav() {
 
   return (
     <nav aria-label="Order Management" className="max-w-full shrink-0">
-      <div className="flex w-full min-w-0 flex-wrap gap-0.5 rounded-xl border border-[#E3EAF3] bg-[#F8FAFC] p-1 dark:border-[#2C3B50] dark:bg-[#1B283B]">
+      <div className="flex w-full min-w-0 flex-wrap gap-0.5 rounded-xl border border-[#D5E1F2] bg-[#F8FAFC] p-1 dark:border-[#2C3B50] dark:bg-[#1B283B]">
         {OM_NAV.map((item) => {
           const active =
             item.path === "/orders"
@@ -151,16 +148,16 @@ export function OrderQuickNav() {
               aria-current={active ? "page" : undefined}
               className={cn(
                 "relative flex min-h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[12px] font-medium transition-colors duration-150 sm:px-3 sm:text-[13px]",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C4DA1]/30",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C4CA1]/30",
                 active
-                  ? "text-[#0C4DA1] dark:text-[#70ADFF]"
-                  : "text-[#64748B] hover:text-[#172B4D] dark:text-[#A9B8CC] dark:hover:text-[#F1F5F9]",
+                  ? "text-[#0C4CA1] dark:text-[#70ADFF]"
+                  : "text-[#64748B] hover:text-[#0B1B33] dark:text-[#A9B8CC] dark:hover:text-[#F1F5F9]",
               )}
             >
               {active ? (
                 <motion.span
                   layoutId={reduceMotion ? undefined : "om-nav-active"}
-                  className="absolute inset-0 rounded-lg bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-[#0C4DA1]/15 dark:bg-[#151F30] dark:ring-[#70ADFF]/25"
+                  className="absolute inset-0 rounded-lg bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-[#0C4CA1]/15 dark:bg-[#151F30] dark:ring-[#70ADFF]/25"
                   transition={{ duration: reduceMotion ? 0 : 0.18 }}
                 />
               ) : null}
@@ -210,7 +207,7 @@ export function FilterStat({
       ? "bg-[#ECFDF5] text-[#15803D] dark:bg-[#052E1C] dark:text-[#4ADE80]"
       : accent === "purple"
         ? "bg-[#F3E8FF] text-[#7C3AED] dark:bg-[#2E1064] dark:text-[#C4B5FD]"
-        : "bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]";
+        : "bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]";
 
   const body = (
     <div className="flex items-center gap-3">
@@ -219,7 +216,7 @@ export function FilterStat({
       </span>
       <div className="min-w-0 text-left">
         <p className="text-[11px] font-medium uppercase tracking-wide text-[#64748B] dark:text-[#A9B8CC]">{title}</p>
-        <p className="text-xl font-semibold tabular-nums tracking-tight text-[#172B4D] dark:text-[#F1F5F9]">{value}</p>
+        <p className="text-xl font-semibold tabular-nums tracking-tight text-[#0B1B33] dark:text-[#F1F5F9]">{value}</p>
       </div>
     </div>
   );
@@ -227,7 +224,7 @@ export function FilterStat({
   const shell = cn(
     panelClass,
     "px-4 py-3 transition-shadow duration-150",
-    active && "ring-1 ring-[#0C4DA1]/25",
+    active && "ring-1 ring-[#0C4CA1]/25",
     onClick && "hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)]",
   );
 

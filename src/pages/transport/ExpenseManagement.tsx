@@ -402,7 +402,7 @@ export default function ExpenseManagement() {
                 {searchTripNumber ? (
                   <button
                     type="button"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-[#94A3B8] hover:text-[#172B4D]"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-[#94A3B8] hover:text-[#0B1B33]"
                     onClick={() => setSearchTripNumber("")}
                     aria-label="Clear search"
                   >
@@ -466,7 +466,7 @@ export default function ExpenseManagement() {
 
         <motion.div
           {...motionProps}
-          className="nt-page-scroll min-h-0 flex-1 overflow-x-hidden overflow-y-auto rounded-2xl border border-[#E3EAF3] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#2C3B50] dark:bg-[#151F30]"
+          className="nt-page-scroll min-h-0 flex-1 overflow-x-hidden overflow-y-auto rounded-2xl border border-[#D5E1F2] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#2C3B50] dark:bg-[#151F30]"
         >
           {tripNumbersWithExpenses.length === 0 ? (
             <p className="px-5 py-10 text-center text-sm text-[#64748B]">
@@ -476,7 +476,7 @@ export default function ExpenseManagement() {
             <div className="px-4 py-3">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">Trip-wise Expenses</h3>
+                  <h3 className="text-base font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">Trip-wise Expenses</h3>
                   <p className="text-xs text-[#64748B] dark:text-[#A9B8CC]">
                     {hasActiveFilters ? (
                       <>
@@ -514,11 +514,11 @@ export default function ExpenseManagement() {
                   const driver = trip?.driver;
 
                   return (
-                    <AccordionItem key={tripNumber} value={tripNumber} className="border-[#E3EAF3] dark:border-[#2C3B50]">
+                    <AccordionItem key={tripNumber} value={tripNumber} className="border-[#D5E1F2] dark:border-[#2C3B50]">
                       <AccordionTrigger className="hover:no-underline">
                         <div className="flex w-full items-center justify-between pr-4">
                           <div className="flex min-w-0 items-center gap-3">
-                            <span className="rounded-full bg-[#EAF2FC] px-2.5 py-0.5 text-xs font-semibold text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
+                            <span className="rounded-full bg-[#EAF2FC] px-2.5 py-0.5 text-xs font-semibold text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
                               {tripNumber}
                             </span>
                             <div className="flex min-w-0 items-center gap-3 text-[13px] text-[#475569]">
@@ -538,7 +538,7 @@ export default function ExpenseManagement() {
                             <span className="text-[#64748B]">
                               {expenses.length} expense{expenses.length !== 1 ? "s" : ""}
                             </span>
-                            <span className="font-semibold tabular-nums text-[#172B4D] dark:text-[#F1F5F9]">
+                            <span className="font-semibold tabular-nums text-[#0B1B33] dark:text-[#F1F5F9]">
                               ৳{total.toFixed(2)}
                             </span>
                           </div>
@@ -569,13 +569,13 @@ export default function ExpenseManagement() {
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className={dialogContentClass}>
-          <DialogHeader className="shrink-0 space-y-0.5 border-b border-[#E3EAF3] px-5 py-3 text-left dark:border-[#2C3B50]">
+          <DialogHeader className="shrink-0 space-y-0.5 border-b border-[#D5E1F2] px-5 py-3 text-left dark:border-[#2C3B50]">
             <div className="flex items-start gap-3 pr-6">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
                 <Receipt className="h-4 w-4" />
               </span>
               <div className="min-w-0">
-                <DialogTitle className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+                <DialogTitle className="text-base font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                   {editingExpense ? "Edit expense" : "Add expense"}
                 </DialogTitle>
                 <DialogDescription className="text-sm text-[#64748B] dark:text-[#A9B8CC]">
@@ -620,7 +620,7 @@ export default function ExpenseManagement() {
                       Auto-Calculate Fuel Cost
                     </Button>
                     {autoCalculatedAmount !== null ? (
-                      <p className="mt-2 rounded-lg bg-[#EAF2FC] px-3 py-2 text-[13px] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
+                      <p className="mt-2 rounded-lg bg-[#EAF2FC] px-3 py-2 text-[13px] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
                         Auto-calculated amount: ৳{autoCalculatedAmount.toFixed(2)}
                       </p>
                     ) : null}
@@ -696,7 +696,7 @@ export default function ExpenseManagement() {
                   />
                 </div>
               </div>
-              <DialogFooter className="shrink-0 gap-2 border-t border-[#E3EAF3] px-5 py-3 dark:border-[#2C3B50]">
+              <DialogFooter className="shrink-0 gap-2 border-t border-[#D5E1F2] px-5 py-3 dark:border-[#2C3B50]">
                 <Button
                   type="button"
                   variant="ntSecondary"

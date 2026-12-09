@@ -697,7 +697,7 @@ export default function AssignedOrderList() {
       <div className="space-y-2">
           {ordersLoading ? (
             <OrderPanel className="flex flex-col items-center gap-2 py-10 text-center">
-              <Loader2 className="h-8 w-8 animate-spin text-[#0C4DA1]" />
+              <Loader2 className="h-8 w-8 animate-spin text-[#0C4CA1]" />
               <p className="text-sm text-[#64748B]">Loading orders…</p>
             </OrderPanel>
           ) : visibleLoadingGroups.length === 0 ? (
@@ -718,12 +718,12 @@ export default function AssignedOrderList() {
                         aria-expanded={isExpanded}
                         aria-label={isExpanded ? "Collapse loading" : "Expand loading"}
                       >
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#E3EAF3] text-[#64748B] dark:border-[#2C3B50]">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#D5E1F2] text-[#64748B] dark:border-[#2C3B50]">
                           {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-sm font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+                            <span className="text-sm font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                               {group.loading_number}
                             </span>
                             {(group as any).route_codes && Array.isArray((group as any).route_codes) && (group as any).route_codes.length > 1 && (
@@ -752,7 +752,7 @@ export default function AssignedOrderList() {
                               </span>
                             )}
                             {(!(group as any).route_codes || !Array.isArray((group as any).route_codes) || (group as any).route_codes.length <= 1) && group.area && (
-                              <span className="rounded-md bg-[#EAF2FC] px-1.5 py-0.5 text-[11px] font-semibold text-[#0C4DA1]">
+                              <span className="rounded-md bg-[#EAF2FC] px-1.5 py-0.5 text-[11px] font-semibold text-[#0C4CA1]">
                                 {group.area}
                               </span>
                             )}
@@ -768,7 +768,7 @@ export default function AssignedOrderList() {
                               {group.vehicle_registration} {group.vehicle_model ? `(${group.vehicle_model})` : ""}
                             </span>
                             <span>{group.total_orders} orders</span>
-                            <span className="font-semibold text-[#172B4D] dark:text-[#F1F5F9]">৳{group.total_value.toFixed(2)}</span>
+                            <span className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">৳{group.total_value.toFixed(2)}</span>
                             {group.status === "Rejected" && group.orders[0]?.delivery_rejected_reason && (
                               <span className="text-[#B91C1C]">{group.orders[0].delivery_rejected_reason}</span>
                             )}
@@ -817,7 +817,7 @@ export default function AssignedOrderList() {
                     </div>
 
                     {isExpanded && (
-                      <div className="space-y-2 border-t border-[#E3EAF3] px-3 py-2.5 dark:border-[#2C3B50]">
+                      <div className="space-y-2 border-t border-[#D5E1F2] px-3 py-2.5 dark:border-[#2C3B50]">
                           <p className="text-xs font-medium text-[#64748B]">
                             Invoices/Memos ({group.orders.length})
                           </p>
@@ -827,10 +827,10 @@ export default function AssignedOrderList() {
                             </p>
                           ) : (
                             group.orders.map((order) => (
-                                <div key={order.id} className="flex items-center gap-3 rounded-lg border border-[#E3EAF3] px-3 py-2 dark:border-[#2C3B50]">
+                                <div key={order.id} className="flex items-center gap-3 rounded-lg border border-[#D5E1F2] px-3 py-2 dark:border-[#2C3B50]">
                                     <div className="min-w-0 flex-1">
                                       <div className="flex flex-wrap items-center gap-1.5">
-                                        <span className="text-sm font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+                                        <span className="text-sm font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                                           {order.memo_number || order.order_number || `order-${order.order_id}`}
                                         </span>
                                         {order.delivery_status === "Fully Delivered" && (
@@ -857,7 +857,7 @@ export default function AssignedOrderList() {
                                       <div className="mt-0.5 flex flex-wrap gap-x-3 text-[12px] text-[#64748B]">
                                         <span>{order.customer_name} {order.customer_code ? `(${order.customer_code})` : ""}</span>
                                         <span>{order.items_count} items</span>
-                                        <span className="font-semibold text-[#172B4D] dark:text-[#F1F5F9]">৳{order.total_value.toFixed(2)}</span>
+                                        <span className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">৳{order.total_value.toFixed(2)}</span>
                                       </div>
                                     </div>
                                     <Button
@@ -896,9 +896,9 @@ export default function AssignedOrderList() {
             if (isCreating) event.preventDefault();
           }}
         >
-          <div className="border-b border-[#E3EAF3] px-5 py-4 dark:border-[#2C3B50]">
+          <div className="border-b border-[#D5E1F2] px-5 py-4 dark:border-[#2C3B50]">
             <DialogHeader className="space-y-1 pr-6 text-left">
-              <DialogTitle className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+              <DialogTitle className="text-base font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                 Create assigned list
               </DialogTitle>
               <DialogDescription className="text-sm leading-relaxed text-[#64748B]">
@@ -923,7 +923,7 @@ export default function AssignedOrderList() {
                       return (
                         <SelectItem key={employee.id} value={String(employee.id)} className={selectItemClass}>
                           <span className="flex items-center gap-2">
-                            <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0C4DA1]/10 text-[9px] font-semibold text-[#0C4DA1]">
+                            <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0C4CA1]/10 text-[9px] font-semibold text-[#0C4CA1]">
                               {initials || <UserRound className="h-3 w-3" />}
                             </span>
                             <span className="truncate">
@@ -949,7 +949,7 @@ export default function AssignedOrderList() {
                     {vehicles.map((vehicle: any) => (
                       <SelectItem key={vehicle.id} value={String(vehicle.id)} className={selectItemClass}>
                         <span className="flex items-center gap-2">
-                          <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#F1F5F9] text-[#0C4DA1] dark:bg-[#1B283B]">
+                          <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#F1F5F9] text-[#0C4CA1] dark:bg-[#1B283B]">
                             <Truck className="h-3 w-3" />
                           </span>
                           <span className="truncate">
@@ -967,7 +967,7 @@ export default function AssignedOrderList() {
             <div className="space-y-1.5">
               <Label htmlFor="barcode-input" className={labelClass}>Scan memo barcode</Label>
               <div className="relative">
-                <ScanLine className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0C4DA1]" />
+                <ScanLine className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0C4CA1]" />
                 <Input
                   id="barcode-input"
                   placeholder="Scan or type memo number and press Enter"
@@ -985,13 +985,13 @@ export default function AssignedOrderList() {
 
             {scannedMemos.length > 0 && (
               <div className="space-y-1.5">
-                <p className="text-[13px] font-medium text-[#172B4D] dark:text-[#F1F5F9]">
+                <p className="text-[13px] font-medium text-[#0B1B33] dark:text-[#F1F5F9]">
                   Scanned memos ({scannedMemos.length})
                 </p>
-                <div className="max-h-52 space-y-1.5 overflow-y-auto rounded-xl border border-[#E3EAF3] p-2 dark:border-[#2C3B50]">
+                <div className="max-h-52 space-y-1.5 overflow-y-auto rounded-xl border border-[#D5E1F2] p-2 dark:border-[#2C3B50]">
                   {scannedMemos.map((memo) => (
                     <div key={memo} className="flex items-center justify-between rounded-lg bg-[#F8FBFF] px-2.5 py-1.5 dark:bg-[#1B283B]">
-                      <span className="font-mono text-[13px] font-medium text-[#172B4D] dark:text-[#F1F5F9]">{memo}</span>
+                      <span className="font-mono text-[13px] font-medium text-[#0B1B33] dark:text-[#F1F5F9]">{memo}</span>
                       <button
                         type="button"
                         onClick={() => removeMemo(memo)}
@@ -1008,7 +1008,7 @@ export default function AssignedOrderList() {
             )}
           </div>
 
-          <DialogFooter className="border-t border-[#E3EAF3] px-5 py-3 dark:border-[#2C3B50]">
+          <DialogFooter className="border-t border-[#D5E1F2] px-5 py-3 dark:border-[#2C3B50]">
             <Button type="button" variant="ntSecondary" onClick={() => setShowCreateForm(false)} disabled={isCreating}>
               Cancel
             </Button>
@@ -1039,9 +1039,9 @@ export default function AssignedOrderList() {
             if (isApproving || isRejecting) event.preventDefault();
           }}
         >
-          <div className="border-b border-[#E3EAF3] px-5 py-4 dark:border-[#2C3B50]">
+          <div className="border-b border-[#D5E1F2] px-5 py-4 dark:border-[#2C3B50]">
             <DialogHeader className="space-y-1 pr-6 text-left">
-              <DialogTitle className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+              <DialogTitle className="text-base font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                 Review delivery
               </DialogTitle>
               <DialogDescription className="text-sm leading-relaxed text-[#64748B]">
@@ -1051,26 +1051,26 @@ export default function AssignedOrderList() {
           </div>
 
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4">
-            <div className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-xl border border-[#E3EAF3] bg-[#F8FBFF] px-4 py-3 text-[13px] dark:border-[#2C3B50] dark:bg-[#1B283B] sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-xl border border-[#D5E1F2] bg-[#F8FBFF] px-4 py-3 text-[13px] dark:border-[#2C3B50] dark:bg-[#1B283B] sm:grid-cols-4">
               <div>
                 <p className="text-[11px] text-[#64748B]">Loading</p>
-                <p className="font-semibold text-[#172B4D] dark:text-[#F1F5F9]">{selectedLoadingGroup?.loading_number}</p>
+                <p className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{selectedLoadingGroup?.loading_number}</p>
               </div>
               <div>
                 <p className="text-[11px] text-[#64748B]">Date</p>
-                <p className="font-semibold text-[#172B4D] dark:text-[#F1F5F9]">{formatDate(selectedLoadingGroup?.loading_date)}</p>
+                <p className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{formatDate(selectedLoadingGroup?.loading_date)}</p>
               </div>
               <div>
                 <p className="text-[11px] text-[#64748B]">Employee</p>
-                <p className="font-semibold text-[#172B4D] dark:text-[#F1F5F9]">{selectedLoadingGroup?.employee_name}</p>
+                <p className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{selectedLoadingGroup?.employee_name}</p>
               </div>
               <div>
                 <p className="text-[11px] text-[#64748B]">Vehicle</p>
-                <p className="font-semibold text-[#172B4D] dark:text-[#F1F5F9]">{selectedLoadingGroup?.vehicle_registration}</p>
+                <p className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{selectedLoadingGroup?.vehicle_registration}</p>
               </div>
             </div>
 
-            <div className="overflow-hidden rounded-xl border border-[#E3EAF3] dark:border-[#2C3B50]">
+            <div className="overflow-hidden rounded-xl border border-[#D5E1F2] dark:border-[#2C3B50]">
               <Table>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
@@ -1091,10 +1091,10 @@ export default function AssignedOrderList() {
                           <TableRow key={`${memo.memo_number}-${item.id}`} className="hover:bg-[#F8FAFC] dark:hover:bg-[#1B283B]">
                             {index === 0 && (
                               <>
-                                <TableCell rowSpan={memo.items.length} className="align-top font-mono text-[13px] font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+                                <TableCell rowSpan={memo.items.length} className="align-top font-mono text-[13px] font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                                   {memo.memo_number}
                                   {memo.field_note ? (
-                                    <p className="mt-1 max-w-[14rem] whitespace-normal font-sans text-[11px] font-normal leading-snug text-[#0C4DA1] dark:text-[#70ADFF]">
+                                    <p className="mt-1 max-w-[14rem] whitespace-normal font-sans text-[11px] font-normal leading-snug text-[#0C4CA1] dark:text-[#70ADFF]">
                                       {memo.field_note}
                                     </p>
                                   ) : null}
@@ -1130,7 +1130,7 @@ export default function AssignedOrderList() {
                                 </TableCell>
                               </>
                             )}
-                            <TableCell className="text-[13px] text-[#172B4D] dark:text-[#F1F5F9]">
+                            <TableCell className="text-[13px] text-[#0B1B33] dark:text-[#F1F5F9]">
                               <span className="font-mono text-[12px] text-[#64748B]">{item.product_code}</span> {item.product_name}
                             </TableCell>
                             <TableCell className="text-right text-[13px] font-medium tabular-nums">{item.loading_quantity}</TableCell>
@@ -1171,7 +1171,7 @@ export default function AssignedOrderList() {
             </p>
 
             <div className="space-y-1.5">
-              <Label htmlFor="reject-reason" className="text-[13px] font-medium text-[#172B4D] dark:text-[#F1F5F9]">
+              <Label htmlFor="reject-reason" className="text-[13px] font-medium text-[#0B1B33] dark:text-[#F1F5F9]">
                 Rejection reason
               </Label>
               <Textarea
@@ -1179,13 +1179,13 @@ export default function AssignedOrderList() {
                 value={rejectReason}
                 onChange={(event) => setRejectReason(event.target.value)}
                 placeholder="Required only when rejecting this loading"
-                className="min-h-[72px] rounded-lg border-[#CBD5E1] text-[13px] shadow-none focus-visible:border-[#0C4DA1] focus-visible:ring-[#0C4DA1]/20 dark:border-[#2C3B50] dark:bg-[#151F30]"
+                className="min-h-[72px] rounded-lg border-[#D5E1F2] text-[13px] shadow-none focus-visible:border-[#0C4CA1] focus-visible:ring-[#0C4CA1]/20 dark:border-[#2C3B50] dark:bg-[#151F30]"
                 disabled={isApproving || isRejecting}
               />
             </div>
           </div>
 
-          <DialogFooter className="border-t border-[#E3EAF3] px-5 py-3 dark:border-[#2C3B50] sm:justify-between">
+          <DialogFooter className="border-t border-[#D5E1F2] px-5 py-3 dark:border-[#2C3B50] sm:justify-between">
             <Button
               type="button"
               variant="ntSecondary"

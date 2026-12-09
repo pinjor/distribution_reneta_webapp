@@ -54,12 +54,12 @@ interface Employee {
 }
 
 const fieldClass =
-  "h-10 rounded-lg border border-[#CBD5E1] bg-white text-[13px] shadow-none focus:ring-0 focus-visible:border-[#0C4DA1] focus-visible:ring-2 focus-visible:ring-[#0C4DA1]/20 dark:border-[#2C3B50] dark:bg-[#151F30]";
-const labelClass = "text-[13px] font-medium text-[#172B4D] dark:text-[#F1F5F9]";
+  "h-10 rounded-lg border border-[#D5E1F2] bg-white text-[13px] shadow-none focus:ring-0 focus-visible:border-[#0C4CA1] focus-visible:ring-2 focus-visible:ring-[#0C4CA1]/20 dark:border-[#2C3B50] dark:bg-[#151F30]";
+const labelClass = "text-[13px] font-medium text-[#0B1B33] dark:text-[#F1F5F9]";
 const selectPanelClass = "nt-select-panel z-[200] rounded-xl border p-1 shadow-lg";
 const selectItemClass = "cursor-pointer rounded-md py-2 pl-8 pr-3 text-[13px] leading-snug";
 const fieldWrapClass = "min-w-0 space-y-1";
-const sectionTitleClass = "mb-2 text-sm font-semibold text-[#172B4D] dark:text-[#F1F5F9]";
+const sectionTitleClass = "mb-2 text-sm font-semibold text-[#0B1B33] dark:text-[#F1F5F9]";
 const requiredMark = <span className="text-[#DC2626]">*</span>;
 
 function toISODate(date: Date) {
@@ -136,7 +136,7 @@ function DatePickerCaption({ displayMonth }: CaptionProps) {
     <div className="relative mb-2 flex items-center justify-between px-1">
       <button
         type="button"
-        className="inline-flex h-7 w-7 items-center justify-center text-[#1E293B] hover:text-[#0C4DA1] disabled:opacity-30 dark:text-[#F1F5F9] dark:hover:text-[#70ADFF]"
+        className="inline-flex h-7 w-7 items-center justify-center text-[#1E293B] hover:text-[#0C4CA1] disabled:opacity-30 dark:text-[#F1F5F9] dark:hover:text-[#70ADFF]"
         disabled={!previousMonth}
         onClick={() => previousMonth && goToMonth(previousMonth)}
         aria-label="Previous month"
@@ -146,7 +146,7 @@ function DatePickerCaption({ displayMonth }: CaptionProps) {
       <div className="flex items-center gap-1">
         <button
           type="button"
-          className="inline-flex items-center gap-0.5 border-0 bg-transparent px-1 text-sm font-semibold text-[#1E293B] hover:text-[#0C4DA1] dark:text-[#F1F5F9] dark:hover:text-[#70ADFF]"
+          className="inline-flex items-center gap-0.5 border-0 bg-transparent px-1 text-sm font-semibold text-[#1E293B] hover:text-[#0C4CA1] dark:text-[#F1F5F9] dark:hover:text-[#70ADFF]"
           onClick={() => setMenu(menu === "month" ? null : "month")}
         >
           {DATE_MONTHS[monthIndex]}
@@ -154,7 +154,7 @@ function DatePickerCaption({ displayMonth }: CaptionProps) {
         </button>
         <button
           type="button"
-          className="inline-flex items-center gap-0.5 border-0 bg-transparent px-1 text-sm font-semibold text-[#1E293B] hover:text-[#0C4DA1] dark:text-[#F1F5F9] dark:hover:text-[#70ADFF]"
+          className="inline-flex items-center gap-0.5 border-0 bg-transparent px-1 text-sm font-semibold text-[#1E293B] hover:text-[#0C4CA1] dark:text-[#F1F5F9] dark:hover:text-[#70ADFF]"
           onClick={() => setMenu(menu === "year" ? null : "year")}
         >
           {year}
@@ -163,7 +163,7 @@ function DatePickerCaption({ displayMonth }: CaptionProps) {
       </div>
       <button
         type="button"
-        className="inline-flex h-7 w-7 items-center justify-center text-[#1E293B] hover:text-[#0C4DA1] disabled:opacity-30 dark:text-[#F1F5F9] dark:hover:text-[#70ADFF]"
+        className="inline-flex h-7 w-7 items-center justify-center text-[#1E293B] hover:text-[#0C4CA1] disabled:opacity-30 dark:text-[#F1F5F9] dark:hover:text-[#70ADFF]"
         disabled={!nextMonth}
         onClick={() => nextMonth && goToMonth(nextMonth)}
         aria-label="Next month"
@@ -180,8 +180,8 @@ function DatePickerCaption({ displayMonth }: CaptionProps) {
               key={label}
               type="button"
               className={cn(
-                "rounded-md px-2 py-1.5 text-left text-[12px] hover:bg-[#EAF2FC] hover:text-[#0C4DA1] dark:hover:bg-[#1B304D] dark:hover:text-[#70ADFF]",
-                index === monthIndex && "bg-[#EAF2FC] font-semibold text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]",
+                "rounded-md px-2 py-1.5 text-left text-[12px] hover:bg-[#EAF2FC] hover:text-[#0C4CA1] dark:hover:bg-[#1B304D] dark:hover:text-[#70ADFF]",
+                index === monthIndex && "bg-[#EAF2FC] font-semibold text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]",
               )}
               onClick={() => goTo(new Date(year, index, 1))}
             >
@@ -201,8 +201,8 @@ function DatePickerCaption({ displayMonth }: CaptionProps) {
               type="button"
               data-current-year={item === year ? "true" : undefined}
               className={cn(
-                "flex w-full items-center justify-center rounded-md px-2 py-1 text-[12px] hover:bg-[#EAF2FC] hover:text-[#0C4DA1] dark:hover:bg-[#1B304D] dark:hover:text-[#70ADFF]",
-                item === year && "bg-[#0C4DA1] font-semibold text-white hover:bg-[#0C4DA1] hover:text-white dark:bg-[#70ADFF] dark:text-[#0B1220]",
+                "flex w-full items-center justify-center rounded-md px-2 py-1 text-[12px] hover:bg-[#EAF2FC] hover:text-[#0C4CA1] dark:hover:bg-[#1B304D] dark:hover:text-[#70ADFF]",
+                item === year && "bg-[#0C4CA1] font-semibold text-white hover:bg-[#0C4CA1] hover:text-white dark:bg-[#70ADFF] dark:text-[#0B1220]",
               )}
               onClick={() => goTo(new Date(item, monthIndex, 1))}
             >
@@ -260,10 +260,10 @@ function DepositDateField({
               !value && "text-[#94A3B8]",
             )}
           >
-            <span className={cn("truncate", value && "text-[#172B4D] dark:text-[#F1F5F9]")}>
+            <span className={cn("truncate", value && "text-[#0B1B33] dark:text-[#F1F5F9]")}>
               {value ? formatDisplayDate(value) : "Select date"}
             </span>
-            <CalendarIcon className="h-4 w-4 shrink-0 text-[#0C4DA1]" aria-hidden />
+            <CalendarIcon className="h-4 w-4 shrink-0 text-[#0C4CA1]" aria-hidden />
           </Button>
         </PopoverTrigger>
         <PopoverContent
@@ -296,10 +296,10 @@ function DepositDateField({
               head_cell: "w-9 font-medium text-[11px] text-[#94A3B8]",
               day: "h-8 w-8 rounded-full p-0 font-normal text-[13px] text-[#1E293B] hover:bg-[#EAF2FC] dark:text-[#F1F5F9] dark:hover:bg-[#1B304D]",
               day_today:
-                "relative bg-transparent font-medium text-[#0C4DA1] after:absolute after:bottom-0.5 after:left-1/2 after:h-1 after:w-1 after:-translate-x-1/2 after:rounded-full after:bg-[#0C4DA1] aria-selected:!bg-[#0C4DA1] aria-selected:!text-white aria-selected:after:bg-white dark:text-[#70ADFF] dark:after:bg-[#70ADFF]",
+                "relative bg-transparent font-medium text-[#0C4CA1] after:absolute after:bottom-0.5 after:left-1/2 after:h-1 after:w-1 after:-translate-x-1/2 after:rounded-full after:bg-[#0C4CA1] aria-selected:!bg-[#0C4CA1] aria-selected:!text-white aria-selected:after:bg-white dark:text-[#70ADFF] dark:after:bg-[#70ADFF]",
               day_selected:
-                "!rounded-full !bg-[#0C4DA1] !text-white font-semibold hover:!bg-[#0C4DA1] hover:!text-white focus:!bg-[#0C4DA1] focus:!text-white dark:!bg-[#70ADFF] dark:!text-[#0B1220]",
-              day_outside: "text-[#CBD5E1] opacity-100 aria-selected:!bg-[#0C4DA1] aria-selected:!text-white dark:text-[#64748B]",
+                "!rounded-full !bg-[#0C4CA1] !text-white font-semibold hover:!bg-[#0C4CA1] hover:!text-white focus:!bg-[#0C4CA1] focus:!text-white dark:!bg-[#70ADFF] dark:!text-[#0B1220]",
+              day_outside: "text-[#D5E1F2] opacity-100 aria-selected:!bg-[#0C4CA1] aria-selected:!text-white dark:text-[#64748B]",
             }}
           />
         </PopoverContent>
@@ -322,7 +322,7 @@ function StatusFilterOption({
   tone: "navy" | "green" | "amber" | "red";
 }) {
   const toneClass = {
-    navy: "bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]",
+    navy: "bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]",
     green: "bg-[#ECFDF5] text-[#15803D] dark:bg-[#052E1C] dark:text-[#4ADE80]",
     amber: "bg-[#FFFBEB] text-[#B45309] dark:bg-[#3B2A0A] dark:text-[#FBBF24]",
     red: "bg-[#FEF2F2] text-[#B91C1C] dark:bg-[#3B1212] dark:text-[#FCA5A5]",
@@ -342,7 +342,7 @@ function DepositInfoRow({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="min-w-0">
       <p className="text-[11px] text-[#64748B] dark:text-[#A9B8CC]">{label}</p>
-      <p className="mt-0.5 truncate text-[13px] font-medium text-[#172B4D] dark:text-[#F1F5F9]">{value}</p>
+      <p className="mt-0.5 truncate text-[13px] font-medium text-[#0B1B33] dark:text-[#F1F5F9]">{value}</p>
     </div>
   );
 }
@@ -369,7 +369,7 @@ function DepositDecisionDialog({
       <DialogContent
         className={cn(
           NAVY_TEAL_SCOPE_CLASS,
-          "max-w-[520px] gap-0 overflow-hidden rounded-[20px] border border-[#E3EAF3] p-0 shadow-[0_24px_48px_rgba(15,23,42,0.16)] dark:border-[#2C3B50] dark:bg-[#151F30]",
+          "max-w-[520px] gap-0 overflow-hidden rounded-[20px] border border-[#D5E1F2] p-0 shadow-[0_24px_48px_rgba(15,23,42,0.16)] dark:border-[#2C3B50] dark:bg-[#151F30]",
         )}
         onPointerDownOutside={(event) => {
           if (busy) event.preventDefault();
@@ -381,7 +381,7 @@ function DepositDecisionDialog({
           if (busy) event.preventDefault();
         }}
       >
-        <div className="border-b border-[#E3EAF3] px-5 py-4 dark:border-[#2C3B50]">
+        <div className="border-b border-[#D5E1F2] px-5 py-4 dark:border-[#2C3B50]">
           <DialogHeader className="space-y-0 text-left">
             <div className="flex items-start gap-3 pr-6">
               <span
@@ -389,13 +389,13 @@ function DepositDecisionDialog({
                   "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
                   isReject
                     ? "bg-[#FEF2F2] text-[#DC2626] dark:bg-[#3B1212] dark:text-[#FCA5A5]"
-                    : "bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]",
+                    : "bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]",
                 )}
               >
                 {isReject ? <XCircle className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}
               </span>
               <div className="min-w-0">
-                <DialogTitle className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+                <DialogTitle className="text-base font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                   {isReject ? "Reject this deposit?" : "Approve this deposit?"}
                 </DialogTitle>
                 <DialogDescription className="mt-1 text-sm leading-relaxed text-[#64748B] dark:text-[#A9B8CC]">
@@ -410,8 +410,8 @@ function DepositDecisionDialog({
 
         {deposit ? (
           <div className="space-y-3 px-5 py-4">
-            <div className="rounded-xl border border-[#E3EAF3] bg-[#F8FBFF] p-3 dark:border-[#2C3B50] dark:bg-[#1B283B]">
-              <p className="font-mono text-sm font-semibold text-[#0C4DA1] dark:text-[#70ADFF]">{deposit.deposit_number}</p>
+            <div className="rounded-xl border border-[#D5E1F2] bg-[#F8FBFF] p-3 dark:border-[#2C3B50] dark:bg-[#1B283B]">
+              <p className="font-mono text-sm font-semibold text-[#0C4CA1] dark:text-[#70ADFF]">{deposit.deposit_number}</p>
               <p className="mt-0.5 text-xs text-[#64748B] dark:text-[#A9B8CC]">
                 {deposit.collection_person_name || "—"} · {deposit.deposit_date ? format(new Date(deposit.deposit_date), "MMM dd, yyyy") : "—"}
               </p>
@@ -426,16 +426,16 @@ function DepositDecisionDialog({
               {deposit.attachment_url ? (
                 <button
                   type="button"
-                  className="mt-3 inline-flex items-center gap-1.5 text-[12px] font-medium text-[#0C4DA1] underline-offset-2 hover:underline dark:text-[#70ADFF]"
+                  className="mt-3 inline-flex items-center gap-1.5 text-[12px] font-medium text-[#0C4CA1] underline-offset-2 hover:underline dark:text-[#70ADFF]"
                   onClick={() => apiEndpoints.files.open(deposit.attachment_url as string).catch(() => undefined)}
                 >
                   <FileText className="h-3.5 w-3.5" /> View deposit slip
                 </button>
               ) : null}
               {deposit.notes ? (
-                <div className="mt-3 border-t border-[#E3EAF3] pt-3 dark:border-[#2C3B50]">
+                <div className="mt-3 border-t border-[#D5E1F2] pt-3 dark:border-[#2C3B50]">
                   <p className="text-[11px] text-[#64748B] dark:text-[#A9B8CC]">Notes</p>
-                  <p className="mt-0.5 text-[13px] text-[#172B4D] dark:text-[#F1F5F9]">{deposit.notes}</p>
+                  <p className="mt-0.5 text-[13px] text-[#0B1B33] dark:text-[#F1F5F9]">{deposit.notes}</p>
                 </div>
               ) : null}
             </div>
@@ -444,7 +444,7 @@ function DepositDecisionDialog({
                 "flex items-start gap-2 rounded-lg px-3 py-2 text-xs",
                 isReject
                   ? "bg-[#FEF2F2] text-[#B91C1C] dark:bg-[#3B1212] dark:text-[#FCA5A5]"
-                  : "bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]",
+                  : "bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]",
               )}
             >
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -457,7 +457,7 @@ function DepositDecisionDialog({
           </div>
         ) : null}
 
-        <DialogFooter className="gap-2 border-t border-[#E3EAF3] bg-[#F8FAFC] px-5 py-3 dark:border-[#2C3B50] dark:bg-[#1B283B] sm:space-x-0">
+        <DialogFooter className="gap-2 border-t border-[#D5E1F2] bg-[#F8FAFC] px-5 py-3 dark:border-[#2C3B50] dark:bg-[#1B283B] sm:space-x-0">
           <Button
             type="button"
             variant="ntSecondary"
@@ -473,7 +473,7 @@ function DepositDecisionDialog({
             onClick={onConfirm}
             className={cn(
               "!h-9 rounded-lg border-0 text-white shadow-none",
-              isReject ? "bg-[#DC2626] hover:bg-[#B91C1C]" : "bg-[#0C4DA1] hover:bg-[#0A3F86]",
+              isReject ? "bg-[#DC2626] hover:bg-[#B91C1C]" : "bg-[#0C4CA1] hover:bg-[#0A3F86]",
             )}
           >
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : isReject ? <XCircle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
@@ -714,19 +714,19 @@ function ReceiveRemainingCashDialog({
 
   const dialogClass = cn(
     NAVY_TEAL_SCOPE_CLASS,
-    "flex max-h-[90vh] w-[calc(100%-1.5rem)] max-w-[720px] flex-col gap-0 overflow-hidden rounded-[20px] border border-[#E3EAF3] bg-white p-0 shadow-[0_24px_48px_rgba(15,23,42,0.16)] dark:border-[#2C3B50] dark:bg-[#151F30]",
+    "flex max-h-[90vh] w-[calc(100%-1.5rem)] max-w-[720px] flex-col gap-0 overflow-hidden rounded-[20px] border border-[#D5E1F2] bg-white p-0 shadow-[0_24px_48px_rgba(15,23,42,0.16)] dark:border-[#2C3B50] dark:bg-[#151F30]",
   );
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className={dialogClass}>
-        <DialogHeader className="shrink-0 space-y-0.5 border-b border-[#E3EAF3] px-5 py-3 text-left dark:border-[#2C3B50]">
+        <DialogHeader className="shrink-0 space-y-0.5 border-b border-[#D5E1F2] px-5 py-3 text-left dark:border-[#2C3B50]">
           <div className="flex items-start gap-3 pr-6">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
               <Coins className="h-4 w-4" />
             </span>
             <div className="min-w-0">
-              <DialogTitle className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+              <DialogTitle className="text-base font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                 Receive Remaining Cash
               </DialogTitle>
               <DialogDescription className="text-sm text-[#64748B] dark:text-[#A9B8CC]">
@@ -796,25 +796,25 @@ function ReceiveRemainingCashDialog({
             </section>
 
             {selectedDeposit ? (
-              <section className="mt-3 border-t border-[#E3EAF3] pt-3 dark:border-[#2C3B50]">
+              <section className="mt-3 border-t border-[#D5E1F2] pt-3 dark:border-[#2C3B50]">
                 <h3 className={cn(sectionTitleClass, "flex items-center gap-2")}>
-                  <FileText className="h-4 w-4 text-[#0C4DA1]" aria-hidden />
+                  <FileText className="h-4 w-4 text-[#0C4CA1]" aria-hidden />
                   Deposit details
                 </h3>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <p className="text-[12px] text-[#64748B] dark:text-[#A9B8CC]">Deposit Number</p>
-                    <p className="mt-0.5 font-medium text-[#0C4DA1] dark:text-[#70ADFF]">{selectedDeposit.deposit_number}</p>
+                    <p className="mt-0.5 font-medium text-[#0C4CA1] dark:text-[#70ADFF]">{selectedDeposit.deposit_number}</p>
                   </div>
                   <div>
                     <p className="text-[12px] text-[#64748B] dark:text-[#A9B8CC]">Date</p>
-                    <p className="mt-0.5 font-medium text-[#172B4D] dark:text-[#F1F5F9]">
+                    <p className="mt-0.5 font-medium text-[#0B1B33] dark:text-[#F1F5F9]">
                       {format(new Date(selectedDeposit.deposit_date), "MMM dd, yyyy")}
                     </p>
                   </div>
                   <div>
                     <p className="text-[12px] text-[#64748B] dark:text-[#A9B8CC]">Total Collection</p>
-                    <p className="mt-0.5 font-medium tabular-nums text-[#172B4D] dark:text-[#F1F5F9]">
+                    <p className="mt-0.5 font-medium tabular-nums text-[#0B1B33] dark:text-[#F1F5F9]">
                       {formatMoney(selectedDeposit.total_collection_amount)}
                     </p>
                   </div>
@@ -828,7 +828,7 @@ function ReceiveRemainingCashDialog({
               </section>
             ) : null}
 
-            <section className="mt-3 border-t border-[#E3EAF3] pt-3 dark:border-[#2C3B50]">
+            <section className="mt-3 border-t border-[#D5E1F2] pt-3 dark:border-[#2C3B50]">
               <h3 className={sectionTitleClass}>Cash receipt details</h3>
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <div className={fieldWrapClass}>
@@ -876,27 +876,27 @@ function ReceiveRemainingCashDialog({
                   onChange={(e) => setReceiptNotes(e.target.value)}
                   placeholder="Additional notes for this cash receipt..."
                   rows={3}
-                  className="min-h-[72px] rounded-lg border border-[#CBD5E1] text-[13px] shadow-none focus-visible:border-[#0C4DA1] focus-visible:ring-2 focus-visible:ring-[#0C4DA1]/20 dark:border-[#2C3B50] dark:bg-[#151F30]"
+                  className="min-h-[72px] rounded-lg border border-[#D5E1F2] text-[13px] shadow-none focus-visible:border-[#0C4CA1] focus-visible:ring-2 focus-visible:ring-[#0C4CA1]/20 dark:border-[#2C3B50] dark:bg-[#151F30]"
                 />
               </div>
             </section>
 
             {selectedDeposit && receivedAmount ? (
-              <section className="mt-3 border-t border-[#E3EAF3] pt-3 dark:border-[#2C3B50]">
+              <section className="mt-3 border-t border-[#D5E1F2] pt-3 dark:border-[#2C3B50]">
                 <h3 className={cn(sectionTitleClass, "flex items-center gap-2")}>
-                  <CheckCircle2 className="h-4 w-4 text-[#0C4DA1]" aria-hidden />
+                  <CheckCircle2 className="h-4 w-4 text-[#0C4CA1]" aria-hidden />
                   Receipt summary
                 </h3>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <p className="text-[12px] text-[#64748B] dark:text-[#A9B8CC]">Cash Received</p>
-                    <p className="mt-0.5 font-semibold tabular-nums text-[#0C4DA1] dark:text-[#70ADFF]">
+                    <p className="mt-0.5 font-semibold tabular-nums text-[#0C4CA1] dark:text-[#70ADFF]">
                       {formatMoney(Number.isNaN(receivedValue) ? 0 : receivedValue)}
                     </p>
                   </div>
                   <div>
                     <p className="text-[12px] text-[#64748B] dark:text-[#A9B8CC]">New Remaining Balance</p>
-                    <p className="mt-0.5 font-medium tabular-nums text-[#172B4D] dark:text-[#F1F5F9]">
+                    <p className="mt-0.5 font-medium tabular-nums text-[#0B1B33] dark:text-[#F1F5F9]">
                       {formatMoney(newBalance)}
                     </p>
                   </div>
@@ -904,7 +904,7 @@ function ReceiveRemainingCashDialog({
               </section>
             ) : null}
           </div>
-          <DialogFooter className="shrink-0 gap-2 border-t border-[#E3EAF3] px-5 py-3 dark:border-[#2C3B50]">
+          <DialogFooter className="shrink-0 gap-2 border-t border-[#D5E1F2] px-5 py-3 dark:border-[#2C3B50]">
             <Button type="button" variant="ntSecondary" onClick={() => handleOpenChange(false)} disabled={processing}>
               Cancel
             </Button>
@@ -1187,7 +1187,7 @@ export default function CollectionDeposits() {
       key: "deposit_number",
       label: "Deposit Number",
       render: (val) => (
-        <span className="font-medium text-[#0C4DA1] dark:text-[#70ADFF]">{String(val || "—")}</span>
+        <span className="font-medium text-[#0C4CA1] dark:text-[#70ADFF]">{String(val || "—")}</span>
       ),
     },
     {
@@ -1204,7 +1204,7 @@ export default function CollectionDeposits() {
       key: "deposit_method",
       label: "Method",
       render: (val) => (
-        <span className="inline-flex rounded-full border border-[#E3EAF3] bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-semibold text-[#0C4DA1] dark:border-[#2C3B50] dark:bg-[#1B304D] dark:text-[#70ADFF]">
+        <span className="inline-flex rounded-full border border-[#D5E1F2] bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-semibold text-[#0C4CA1] dark:border-[#2C3B50] dark:bg-[#1B304D] dark:text-[#70ADFF]">
           {String(val || "—")}
         </span>
       ),
@@ -1266,7 +1266,7 @@ export default function CollectionDeposits() {
               <ActionIconButton
                 label="View deposit slip"
                 onClick={() => openSlip(row.attachment_url as string)}
-                className="text-[#475569] hover:bg-[#F1F5F9] hover:text-[#172B4D]"
+                className="text-[#475569] hover:bg-[#F1F5F9] hover:text-[#0B1B33]"
               >
                 <FileText className="h-4 w-4" />
               </ActionIconButton>
@@ -1277,7 +1277,7 @@ export default function CollectionDeposits() {
               label="Approve deposit"
               disabled={decisionBusy}
               onClick={() => setDecision({ type: "approve", deposit: row })}
-              className="text-[#0C4DA1] hover:bg-[#EAF2FC] hover:text-[#0A3F86]"
+              className="text-[#0C4CA1] hover:bg-[#EAF2FC] hover:text-[#0A3F86]"
             >
               {approvingId === row.id && decisionBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
             </ActionIconButton>
@@ -1370,16 +1370,16 @@ export default function CollectionDeposits() {
                 <DialogContent
                   className={cn(
                     NAVY_TEAL_SCOPE_CLASS,
-                    "flex max-h-[90vh] w-[calc(100%-1.5rem)] max-w-[720px] flex-col gap-0 overflow-hidden rounded-[20px] border border-[#E3EAF3] bg-white p-0 shadow-[0_24px_48px_rgba(15,23,42,0.16)] dark:border-[#2C3B50] dark:bg-[#151F30]",
+                    "flex max-h-[90vh] w-[calc(100%-1.5rem)] max-w-[720px] flex-col gap-0 overflow-hidden rounded-[20px] border border-[#D5E1F2] bg-white p-0 shadow-[0_24px_48px_rgba(15,23,42,0.16)] dark:border-[#2C3B50] dark:bg-[#151F30]",
                   )}
                 >
-                  <DialogHeader className="shrink-0 space-y-0.5 border-b border-[#E3EAF3] px-5 py-3 text-left dark:border-[#2C3B50]">
+                  <DialogHeader className="shrink-0 space-y-0.5 border-b border-[#D5E1F2] px-5 py-3 text-left dark:border-[#2C3B50]">
                     <div className="flex items-start gap-3 pr-6">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EAF2FC] text-[#0C4DA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
                         <Coins className="h-4 w-4" />
                       </span>
                       <div className="min-w-0">
-                        <DialogTitle className="text-base font-semibold text-[#172B4D] dark:text-[#F1F5F9]">
+                        <DialogTitle className="text-base font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
                           Create Collection Deposit
                         </DialogTitle>
                         <DialogDescription className="text-sm text-[#64748B] dark:text-[#A9B8CC]">
@@ -1465,7 +1465,7 @@ export default function CollectionDeposits() {
                         </div>
                       </section>
 
-                      <section className="mt-3 border-t border-[#E3EAF3] pt-3 dark:border-[#2C3B50]">
+                      <section className="mt-3 border-t border-[#D5E1F2] pt-3 dark:border-[#2C3B50]">
                         <h3 className={sectionTitleClass}>Amounts</h3>
                         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                           <div className={fieldWrapClass}>
@@ -1516,7 +1516,7 @@ export default function CollectionDeposits() {
                         </div>
                       </section>
 
-                      <section className="mt-3 border-t border-[#E3EAF3] pt-3 dark:border-[#2C3B50]">
+                      <section className="mt-3 border-t border-[#D5E1F2] pt-3 dark:border-[#2C3B50]">
                         <h3 className={sectionTitleClass}>Attachment and notes</h3>
                         <div className="grid grid-cols-1 gap-2.5">
                           <div className={fieldWrapClass}>
@@ -1538,7 +1538,7 @@ export default function CollectionDeposits() {
                                   <CheckCircle2 className="h-3 w-3 text-[#15803D]" /> Slip attached.
                                   <button
                                     type="button"
-                                    className="font-medium text-[#0C4DA1] underline-offset-2 hover:underline"
+                                    className="font-medium text-[#0C4CA1] underline-offset-2 hover:underline"
                                     onClick={() => openSlip(depositForm.attachment_url)}
                                   >
                                     View
@@ -1556,13 +1556,13 @@ export default function CollectionDeposits() {
                               onChange={(e) => setDepositForm({ ...depositForm, notes: e.target.value })}
                               placeholder="Additional notes..."
                               rows={3}
-                              className="min-h-[72px] rounded-lg border border-[#CBD5E1] text-[13px] shadow-none focus-visible:border-[#0C4DA1] focus-visible:ring-2 focus-visible:ring-[#0C4DA1]/20 dark:border-[#2C3B50] dark:bg-[#151F30]"
+                              className="min-h-[72px] rounded-lg border border-[#D5E1F2] text-[13px] shadow-none focus-visible:border-[#0C4CA1] focus-visible:ring-2 focus-visible:ring-[#0C4CA1]/20 dark:border-[#2C3B50] dark:bg-[#151F30]"
                             />
                           </div>
                         </div>
                       </section>
                     </div>
-                    <DialogFooter className="shrink-0 gap-2 border-t border-[#E3EAF3] px-5 py-3 dark:border-[#2C3B50]">
+                    <DialogFooter className="shrink-0 gap-2 border-t border-[#D5E1F2] px-5 py-3 dark:border-[#2C3B50]">
                       <Button type="button" variant="ntSecondary" onClick={() => setShowAddDialog(false)} disabled={creating}>
                         Cancel
                       </Button>
