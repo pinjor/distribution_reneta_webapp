@@ -23,6 +23,7 @@ import { DraftEditConflict } from "@/pages/delivery/DraftEditConflict";
 import { DraftUnsavedChangesDialog } from "@/pages/delivery/DraftUnsavedChangesDialog";
 import { useDraftCapabilities } from "@/hooks/useDraftCapabilities";
 import { useUnsavedDraftGuard } from "@/hooks/useUnsavedDraftGuard";
+import { NtDateField, dateTriggerClass } from "@/components/theme/NtDateField";
 import {
   EXPORT_LINE_FIELDS,
   captureDraftFormSnapshot,
@@ -458,13 +459,7 @@ export default function ExportDeliveryForm() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="deliveryDate">Delivery Date *</Label>
-                  <Input
-                    id="deliveryDate"
-                    type="date"
-                    value={form.deliveryDate}
-                    onChange={(e) => setForm((prev) => ({ ...prev, deliveryDate: e.target.value }))}
-                    required
-                  />
+                  <NtDateField id="deliveryDate" value={form.deliveryDate} onChange={(value) => setForm((prev) => ({ ...prev, deliveryDate: value }))} triggerClassName={dateTriggerClass} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="destinationCountry">Destination Country *</Label>
@@ -627,11 +622,7 @@ export default function ExportDeliveryForm() {
                 </div>
                 <div className="space-y-2">
                   <Label>Expiry Date</Label>
-                  <Input
-                    type="date"
-                    value={itemDraft.expiryDate}
-                    onChange={(e) => setItemDraft((prev) => ({ ...prev, expiryDate: e.target.value }))}
-                  />
+                  <NtDateField value={itemDraft.expiryDate} onChange={(value) => setItemDraft((prev) => ({ ...prev, expiryDate: value }))} triggerClassName={dateTriggerClass} />
                 </div>
                 <div className="space-y-2">
                   <Label>Quantity *</Label>

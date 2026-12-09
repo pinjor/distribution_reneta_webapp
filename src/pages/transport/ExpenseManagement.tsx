@@ -31,6 +31,7 @@ import { apiEndpoints } from "@/lib/api";
 import { ThemeScope } from "@/components/theme/ThemeScope";
 import { TripExpenseItem } from "./TripExpenseItem";
 import { cn } from "@/lib/utils";
+import { NtDateField, dateTriggerClass } from "@/components/theme/NtDateField";
 import { localDateString } from "@/lib/dates";
 
 const expenseSchema = z.object({
@@ -675,7 +676,7 @@ export default function ExpenseManagement() {
                       <FormItem className={fieldWrapClass}>
                         <FormLabel className={labelClass}>Expense Date {requiredMark}</FormLabel>
                         <FormControl>
-                          <Input type="date" className={fieldClass} {...field} />
+                          <NtDateField value={field.value ?? ""} onChange={field.onChange} triggerClassName={dateTriggerClass} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>

@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiEndpoints } from "@/lib/api";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useDraftCapabilities } from "@/hooks/useDraftCapabilities";
+import { EmptyState } from "@/components/layout/EmptyState";
 import { DraftWritesNotice } from "@/pages/delivery/DraftWritesNotice";
 
 interface ExportDelivery {
@@ -156,15 +157,17 @@ export default function ExportDeliveryList() {
           </CardContent>
         </Card>
       ) : filteredDeliveries.length === 0 ? (
-        <Card>
-          <CardContent className="py-16 text-center text-muted-foreground">
-            {unavailable
-              ? "Export draft storage is not available until the approved Alembic revision is applied."
+        <EmptyState
+          message={
+            unavailable
+              ? "Exports are not available yet: the database update has not been applied."
               : searchTerm
-                ? "No deliveries found matching your search."
-                : "No export deliveries yet."}
-          </CardContent>
-        </Card>
+                ? "No exports match your search."
+                : "No exports yet."
+          }
+          showTip={!searchTerm && !unavailable}
+          action={canCreate && !searchTerm ? { label: "New Export", onClick: () => navigate("/delivery/export/new") } : undefined}
+        />
       ) : (
         <Card>
           <CardHeader>

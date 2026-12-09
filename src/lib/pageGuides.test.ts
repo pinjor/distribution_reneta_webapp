@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { guideFor } from "./pageGuides";
+import { emptyTipFor, guideFor } from "./pageGuides";
 import { getNavigableMenuItems } from "./menuNavigation";
 
 const appSource = readFileSync(resolve(__dirname, "../App.tsx"), "utf8");
@@ -31,5 +31,14 @@ describe("screen guides", () => {
       const next = guideFor(path.replace(/:[^/]+/g, "1"))?.next;
       if (next) expect(screenRoutes.some((route) => route === next.path), `${path} -> ${next.path}`).toBe(true);
     }
+  });
+});
+
+describe("empty-list tips", () => {
+  it("drops the 'No … yet.' opening and keeps what to do", () => {
+    expect(emptyTipFor("/delivery/sample-gift")).toBe("Create one with New Sample Gift.");
+    expect(emptyTipFor("/settings/customers")).toBe("Add one with Add New, or load many at once in Data Import.");
+    expect(emptyTipFor("/settings/company/")).toBe("Add one with Add New.");
+    expect(emptyTipFor("/profile")).toBeUndefined();
   });
 });

@@ -153,7 +153,7 @@ export function DataTable<T>({
             ) : error ? (
               <DataTableEmptyState message={error} colSpan={columns.length} />
             ) : paged.rows.length === 0 ? (
-              <DataTableEmptyState message={emptyMessage} colSpan={columns.length} />
+              <DataTableEmptyState message={emptyMessage} colSpan={columns.length} showTip={!search?.value} />
             ) : (
               paged.rows.map((row, index) => (
                 <tr

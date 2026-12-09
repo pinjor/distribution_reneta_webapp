@@ -162,18 +162,25 @@ function DatePickerCaption({ displayMonth }: CaptionProps) {
 const triggerClass =
   "h-8 w-full justify-between rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-[13px] shadow-none focus:ring-0 focus-visible:border-[#0C4DA1] focus-visible:ring-2 focus-visible:ring-[#0C4DA1]/20 dark:border-[#2C3B50] dark:bg-[#151F30]";
 
+/** Trigger size for the card-style forms, where inputs are 40px high. */
+export const dateTriggerClass = "h-10 border-[#D5E1F2] text-sm";
+
 export function NtDateField({
   id,
   value,
   onChange,
   placeholder = "Select date",
   className,
+  triggerClassName,
+  disabled = false,
 }: {
   id?: string;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
   className?: string;
+  triggerClassName?: string;
+  disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const selected = parseISODate(value);
@@ -197,7 +204,8 @@ export function NtDateField({
             variant="ghost"
             role="combobox"
             aria-expanded={open}
-            className={cn(triggerClass, "active:scale-100", !value && "text-[#94A3B8]")}
+            disabled={disabled}
+            className={cn(triggerClass, "active:scale-100", triggerClassName, !value && "text-[#94A3B8]")}
           >
             <span className={cn("truncate", value && "text-[#172B4D] dark:text-[#F1F5F9]")}>
               {value ? formatDisplayDate(value) : placeholder}

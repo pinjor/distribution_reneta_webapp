@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import SearchableCombobox, { SearchableOption } from "@/components/SearchableCombobox";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { NtDateField, dateTriggerClass } from "@/components/theme/NtDateField";
 import { localDateString } from "@/lib/dates";
 
 interface DeliveryItem {
@@ -320,12 +321,7 @@ export default function PickingOrderCreate() {
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="loading-date">Loading date</Label>
-              <Input
-                id="loading-date"
-                type="date"
-                value={formValues.loading_date}
-                onChange={(event) => handleChange("loading_date", event.target.value)}
-              />
+              <NtDateField id="loading-date" value={formValues.loading_date} onChange={(value) => handleChange("loading_date", value)} triggerClassName={dateTriggerClass} />
             </div>
             {employees.length > 0 ? (
               <div>

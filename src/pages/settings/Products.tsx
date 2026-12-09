@@ -661,7 +661,7 @@ export default function Products() {
                 <h3 className="mb-2 text-sm font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">Pack size</h3>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   <div className={fieldWrapClass}>
-                    <Label className={labelClass}>IFC</Label>
+                    <Label className={labelClass} title="IFC = inner box">Inner box (IFC)</Label>
                     <div className="flex items-center gap-2">
                       <Input
                         type="number"
@@ -681,7 +681,7 @@ export default function Products() {
                     </div>
                   </div>
                   <div className={fieldWrapClass}>
-                    <Label className={labelClass}>MC</Label>
+                    <Label className={labelClass} title="MC = master carton">Master carton (MC)</Label>
                     <div className="flex items-center gap-1.5">
                       <Input
                         type="number"

@@ -13,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
+import { NtDateField, dateTriggerClass } from "@/components/theme/NtDateField";
 import { apiEndpoints } from "@/lib/api";
 
 interface OpeningRow {
@@ -189,11 +190,11 @@ export default function OpeningStockList() {
             </div>
             <div className="space-y-2">
               <Label className="text-[#2C4A73]">From</Label>
-              <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className={fieldClass} />
+              <NtDateField value={dateFrom} onChange={(value) => setDateFrom(value)} triggerClassName={dateTriggerClass} />
             </div>
             <div className="space-y-2">
               <Label className="text-[#2C4A73]">To</Label>
-              <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className={fieldClass} />
+              <NtDateField value={dateTo} onChange={(value) => setDateTo(value)} triggerClassName={dateTriggerClass} />
             </div>
             <Button
               className="bg-[#0C4CA1] text-white hover:bg-[#08357A]"

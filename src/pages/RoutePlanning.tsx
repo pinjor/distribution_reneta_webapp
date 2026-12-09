@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery } from "@tanstack/react-query";
 import { apiEndpoints } from "@/lib/api";
+import { NtDateField, dateTriggerClass } from "@/components/theme/NtDateField";
 import { PageHeader } from "@/components/layout/PageHeader";
 
 export default function RoutePlanning() {
@@ -82,7 +83,7 @@ export default function RoutePlanning() {
 
           <div>
             <label className="text-sm font-medium mb-2 block">Date</label>
-            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <NtDateField value={date} onChange={(value) => setDate(value)} triggerClassName={dateTriggerClass} />
           </div>
 
           <div>

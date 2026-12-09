@@ -30,6 +30,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiEndpoints } from "@/lib/api";
 import { ThemeScope } from "@/components/theme/ThemeScope";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
+import { NtDateField, dateTriggerClass } from "@/components/theme/NtDateField";
 import { useTableSort } from "@/hooks/useTableSort";
 
 const driverSchema = z.object({
@@ -404,7 +405,7 @@ export default function DriverManagement() {
                       <FormItem className={fieldWrapClass}>
                         <FormLabel className={labelClass}>License Expiry</FormLabel>
                         <FormControl>
-                          <Input type="date" className={fieldClass} {...field} />
+                          <NtDateField value={field.value ?? ""} onChange={field.onChange} triggerClassName={dateTriggerClass} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>

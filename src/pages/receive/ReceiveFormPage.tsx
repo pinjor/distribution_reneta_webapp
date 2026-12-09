@@ -14,6 +14,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Trash2, PackagePlus } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { NtDateField, dateTriggerClass } from "@/components/theme/NtDateField";
+import { useAuth } from "@/contexts/AuthContext";
 
 // Product and Depot option types
 type ProductOption = {
@@ -71,6 +73,9 @@ export default function ReceiveFormPage({ sourceType, title }: ReceiveFormPagePr
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const receiptId = searchParams.get("receiptId");
+  const { user } = useAuth();
+  // A depot user receives into their own depot only (the API enforces the same rule).
+  const ownDepotId = (user?.role || "").toLowerCase() !== "admin" && user?.depot_id ? String(user.depot_id) : "";
 
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -227,6 +232,10 @@ export default function ReceiveFormPage({ sourceType, title }: ReceiveFormPagePr
     }));
   }, [selectedProduct]);
 
+  useEffect(() => {
+    if (ownDepotId && !receiptId) setForm((prev) => (prev.targetDepotId ? prev : { ...prev, targetDepotId: ownDepotId }));
+  }, [ownDepotId, receiptId]);
+
   const handleHeaderChange = (field: string, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }));
   };
@@ -322,6 +331,10 @@ export default function ReceiveFormPage({ sourceType, title }: ReceiveFormPagePr
   });
 
   const handleSave = async (navigateAfter: boolean) => {
+    if (!form.targetDepotId) {
+      toast({ title: "Choose the depot that receives the goods", variant: "destructive" });
+      return;
+    }
     if (!items.length) {
       toast({ title: "Add at least one item", variant: "destructive" });
       return;
@@ -437,7 +450,7 @@ export default function ReceiveFormPage({ sourceType, title }: ReceiveFormPagePr
                 </div>
                 <div className="space-y-2">
                   <Label className={labelClass}>Issued date</Label>
-                  <Input type="date" value={form.issuedDate} onChange={(e) => handleHeaderChange("issuedDate", e.target.value)} className={fieldClass} />
+                  <NtDateField value={form.issuedDate} onChange={(value) => handleHeaderChange("issuedDate", value)} triggerClassName={dateTriggerClass} />
                 </div>
                 <div className="space-y-2">
                   <Label className={labelClass}>Factory Name</Label>
@@ -450,8 +463,8 @@ export default function ReceiveFormPage({ sourceType, title }: ReceiveFormPagePr
               </div>
               <div className="grid gap-4 md:grid-cols-3">
                 <div className="space-y-2">
-                  <Label className={labelClass}>Depot</Label>
-                  <Select value={form.targetDepotId} onValueChange={(value) => handleHeaderChange("targetDepotId", value)} disabled={loading}>
+                  <Label className={labelClass}>Receiving depot <span className="text-[#DC2626]">*</span></Label>
+                  <Select value={form.targetDepotId} onValueChange={(value) => handleHeaderChange("targetDepotId", value)} disabled={loading || !!ownDepotId}>
                     <SelectTrigger className={fieldClass}>
                       <SelectValue placeholder="Select depot" />
                     </SelectTrigger>
@@ -484,7 +497,7 @@ export default function ReceiveFormPage({ sourceType, title }: ReceiveFormPagePr
                 </div>
                 <div className="space-y-2">
                   <Label className={labelClass}>Issued date</Label>
-                  <Input type="date" value={form.issuedDate} onChange={(e) => handleHeaderChange("issuedDate", e.target.value)} className={fieldClass} />
+                  <NtDateField value={form.issuedDate} onChange={(value) => handleHeaderChange("issuedDate", value)} triggerClassName={dateTriggerClass} />
                 </div>
                 <div className="space-y-2">
                   <Label className={labelClass}>Source Depot</Label>
@@ -508,8 +521,8 @@ export default function ReceiveFormPage({ sourceType, title }: ReceiveFormPagePr
               </div>
               <div className="grid gap-4 md:grid-cols-3">
                 <div className="space-y-2">
-                  <Label className={labelClass}>Target Depot</Label>
-                  <Select value={form.targetDepotId} onValueChange={(value) => handleHeaderChange("targetDepotId", value)} disabled={loading}>
+                  <Label className={labelClass}>Receiving depot <span className="text-[#DC2626]">*</span></Label>
+                  <Select value={form.targetDepotId} onValueChange={(value) => handleHeaderChange("targetDepotId", value)} disabled={loading || !!ownDepotId}>
                     <SelectTrigger className={fieldClass}>
                       <SelectValue placeholder="Select target depot" />
                     </SelectTrigger>
@@ -542,7 +555,7 @@ export default function ReceiveFormPage({ sourceType, title }: ReceiveFormPagePr
                 </div>
                 <div className="space-y-2">
                   <Label className={labelClass}>Return date</Label>
-                  <Input type="date" value={form.issuedDate} onChange={(e) => handleHeaderChange("issuedDate", e.target.value)} className={fieldClass} />
+                  <NtDateField value={form.issuedDate} onChange={(value) => handleHeaderChange("issuedDate", value)} triggerClassName={dateTriggerClass} />
                 </div>
                 <div className="space-y-2">
                   <Label className={labelClass}>Return From</Label>
@@ -555,8 +568,8 @@ export default function ReceiveFormPage({ sourceType, title }: ReceiveFormPagePr
               </div>
               <div className="grid gap-4 md:grid-cols-3">
                 <div className="space-y-2">
-                  <Label className={labelClass}>Depot</Label>
-                  <Select value={form.targetDepotId} onValueChange={(value) => handleHeaderChange("targetDepotId", value)} disabled={loading}>
+                  <Label className={labelClass}>Receiving depot <span className="text-[#DC2626]">*</span></Label>
+                  <Select value={form.targetDepotId} onValueChange={(value) => handleHeaderChange("targetDepotId", value)} disabled={loading || !!ownDepotId}>
                     <SelectTrigger className={fieldClass}>
                       <SelectValue placeholder="Select depot" />
                     </SelectTrigger>
@@ -620,7 +633,7 @@ export default function ReceiveFormPage({ sourceType, title }: ReceiveFormPagePr
         <CardContent className="space-y-4">
           <div className="grid gap-4 md:grid-cols-4">
             <div className="space-y-2">
-              <Label className={labelClass}>Product</Label>
+              <Label className={labelClass}>Product <span className="text-[#DC2626]">*</span></Label>
               <Select value={itemDraft.productCode} onValueChange={(value) => setItemDraft((prev) => ({ ...prev, productCode: value }))} disabled={loading}>
                 <SelectTrigger className={fieldClass}>
                   <SelectValue placeholder="Select product" />
@@ -635,7 +648,7 @@ export default function ReceiveFormPage({ sourceType, title }: ReceiveFormPagePr
               </Select>
             </div>
             <div className="space-y-2">
-              <Label className={labelClass}>Batch number</Label>
+              <Label className={labelClass}>Batch number <span className="text-[#DC2626]">*</span></Label>
               <Input
                 value={itemDraft.batchNumber}
                 onChange={(e) => {
@@ -655,30 +668,30 @@ export default function ReceiveFormPage({ sourceType, title }: ReceiveFormPagePr
               />
             </div>
             <div className="space-y-2">
-              <Label className={labelClass}>Expiry date</Label>
-              <Input type="date" value={itemDraft.expiryDate} onChange={(e) => setItemDraft((prev) => ({ ...prev, expiryDate: e.target.value }))} className={fieldClass} />
+              <Label className={labelClass}>Expiry date <span className="text-[#DC2626]">*</span></Label>
+              <NtDateField value={itemDraft.expiryDate} onChange={(value) => setItemDraft((prev) => ({ ...prev, expiryDate: value }))} triggerClassName={dateTriggerClass} />
             </div>
             <div className="space-y-2">
-              <Label className={labelClass}>Depot quantity</Label>
+              <Label className={labelClass}>Quantity received <span className="text-[#DC2626]">*</span></Label>
               <Input value={itemDraft.depotQuantity} onChange={(e) => setItemDraft((prev) => ({ ...prev, depotQuantity: e.target.value }))} placeholder="0" className={fieldClass} />
             </div>
           </div>
 
           <div className="grid gap-4 md:grid-cols-4">
             <div className="space-y-2">
-              <Label className={labelClass}>No. of IFC</Label>
+              <Label className={labelClass} title="IFC = inner box">No. of inner boxes (IFC)</Label>
               <Input value={itemDraft.numberOfIfc} onChange={(e) => setItemDraft((prev) => ({ ...prev, numberOfIfc: e.target.value }))} placeholder="0" className={fieldClass} />
             </div>
             <div className="space-y-2">
-              <Label className={labelClass}>IFC per full MC</Label>
+              <Label className={labelClass} title="MC = master carton">Inner boxes per carton (IFC per MC)</Label>
               <Input value={itemDraft.ifcPerFullMc} onChange={(e) => setItemDraft((prev) => ({ ...prev, ifcPerFullMc: e.target.value }))} placeholder="1" className={fieldClass} />
             </div>
             <div className="space-y-2">
-              <Label className={labelClass}>No. of full MC</Label>
+              <Label className={labelClass} title="MC = master carton">Full cartons (MC)</Label>
               <Input value={itemDraft.numberOfFullMc} onChange={(e) => setItemDraft((prev) => ({ ...prev, numberOfFullMc: e.target.value }))} placeholder="0" className={fieldClass} />
             </div>
             <div className="space-y-2">
-              <Label className={labelClass}>IFC in loose MC</Label>
+              <Label className={labelClass}>Inner boxes in the loose carton</Label>
               <Input value={itemDraft.ifcInLooseMc} onChange={(e) => setItemDraft((prev) => ({ ...prev, ifcInLooseMc: e.target.value }))} placeholder="0" className={fieldClass} />
             </div>
           </div>

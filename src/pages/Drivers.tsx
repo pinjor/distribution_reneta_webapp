@@ -12,6 +12,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiEndpoints } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
+import { NtDateField, dateTriggerClass } from "@/components/theme/NtDateField";
 import { PageHeader } from "@/components/layout/PageHeader";
 
 export default function Drivers() {
@@ -329,12 +330,7 @@ export default function Drivers() {
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="driver-license-expiry">License expiry</Label>
-              <Input
-                id="driver-license-expiry"
-                type="date"
-                value={formData.licenseExpiry}
-                onChange={(e) => setFormData((prev) => ({ ...prev, licenseExpiry: e.target.value }))}
-              />
+              <NtDateField id="driver-license-expiry" value={formData.licenseExpiry} onChange={(value) => setFormData((prev) => ({ ...prev, licenseExpiry: value }))} triggerClassName={dateTriggerClass} />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="driver-vehicle">Assigned vehicle</Label>

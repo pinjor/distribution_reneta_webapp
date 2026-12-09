@@ -14,7 +14,6 @@ import {
   ChevronDown,
   ChevronRight,
   Clock,
-  Coins,
   FileBarChart,
   FileText,
   Loader2,
@@ -25,7 +24,6 @@ import {
   Search,
   Truck,
   UserRound,
-  Wrench,
 } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -675,14 +673,14 @@ export default function RouteWiseOrderList() {
           <h2 className="mr-1 text-sm font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">Memo & Packing list</h2>
           <FilterSelect
             id="employee"
-            label="Assign DA (Employee)"
+            label="Delivery person (DA)"
             value={selectedEmployee}
             onValueChange={setSelectedEmployee}
-            placeholder="Assign DA"
+            placeholder="Delivery person (DA)"
             icon={UserRound}
             disabled={employeesLoading || assigning}
-            triggerClassName="w-[11.5rem] min-w-0"
-            emptyMessage={employeesLoading ? "Loading employees..." : "No employees available"}
+            triggerClassName="w-[12.5rem] min-w-0"
+            emptyMessage={employeesLoading ? "Loading delivery persons..." : "No delivery persons in this depot. Add one in Employees."}
             items={employees
               .filter((emp) => emp.is_active !== false)
               .map((employee) => {
@@ -702,7 +700,7 @@ export default function RouteWiseOrderList() {
             placeholder="Assign vehicle"
             icon={Truck}
             disabled={vehiclesLoading || assigning}
-            triggerClassName="w-[11.5rem] min-w-0"
+            triggerClassName="w-[12.5rem] min-w-0"
             emptyMessage={vehiclesLoading ? "Loading vehicles..." : "No vehicles available"}
             items={vehicles.map((vehicle) => ({
               value: String(vehicle.id),
@@ -711,14 +709,6 @@ export default function RouteWiseOrderList() {
             }))}
           />
           <div className="ml-auto flex flex-wrap gap-2">
-            <Button type="button" variant="ntSecondary" className="!h-8" onClick={() => navigate("/warehouse/maintenance")}>
-              <Wrench className="h-3.5 w-3.5" />
-              Stock Management
-            </Button>
-            <Button type="button" variant="ntSecondary" className="!h-8" onClick={() => navigate("/billing/deposits")}>
-              <Coins className="h-3.5 w-3.5" />
-              Collection Deposits
-            </Button>
             <Button
               type="button"
               variant="ntSecondary"
@@ -738,6 +728,13 @@ export default function RouteWiseOrderList() {
               Assign
             </Button>
           </div>
+          {!ordersLoading && (selectedOrders.length === 0 || !selectedEmployee || !selectedVehicle) && (
+            <p className="w-full text-right text-xs text-[#2C4A73]" role="status">
+              {selectedOrders.length === 0
+                ? "Tick the memos for one van below to print, assign or cancel them."
+                : "Choose the delivery person (DA) and the vehicle to assign the ticked memos."}
+            </p>
+          )}
         </div>
       </OrderPanel>
 

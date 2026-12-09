@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiEndpoints } from "@/lib/api";
 import { format } from "date-fns";
 import { Loader2, Save, Truck, ArrowLeft, Printer } from "lucide-react";
+import { NtDateField, dateTriggerClass } from "@/components/theme/NtDateField";
 import { PageHeader } from "@/components/layout/PageHeader";
 
 interface OrderDeliveryItemForm {
@@ -654,11 +655,7 @@ export default function OrderDeliveryDetail() {
             </div>
             <div className="flex flex-col gap-1">
               <Label className="text-xs uppercase text-muted-foreground">Delivery date</Label>
-              <Input
-                type="date"
-                value={data.delivery_date ? format(new Date(data.delivery_date), "yyyy-MM-dd") : ""}
-                onChange={(e) => handleHeaderChange("delivery_date", e.target.value)}
-              />
+              <NtDateField value={data.delivery_date ? format(new Date(data.delivery_date), "yyyy-MM-dd") : ""} onChange={(value) => handleHeaderChange("delivery_date", value)} triggerClassName={dateTriggerClass} />
             </div>
             <div className="flex flex-col gap-1">
               <Label className="text-xs uppercase text-muted-foreground">Dispatch time</Label>
@@ -772,12 +769,7 @@ export default function OrderDeliveryDetail() {
                       />
                     </TableCell>
                     <TableCell>
-                      <Input
-                        type="date"
-                        className="h-10 min-w-[140px]"
-                        value={item.expiry_date ? format(new Date(item.expiry_date), "yyyy-MM-dd") : ""}
-                        onChange={(e) => handleItemChange(index, "expiry_date", e.target.value)}
-                      />
+                      <NtDateField value={item.expiry_date ? format(new Date(item.expiry_date), "yyyy-MM-dd") : ""} onChange={(value) => handleItemChange(index, "expiry_date", value)} triggerClassName={dateTriggerClass} />
                     </TableCell>
                     <TableCell>
                       <Badge variant={(item.status || "")?.toLowerCase() === "draft" ? "secondary" : "outline"}>

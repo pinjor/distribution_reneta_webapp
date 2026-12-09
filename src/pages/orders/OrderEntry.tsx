@@ -29,6 +29,7 @@ import {
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useQueryClient } from "@tanstack/react-query";
+import { NtDateField, dateTriggerClass } from "@/components/theme/NtDateField";
 import {
   OrderPageHeading,
   OrderPageShell,
@@ -1134,7 +1135,7 @@ export default function OrderEntry() {
         <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 lg:grid-cols-3 xl:grid-cols-6">
           <SearchableCombobox
             kind="person"
-            label="Customer"
+            label="Customer *"
             placeholder="Select customer"
             options={customerOptions}
             value={form.customerId}
@@ -1147,7 +1148,7 @@ export default function OrderEntry() {
           />
           <SearchableCombobox
             kind="person"
-            label="PSO / Employee"
+            label="PSO (sales officer) *"
             placeholder="Select employee"
             options={employeeOptions}
             value={form.psoId}
@@ -1174,7 +1175,7 @@ export default function OrderEntry() {
           />
           <SearchableCombobox
             kind="product"
-            label="Product code"
+            label="Product code *"
             placeholder="Select product"
             options={productOptions}
             value={form.productCode}
@@ -1317,12 +1318,7 @@ export default function OrderEntry() {
           <div className="min-w-0 space-y-1">
             <Label className={cn(labelClass, "text-xs")}>Delivery date</Label>
             <div className="relative">
-              <Input
-                type="date"
-                value={form.deliveryDate}
-                onChange={(event) => setForm((prev) => ({ ...prev, deliveryDate: event.target.value }))}
-                className={cn(fieldClass, "h-9")}
-              />
+              <NtDateField value={form.deliveryDate} onChange={(value) => setForm((prev) => ({ ...prev, deliveryDate: value }))} triggerClassName={dateTriggerClass} />
               <CalendarIcon className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]" />
             </div>
           </div>

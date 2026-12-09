@@ -23,6 +23,7 @@ import { DraftEditConflict } from "@/pages/delivery/DraftEditConflict";
 import { DraftUnsavedChangesDialog } from "@/pages/delivery/DraftUnsavedChangesDialog";
 import { useDraftCapabilities } from "@/hooks/useDraftCapabilities";
 import { useUnsavedDraftGuard } from "@/hooks/useUnsavedDraftGuard";
+import { NtDateField, dateTriggerClass } from "@/components/theme/NtDateField";
 import {
   SAMPLE_GIFT_LINE_FIELDS,
   captureDraftFormSnapshot,
@@ -427,13 +428,7 @@ export default function SampleGiftDeliveryForm() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="deliveryDate">Delivery Date *</Label>
-                  <Input
-                    id="deliveryDate"
-                    type="date"
-                    value={form.deliveryDate}
-                    onChange={(e) => setForm((prev) => ({ ...prev, deliveryDate: e.target.value }))}
-                    required
-                  />
+                  <NtDateField id="deliveryDate" value={form.deliveryDate} onChange={(value) => setForm((prev) => ({ ...prev, deliveryDate: value }))} triggerClassName={dateTriggerClass} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="recipientName">Recipient Name *</Label>

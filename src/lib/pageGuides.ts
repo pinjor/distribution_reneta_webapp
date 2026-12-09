@@ -211,9 +211,9 @@ export const PAGE_GUIDES: Record<string, PageGuideEntry> = {
   "/delivery/export/:id": { title: "Export", purpose: "One export document and its status.", steps: ["Draft → Submit → Approve (stock leaves) → Mark delivered. Reject or Cancel need a reason."] },
 
   // ---------------------------------------------------------------- Transport
-  "/transport/vehicles": { steps: ["Add each delivery van with its depot and capacity."], next: { label: "Drivers", path: "/transport/drivers" } },
-  "/transport/drivers": { steps: ["Add each driver with licence number and expiry."] },
-  "/transport/trips": { steps: ["Trips are made from loadings (Backfill from Orders) or assigned here by hand.", "Each trip shows the vehicle, driver, route and cost."], next: { label: "Expenses", path: "/transport/expenses" } },
+  "/transport/vehicles": { steps: ["Add each delivery van with its depot and capacity."], next: { label: "Drivers", path: "/transport/drivers" }, emptyHint: "No vehicles yet. Add one with Add Vehicle." },
+  "/transport/drivers": { steps: ["Add each driver with licence number and expiry."], emptyHint: "No drivers yet. Add one with Add Driver." },
+  "/transport/trips": { steps: ["Trips are made from loadings (Backfill from Orders) or assigned here by hand.", "Each trip shows the vehicle, driver, route and cost."], next: { label: "Expenses", path: "/transport/expenses" }, emptyHint: "No trips yet. Trips are made when memos are assigned to a delivery person and vehicle." },
   "/transport/expenses": { steps: ["Record fuel and other costs per trip."] },
   "/transport/reports": { steps: ["Choose a period to see transport costs and use."] },
   "/transport/tracking": { steps: ["The map shows each delivery person's last position and the shops visited today.", "Pick a person to see their route for a day."] },
@@ -249,20 +249,20 @@ export const PAGE_GUIDES: Record<string, PageGuideEntry> = {
   "/platform/audit-logs": { steps: ["Filter by user, action or date to see who did what."] },
 
   // ---------------------------------------------------------------- Master data
-  "/settings/company": { steps: ["Keep the company name and address correct: they print on memos."] },
-  "/settings/depot": { steps: ["Add each depot with a code (e.g. DEPOT-0001). Imports and reports use the code."], next: { label: "Data Import", path: "/settings/data-import" } },
-  "/settings/employees": { steps: ["Add a user with role, depot and phone. Delivery persons log in to the app with their phone.", "Set or reset a password; block a user who leaves."] },
-  "/settings/customers": { steps: ["Add chemists and other customers with their route, credit limit and payment days."] },
-  "/settings/products": { steps: ["The product catalogue. Only head office (administrators) can add or change products."] },
-  "/settings/price-setup": { steps: ["Prices per product. Only head office can change them."] },
-  "/settings/uom": { steps: ["Units of measure. Only head office can change them."] },
-  "/settings/primary-packaging": { steps: ["Packaging types. Only head office can change them."] },
-  "/settings/vendors": { steps: ["Suppliers. Only head office can change them."] },
-  "/settings/shipping-points": { steps: ["Add the places goods are dispatched from or to."] },
-  "/settings/route-shipping-points": { steps: ["Link each route to the shipping points it covers."] },
-  "/settings/chemist-shop": { steps: ["Chemist shop records. The delivery app can also add shops."] },
-  "/settings/doctor": { steps: ["Doctors who receive samples and gifts."] },
-  "/settings/role-master": { steps: ["The field-force hierarchy (e.g. NSH, RSM, AM, MPO)."] },
+  "/settings/company": { steps: ["Keep the company name and address correct: they print on memos."], emptyHint: "No companies yet. Add one with Add New." },
+  "/settings/depot": { steps: ["Add each depot with a code (e.g. DEPOT-0001). Imports and reports use the code."], next: { label: "Data Import", path: "/settings/data-import" }, emptyHint: "No depots yet. Add one with Add New." },
+  "/settings/employees": { steps: ["Add a user with role, depot and phone. Delivery persons log in to the app with their phone.", "Set or reset a password; block a user who leaves."], emptyHint: "No employees yet. Add one with New Employee." },
+  "/settings/customers": { steps: ["Add chemists and other customers with their route, credit limit and payment days."], emptyHint: "No customers yet. Add one with Add New, or load many at once in Data Import." },
+  "/settings/products": { steps: ["The product catalogue. Only head office (administrators) can add or change products."], emptyHint: "No products yet. Add one with New Product, or load the catalogue in Data Import." },
+  "/settings/price-setup": { steps: ["Prices per product. Only head office can change them."], emptyHint: "No prices yet. Add one with Add Price Setup." },
+  "/settings/uom": { steps: ["Units of measure. Only head office can change them."], emptyHint: "No units yet. Add one with Add UOM." },
+  "/settings/primary-packaging": { steps: ["Packaging types. Only head office can change them."], emptyHint: "No packaging types yet. Add one with Add Packaging." },
+  "/settings/vendors": { steps: ["Suppliers. Only head office can change them."], emptyHint: "No vendors yet. Add one with Add New." },
+  "/settings/shipping-points": { steps: ["Add the places goods are dispatched from or to."], emptyHint: "No routes yet. Add one with Add New." },
+  "/settings/route-shipping-points": { steps: ["Link each route to the shipping points it covers."], emptyHint: "No links yet. Add one with Add Mapping." },
+  "/settings/chemist-shop": { steps: ["Chemist shop records. The delivery app can also add shops."], emptyHint: "No chemist shops yet. Add one with Add New." },
+  "/settings/doctor": { steps: ["Doctors who receive samples and gifts."], emptyHint: "No doctors yet. Add one with Add New." },
+  "/settings/role-master": { steps: ["The field-force hierarchy (e.g. NSH, RSM, AM, MPO)."], emptyHint: "No roles yet. Add one with Add Role." },
   "/settings/data-import": {
     steps: [
       "Choose what to load, download the template (or use the go-live workbook) and fill it in.",
@@ -285,4 +285,12 @@ export function guideFor(pathname: string): PageGuideEntry | undefined {
   if (PAGE_GUIDES[path]) return PAGE_GUIDES[path];
   const key = Object.keys(PAGE_GUIDES).find((pattern) => pattern.includes(":") && matches(pattern, path));
   return key ? PAGE_GUIDES[key] : undefined;
+}
+
+/** What to do when a list on this screen is empty: the registry hint without its "No … yet." opening. */
+export function emptyTipFor(pathname: string): string | undefined {
+  const hint = guideFor(pathname)?.emptyHint;
+  if (!hint) return undefined;
+  const cut = hint.search(/\.\s/);
+  return cut > 0 && /^(no|nothing)\b/i.test(hint) ? hint.slice(cut + 2) : hint;
 }

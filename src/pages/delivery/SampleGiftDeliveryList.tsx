@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiEndpoints } from "@/lib/api";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useDraftCapabilities } from "@/hooks/useDraftCapabilities";
+import { EmptyState } from "@/components/layout/EmptyState";
 import { DraftWritesNotice } from "@/pages/delivery/DraftWritesNotice";
 
 interface SampleGiftDelivery {
@@ -142,11 +143,11 @@ export default function SampleGiftDeliveryList() {
           </CardContent>
         </Card>
       ) : filteredDeliveries.length === 0 ? (
-        <Card>
-          <CardContent className="py-16 text-center text-muted-foreground">
-            {searchTerm ? "No deliveries found matching your search." : "No sample gift deliveries yet."}
-          </CardContent>
-        </Card>
+        <EmptyState
+          message={searchTerm ? "No samples or gifts match your search." : "No samples or gifts yet."}
+          showTip={!searchTerm}
+          action={canCreate && !searchTerm ? { label: "New Sample Gift", onClick: () => navigate("/delivery/sample-gift/new") } : undefined}
+        />
       ) : (
         <Card>
           <CardHeader>

@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { NAVY_TEAL_SCOPE_CLASS } from "@/lib/navyTealTheme";
 import { cn } from "@/lib/utils";
+import { NtDateField, dateTriggerClass } from "@/components/theme/NtDateField";
 import { localDateString } from "@/lib/dates";
 
 interface DeliveryItem {
@@ -367,16 +368,11 @@ export default function DepotDeliveryForm() {
 
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
             <div className={cn(fieldWrapClass, "nt-date-field relative")}>
-              <Label className={labelClass}>Transfer Date</Label>
-              <Input
-                type="date"
-                value={form.transferDate}
-                onChange={(e) => setForm((prev) => ({ ...prev, transferDate: e.target.value }))}
-                className={cn(fieldClass, "relative overflow-hidden")}
-              />
+              <Label className={labelClass}>Transfer date <span className="text-[#DC2626]">*</span></Label>
+              <NtDateField value={form.transferDate} onChange={(value) => setForm((prev) => ({ ...prev, transferDate: value }))} triggerClassName={dateTriggerClass} />
             </div>
             <div className={fieldWrapClass}>
-              <Label className={labelClass}>From Depot</Label>
+              <Label className={labelClass}>From depot (sends) <span className="text-[#DC2626]">*</span></Label>
               <Select
                 value={form.fromDepotId}
                 onValueChange={(value) => {
@@ -404,7 +400,7 @@ export default function DepotDeliveryForm() {
               </Select>
             </div>
             <div className={fieldWrapClass}>
-              <Label className={labelClass}>To Depot</Label>
+              <Label className={labelClass}>To depot (receives) <span className="text-[#DC2626]">*</span></Label>
               <Select
                 value={form.toDepotId}
                 onValueChange={(value) => setForm((prev) => ({ ...prev, toDepotId: value }))}
@@ -611,7 +607,7 @@ export default function DepotDeliveryForm() {
           <div className="nt-form nt-form-compact min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 py-3">
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <div className={cn(fieldWrapClass, "sm:col-span-2")}>
-                <Label className={labelClass}>Product</Label>
+                <Label className={labelClass}>Product <span className="text-[#DC2626]">*</span></Label>
                 <Select
                   value={itemDraft.productId || undefined}
                   onValueChange={(value) => {
@@ -647,7 +643,7 @@ export default function DepotDeliveryForm() {
                 </Select>
               </div>
               <div className={fieldWrapClass}>
-                <Label className={labelClass}>Batch Number (FEFO)</Label>
+                <Label className={labelClass} title="FEFO = first expiry, first out">Batch (earliest expiry first)</Label>
                 <Select
                   value={itemDraft.batchNumber || undefined}
                   onValueChange={(value) => {
@@ -699,16 +695,10 @@ export default function DepotDeliveryForm() {
               </div>
               <div className={cn(fieldWrapClass, "nt-date-field relative")}>
                 <Label className={labelClass}>Expiry Date</Label>
-                <Input
-                  type="date"
-                  value={itemDraft.expiryDate}
-                  onChange={(e) => setItemDraft((prev) => ({ ...prev, expiryDate: e.target.value }))}
-                  readOnly={!!itemDraft.batchNumber}
-                  className={cn("w-full relative overflow-hidden", fieldClass, itemDraft.batchNumber && "bg-[#F8FAFC]")}
-                />
+                <NtDateField disabled={!!itemDraft.batchNumber} value={itemDraft.expiryDate} onChange={(value) => setItemDraft((prev) => ({ ...prev, expiryDate: value }))} triggerClassName={dateTriggerClass} />
               </div>
               <div className={fieldWrapClass}>
-                <Label className={labelClass}>Quantity</Label>
+                <Label className={labelClass}>Quantity <span className="text-[#DC2626]">*</span></Label>
                 <Input
                   type="number"
                   value={itemDraft.quantity}

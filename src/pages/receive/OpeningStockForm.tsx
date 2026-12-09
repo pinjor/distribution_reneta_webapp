@@ -12,6 +12,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { apiEndpoints } from "@/lib/api";
+import { NtDateField, dateTriggerClass } from "@/components/theme/NtDateField";
+import { useAuth } from "@/contexts/AuthContext";
 
 type Line = {
   key: string;
@@ -45,6 +47,12 @@ export default function OpeningStockForm() {
   const [products, setProducts] = useState<Array<{ id: number; name: string; code: string; sku: string; unit_of_measure?: string }>>([]);
   const [requestNumber, setRequestNumber] = useState("Assigned on save");
   const [depotId, setDepotId] = useState("");
+  const { user } = useAuth();
+  // A depot user enters opening stock for their own depot only (the API enforces the same rule).
+  const ownDepotId = (user?.role || "").toLowerCase() !== "admin" && user?.depot_id ? String(user.depot_id) : "";
+  useEffect(() => {
+    if (ownDepotId && !id) setDepotId((current) => current || ownDepotId);
+  }, [ownDepotId, id]);
   const [openingDate, setOpeningDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [remarks, setRemarks] = useState("");
   const [lines, setLines] = useState<Line[]>([emptyLine()]);
@@ -188,8 +196,8 @@ export default function OpeningStockForm() {
             <Input value={requestNumber} disabled className={fieldClass} />
           </div>
           <div className="space-y-2">
-            <Label className="text-[#2C4A73]">Depot</Label>
-            <Select value={depotId} onValueChange={setDepotId}>
+            <Label className="text-[#2C4A73]">Depot <span className="text-[#DC2626]">*</span></Label>
+            <Select value={depotId} onValueChange={setDepotId} disabled={!!ownDepotId}>
               <SelectTrigger className={fieldClass}><SelectValue placeholder="Select depot" /></SelectTrigger>
               <SelectContent>
                 {depots.map((depot) => (
@@ -199,8 +207,8 @@ export default function OpeningStockForm() {
             </Select>
           </div>
           <div className="space-y-2">
-            <Label className="text-[#2C4A73]">Opening Date</Label>
-            <Input type="date" value={openingDate} onChange={(e) => setOpeningDate(e.target.value)} className={fieldClass} />
+            <Label className="text-[#2C4A73]">Opening date <span className="text-[#DC2626]">*</span></Label>
+            <NtDateField value={openingDate} onChange={(value) => setOpeningDate(value)} triggerClassName={dateTriggerClass} />
           </div>
           <div className="space-y-2 md:col-span-2">
             <Label className="text-[#2C4A73]">Remarks / Justification</Label>
@@ -219,13 +227,13 @@ export default function OpeningStockForm() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Product</TableHead>
+                <TableHead>Product <span className="text-[#DC2626]">*</span></TableHead>
                 <TableHead>SKU</TableHead>
-                <TableHead>Batch</TableHead>
-                <TableHead>Mfg</TableHead>
-                <TableHead>Expiry</TableHead>
-                <TableHead>Qty</TableHead>
-                <TableHead>UoM</TableHead>
+                <TableHead>Batch <span className="text-[#DC2626]">*</span></TableHead>
+                <TableHead>Manufactured</TableHead>
+                <TableHead>Expiry <span className="text-[#DC2626]">*</span></TableHead>
+                <TableHead>Quantity <span className="text-[#DC2626]">*</span></TableHead>
+                <TableHead>Unit</TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>
@@ -254,8 +262,8 @@ export default function OpeningStockForm() {
                     </TableCell>
                     <TableCell>{product?.sku || product?.code || "—"}</TableCell>
                     <TableCell><Input value={line.batchNumber} className={fieldClass} onChange={(e) => setLines((current) => current.map((row, i) => i === index ? { ...row, batchNumber: e.target.value } : row))} /></TableCell>
-                    <TableCell><Input type="date" value={line.manufacturingDate} className={fieldClass} onChange={(e) => setLines((current) => current.map((row, i) => i === index ? { ...row, manufacturingDate: e.target.value } : row))} /></TableCell>
-                    <TableCell><Input type="date" value={line.expiryDate} className={fieldClass} onChange={(e) => setLines((current) => current.map((row, i) => i === index ? { ...row, expiryDate: e.target.value } : row))} /></TableCell>
+                    <TableCell><NtDateField value={line.manufacturingDate} onChange={(value) => setLines((current) => current.map((row, i) => i === index ? { ...row, manufacturingDate: value } : row))} triggerClassName={dateTriggerClass} /></TableCell>
+                    <TableCell><NtDateField value={line.expiryDate} onChange={(value) => setLines((current) => current.map((row, i) => i === index ? { ...row, expiryDate: value } : row))} triggerClassName={dateTriggerClass} /></TableCell>
                     <TableCell><Input type="number" min="1" value={line.quantity} className={fieldClass} onChange={(e) => setLines((current) => current.map((row, i) => i === index ? { ...row, quantity: e.target.value } : row))} /></TableCell>
                     <TableCell><Input value={line.unitOfMeasure} className={fieldClass} onChange={(e) => setLines((current) => current.map((row, i) => i === index ? { ...row, unitOfMeasure: e.target.value } : row))} /></TableCell>
                     <TableCell>

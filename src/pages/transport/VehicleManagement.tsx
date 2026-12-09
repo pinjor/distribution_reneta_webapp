@@ -18,6 +18,7 @@ import { ThemeScope } from "@/components/theme/ThemeScope";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { useTableSort } from "@/hooks/useTableSort";
 import { NAVY_TEAL_SCOPE_CLASS } from "@/lib/navyTealTheme";
+import { NtDateField, dateTriggerClass } from "@/components/theme/NtDateField";
 import { cn } from "@/lib/utils";
 
 const fieldClass =
@@ -752,7 +753,7 @@ export default function VehicleManagement() {
                         <FormItem className={fieldWrapClass}>
                           <FormLabel className={labelClass}>Last Maintenance Date</FormLabel>
                           <FormControl>
-                            <Input type="date" className={fieldClass} {...field} />
+                            <NtDateField value={field.value ?? ""} onChange={field.onChange} triggerClassName={dateTriggerClass} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>

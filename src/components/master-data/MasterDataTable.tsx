@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious, PaginationEllipsis } from "@/components/ui/pagination";
 import { Search, Plus, Edit, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
+import { emptyTipFor } from "@/lib/pageGuides";
 import { getBadgeVariant, StatusColorMap } from "@/utils/badgeColors";
 
 export interface ColumnDef<T> {
@@ -270,6 +271,9 @@ export function MasterDataTable<T extends { id: string | number } & Record<strin
                   className="text-center py-8 text-muted-foreground"
                 >
                   {emptyMessage}
+                  {!searchQuery && !/^loading/i.test(emptyMessage) && emptyTipFor(window.location.pathname) && (
+                    <p className="mt-1 text-xs text-[#2C4A73]">{emptyTipFor(window.location.pathname)}</p>
+                  )}
                 </TableCell>
               </TableRow>
             ) : (

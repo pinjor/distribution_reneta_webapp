@@ -27,6 +27,7 @@ import { apiEndpoints } from "@/lib/api";
 import { NAVY_TEAL_SCOPE_CLASS } from "@/lib/navyTealTheme";
 import { generateCode } from "@/utils/codeGenerator";
 import { cn } from "@/lib/utils";
+import { NtDateField, dateTriggerClass } from "@/components/theme/NtDateField";
 import {
   ActionIconButton,
   asList,
@@ -580,25 +581,13 @@ export default function PriceSetup() {
                     <Label className={labelClass} htmlFor="validity-start">
                       Validity start date
                     </Label>
-                    <Input
-                      id="validity-start"
-                      type="date"
-                      value={formData.validity_start_date}
-                      onChange={(event) => handleChange("validity_start_date", event.target.value)}
-                      className={fieldClass}
-                    />
+                    <NtDateField id="validity-start" value={formData.validity_start_date} onChange={(value) => handleChange("validity_start_date", value)} triggerClassName={dateTriggerClass} />
                   </div>
                   <div className={fieldWrapClass}>
                     <Label className={labelClass} htmlFor="validity-end">
                       Validity end date
                     </Label>
-                    <Input
-                      id="validity-end"
-                      type="date"
-                      value={formData.validity_end_date}
-                      onChange={(event) => handleChange("validity_end_date", event.target.value)}
-                      className={fieldClass}
-                    />
+                    <NtDateField id="validity-end" value={formData.validity_end_date} onChange={(value) => handleChange("validity_end_date", value)} triggerClassName={dateTriggerClass} />
                   </div>
                   {selectedProduct ? (
                     <p className="sm:col-span-2 text-[11px] text-[#64748B]">Selected product: {productLabel(selectedProduct)}</p>

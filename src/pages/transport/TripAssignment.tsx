@@ -30,6 +30,7 @@ import { apiEndpoints } from "@/lib/api";
 import { ThemeScope } from "@/components/theme/ThemeScope";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { useTableSort } from "@/hooks/useTableSort";
+import { NtDateField, dateTriggerClass } from "@/components/theme/NtDateField";
 import { localDateString } from "@/lib/dates";
 
 const tripSchema = z.object({
@@ -470,7 +471,7 @@ export default function TripAssignment() {
                       <FormItem className={fieldWrapClass}>
                         <FormLabel className={labelClass}>Trip Date {requiredMark}</FormLabel>
                         <FormControl>
-                          <Input type="date" className={fieldClass} {...field} />
+                          <NtDateField value={field.value ?? ""} onChange={field.onChange} triggerClassName={dateTriggerClass} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
