@@ -21,6 +21,7 @@ import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { NAVY_TEAL_SCOPE_CLASS } from "@/lib/navyTealTheme";
 import { cn } from "@/lib/utils";
+import { formatTaka } from "@/lib/format";
 import { localDateString, dateOnly } from "@/lib/dates";
 
 interface CollectionDeposit {
@@ -309,7 +310,7 @@ function DepositDateField({
 }
 
 function formatMoney(value: number) {
-  return `৳${Number(value).toFixed(2)}`;
+  return `${formatTaka(Number(value))}`;
 }
 
 function StatusFilterOption({
@@ -540,19 +541,19 @@ function generateRemainingCashReceiptPDF(
             </tr>
             <tr>
               <td>Total Collection Amount</td>
-              <td>৳${Number(deposit.total_collection_amount).toFixed(2)}</td>
+              <td>${formatTaka(Number(deposit.total_collection_amount))}</td>
             </tr>
             <tr>
               <td>Initial Deposit Amount</td>
-              <td>৳${Number(deposit.deposit_amount).toFixed(2)}</td>
+              <td>${formatTaka(Number(deposit.deposit_amount))}</td>
             </tr>
             <tr>
               <td><strong>Remaining Cash Received</strong></td>
-              <td><strong>৳${receivedAmount}</strong></td>
+              <td><strong>Tk ${receivedAmount}</strong></td>
             </tr>
             <tr>
               <td>Remaining Balance</td>
-              <td>৳${Number(deposit.remaining_amount - parseFloat(receivedAmount)).toFixed(2)}</td>
+              <td>${formatTaka(Number(deposit.remaining_amount - parseFloat(receivedAmount)))}</td>
             </tr>
           </table>
         </div>
@@ -670,7 +671,7 @@ function ReceiveRemainingCashDialog({
     if (selectedDeposit && amount > selectedDeposit.remaining_amount) {
       toast({
         title: "Amount Exceeded",
-        description: `Cannot receive more than remaining amount (৳${selectedDeposit.remaining_amount})`,
+        description: `Cannot receive more than remaining amount (Tk ${selectedDeposit.remaining_amount})`,
         variant: "destructive",
       });
       return;
@@ -686,7 +687,7 @@ function ReceiveRemainingCashDialog({
 
       toast({
         title: "Cash Received Successfully",
-        description: `Remaining cash of ৳${amount} has been documented`,
+        description: `Remaining cash of Tk ${amount} has been documented`,
       });
 
       await generateRemainingCashReceiptPDF(result, receivedAmount, receiptNotes);

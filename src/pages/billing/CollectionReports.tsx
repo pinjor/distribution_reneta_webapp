@@ -19,6 +19,7 @@ import { ThemeScope } from "@/components/theme/ThemeScope";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { DateRangeField } from "@/components/transport/DateRangeField";
 import { ActionIconButton, KpiCard, sectionMotion } from "@/components/transport/transportUi";
+import { formatTaka } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 interface CollectionReport {
@@ -57,7 +58,7 @@ interface CollectionTransaction {
 }
 
 function formatMoney(value: number) {
-  return `৳${Number(value).toFixed(2)}`;
+  return `${formatTaka(Number(value))}`;
 }
 
 export default function CollectionReports() {

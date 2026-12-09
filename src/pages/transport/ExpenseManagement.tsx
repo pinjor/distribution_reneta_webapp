@@ -32,6 +32,7 @@ import { ThemeScope } from "@/components/theme/ThemeScope";
 import { TripExpenseItem } from "./TripExpenseItem";
 import { cn } from "@/lib/utils";
 import { NtDateField, dateTriggerClass } from "@/components/theme/NtDateField";
+import { formatTaka } from "@/lib/format";
 import { localDateString } from "@/lib/dates";
 
 const expenseSchema = z.object({
@@ -233,7 +234,7 @@ export default function ExpenseManagement() {
 
     toast({
       title: "Calculated",
-      description: `Estimated fuel cost: ৳${calculatedAmount.toFixed(2)} for ${distance} km`,
+      description: `Estimated fuel cost: ${formatTaka(calculatedAmount)} for ${distance} km`,
     });
   };
 
@@ -384,7 +385,7 @@ export default function ExpenseManagement() {
         <motion.div {...motionProps} className="grid shrink-0 grid-cols-1 gap-3 sm:grid-cols-3">
           <KpiCard title="Trips with Expenses" value={tripNumbersWithExpenses.length} icon={Receipt} accent="blue" />
           <KpiCard title="Total Expense Items" value={filteredTotals.totalExpenses} icon={DollarSign} accent="green" />
-          <KpiCard title="Total Amount" value={`৳${filteredTotals.totalAmount.toFixed(2)}`} icon={Calculator} accent="purple" />
+          <KpiCard title="Total Amount" value={`${formatTaka(filteredTotals.totalAmount)}`} icon={Calculator} accent="purple" />
         </motion.div>
 
         <motion.div {...motionProps} className="nt-form shrink-0">
@@ -485,7 +486,7 @@ export default function ExpenseManagement() {
                         {filteredTotals.totalExpenses > 0 && (
                           <>
                             {" "}
-                            • {filteredTotals.totalExpenses} expense{filteredTotals.totalExpenses !== 1 ? "s" : ""} • Total: ৳
+                            • {filteredTotals.totalExpenses} expense{filteredTotals.totalExpenses !== 1 ? "s" : ""} • Total: Tk 
                             {filteredTotals.totalAmount.toFixed(2)}
                           </>
                         )}
@@ -540,7 +541,7 @@ export default function ExpenseManagement() {
                               {expenses.length} expense{expenses.length !== 1 ? "s" : ""}
                             </span>
                             <span className="font-semibold tabular-nums text-[#0B1B33] dark:text-[#F1F5F9]">
-                              ৳{total.toFixed(2)}
+                              {formatTaka(total)}
                             </span>
                           </div>
                         </div>
@@ -622,7 +623,7 @@ export default function ExpenseManagement() {
                     </Button>
                     {autoCalculatedAmount !== null ? (
                       <p className="mt-2 rounded-lg bg-[#EAF2FC] px-3 py-2 text-[13px] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
-                        Auto-calculated amount: ৳{autoCalculatedAmount.toFixed(2)}
+                        Auto-calculated amount: {formatTaka(autoCalculatedAmount)}
                       </p>
                     ) : null}
                   </div>
@@ -655,7 +656,7 @@ export default function ExpenseManagement() {
                     name="amount"
                     render={({ field }) => (
                       <FormItem className={fieldWrapClass}>
-                        <FormLabel className={labelClass}>Amount (৳) {requiredMark}</FormLabel>
+                        <FormLabel className={labelClass}>Amount (Tk) {requiredMark}</FormLabel>
                         <FormControl>
                           <Input
                             type="number"

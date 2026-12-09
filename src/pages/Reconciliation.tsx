@@ -29,6 +29,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiEndpoints } from "@/lib/api";
 import { NAVY_TEAL_SCOPE_CLASS } from "@/lib/navyTealTheme";
 import { cn } from "@/lib/utils";
+import { formatTaka } from "@/lib/format";
 import {
   ActionIconButton,
   asList,
@@ -57,7 +58,7 @@ interface ReconciliationRun {
 }
 
 function formatMoney(value: number) {
-  return `৳${Number(value).toFixed(2)}`;
+  return `${formatTaka(Number(value))}`;
 }
 
 function money(value: unknown) {

@@ -38,6 +38,7 @@ import {
   tableHeadClass,
 } from "@/components/orders/orderMgmtUi";
 import { localDateString } from "@/lib/dates";
+import { formatTaka } from "@/lib/format";
 import { CancelOrdersDialog } from "@/components/orders/CancelOrdersDialog";
 
 interface RouteWiseOrderItem {
@@ -857,7 +858,7 @@ export default function RouteWiseOrderList() {
                   </span>
                   <span className="hidden shrink-0 items-center gap-4 text-[12px] text-[#64748B] sm:flex">
                     <span>
-                      ৳<span className="font-semibold tabular-nums text-[#0B1B33] dark:text-[#F1F5F9]">{formatPrice(route.totalAmount)}</span>
+                      Tk <span className="font-semibold tabular-nums text-[#0B1B33] dark:text-[#F1F5F9]">{formatPrice(route.totalAmount)}</span>
                     </span>
                     <span>
                       Orders <span className="font-semibold tabular-nums text-[#0B1B33] dark:text-[#F1F5F9]">{route.totalOrderCount}</span>
@@ -868,7 +869,7 @@ export default function RouteWiseOrderList() {
                   </span>
                 </button>
                 <div className="flex justify-end gap-4 px-3 pb-2 text-[12px] text-[#64748B] sm:hidden">
-                  <span>৳{formatPrice(route.totalAmount)}</span>
+                  <span>{formatTaka(route.totalAmount)}</span>
                   <span>Orders {route.totalOrderCount}</span>
                   <span>Validated {route.validatedCount}</span>
                 </div>
@@ -912,8 +913,8 @@ export default function RouteWiseOrderList() {
                                   {order.customerName}{" "}
                                   <span className="text-[#94A3B8]">({order.customerCode})</span>
                                 </span>
-                                <span className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">৳{formatPrice(order.totalAmount)}</span>
-                                <span>Disc. ৳{formatPrice(order.totalDiscount)}</span>
+                                <span className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{formatTaka(order.totalAmount)}</span>
+                                <span>Disc. {formatTaka(order.totalDiscount)}</span>
                                 <span>{order.totalItems} items</span>
                                 <span>
                                   {order.psoName} <span className="text-[#94A3B8]">({order.psoCode})</span>
@@ -992,11 +993,11 @@ export default function RouteWiseOrderList() {
                                         <TableCell>{item.size || "—"}</TableCell>
                                         <TableCell className="text-right">{Number(item.free_goods || 0).toLocaleString()}</TableCell>
                                         <TableCell className="text-right">{Number(item.total_quantity || 0).toLocaleString()}</TableCell>
-                                        <TableCell className="text-right">৳{formatPrice(unitPrice)}</TableCell>
+                                        <TableCell className="text-right">{formatTaka(unitPrice)}</TableCell>
                                         <TableCell className="text-right">
-                                          ৳{formatPrice(priceAfterDiscount)} ({discountPercent}%)
+                                          {formatTaka(priceAfterDiscount)} ({discountPercent}%)
                                         </TableCell>
-                                        <TableCell className="text-right font-medium">৳{formatPrice(totalPrice)}</TableCell>
+                                        <TableCell className="text-right font-medium">{formatTaka(totalPrice)}</TableCell>
                                       </TableRow>
                                     );
                                   })}

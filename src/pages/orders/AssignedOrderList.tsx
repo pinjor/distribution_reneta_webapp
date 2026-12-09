@@ -35,6 +35,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { formatTaka } from "@/lib/format";
 import { FilterSelect, OrderPageShell, OrderPanel, dialogContentClass, fieldClass, labelClass, numberInputClass, panelClass, requiredMark, selectItemClass, selectPanelClass, tableHeadClass } from "@/components/orders/orderMgmtUi";
 
 
@@ -129,7 +130,7 @@ const fieldNote = (order: AssignedOrder): string | null => {
   const outcome = { FULL: "Full", PARTIAL: "Partial", POSTPONED: "Postponed", NOT_DELIVERED: "Not delivered" }[order.field_outcome];
   const parts = [`App: ${outcome}`];
   const cash = Number(order.field_collected_amount || 0);
-  if (cash > 0) parts.push(`৳${cash.toFixed(2)} collected`);
+  if (cash > 0) parts.push(`${formatTaka(cash)} collected`);
   if (order.field_payment_mode === "credit") parts.push(`credit due ${order.credit_due_date || "—"}`);
   if (order.field_reason) parts.push(order.field_reason);
   return parts.join(" · ");
@@ -768,7 +769,7 @@ export default function AssignedOrderList() {
                               {group.vehicle_registration} {group.vehicle_model ? `(${group.vehicle_model})` : ""}
                             </span>
                             <span>{group.total_orders} orders</span>
-                            <span className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">৳{group.total_value.toFixed(2)}</span>
+                            <span className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{formatTaka(group.total_value)}</span>
                             {group.status === "Rejected" && group.orders[0]?.delivery_rejected_reason && (
                               <span className="text-[#B91C1C]">{group.orders[0].delivery_rejected_reason}</span>
                             )}
@@ -857,7 +858,7 @@ export default function AssignedOrderList() {
                                       <div className="mt-0.5 flex flex-wrap gap-x-3 text-[12px] text-[#64748B]">
                                         <span>{order.customer_name} {order.customer_code ? `(${order.customer_code})` : ""}</span>
                                         <span>{order.items_count} items</span>
-                                        <span className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">৳{order.total_value.toFixed(2)}</span>
+                                        <span className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{formatTaka(order.total_value)}</span>
                                       </div>
                                     </div>
                                     <Button

@@ -37,6 +37,7 @@ import {
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { FilterSelect, OrderPageShell, OrderPanel, dialogContentClass, fieldClass, tableHeadClass } from "@/components/orders/orderMgmtUi";
+import { formatTaka } from "@/lib/format";
 import { NtDateField } from "@/components/theme/NtDateField";
 
 
@@ -242,7 +243,7 @@ export default function MISReport() {
 
   const formatCurrency = (amount: number | null | undefined) => {
     if (amount === null || amount === undefined) return "N/A";
-    return `৳${Number(amount).toFixed(2)}`;
+    return `${formatTaka(Number(amount))}`;
   };
 
   const formatDateTime = (dateStr: string | null | undefined) => {

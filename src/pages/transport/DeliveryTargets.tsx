@@ -22,6 +22,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiEndpoints } from "@/lib/api";
+import { formatTaka } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 interface TargetRow {
@@ -48,7 +49,7 @@ interface TargetForm {
 }
 
 function formatMoney(value: number | string | null | undefined) {
-  return `৳${Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `${formatTaka(Number(value || 0))}`;
 }
 
 function percent(actual: number, target: number): number | null {
@@ -291,7 +292,7 @@ export default function DeliveryTargets() {
               />
             </div>
             <div className={cn(fieldWrapClass, "sm:col-span-2")}>
-              <Label htmlFor="t-amount" className={labelClass}>Money to collect (৳)</Label>
+              <Label htmlFor="t-amount" className={labelClass}>Money to collect (Tk)</Label>
               <Input
                 id="t-amount"
                 type="number"

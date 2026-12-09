@@ -31,6 +31,7 @@ import { ThemeScope } from "@/components/theme/ThemeScope";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { useTableSort } from "@/hooks/useTableSort";
 import { NtDateField, dateTriggerClass } from "@/components/theme/NtDateField";
+import { formatTaka } from "@/lib/format";
 import { localDateString } from "@/lib/dates";
 
 const tripSchema = z.object({
@@ -238,7 +239,7 @@ export default function TripAssignment() {
       label: "Fuel Cost",
       sortable: true,
       className: "tabular-nums",
-      render: (val) => (typeof val === "number" ? `৳${val.toFixed(2)}` : "-"),
+      render: (val) => (typeof val === "number" ? `${formatTaka(val)}` : "-"),
     },
     {
       key: "status",
@@ -414,7 +415,7 @@ export default function TripAssignment() {
                               .map((vehicle) => (
                                 <SelectItem key={String(vehicle.id)} value={String(vehicle.id)} className={selectItemClass}>
                                   {String(vehicle.registration_number)} - {String(vehicle.vehicle_type)}
-                                  {vehicle.fuel_rate ? ` (৳${vehicle.fuel_rate}/km)` : ""}
+                                  {vehicle.fuel_rate ? ` (Tk ${vehicle.fuel_rate}/km)` : ""}
                                 </SelectItem>
                               ))}
                           </SelectContent>
@@ -458,7 +459,7 @@ export default function TripAssignment() {
                   <div className="mt-2.5 rounded-lg border border-[#ECFDF5] bg-[#F0FDF4] px-3 py-2 text-[13px] text-[#0B1B33] dark:border-[#052E1C] dark:bg-[#052E1C] dark:text-[#F1F5F9]">
                     <span className="inline-flex items-center gap-2">
                       <Calculator className="h-4 w-4 text-[#15803D]" />
-                      Estimated Fuel Cost: <strong className="tabular-nums">৳{estimatedCost.toFixed(2)}</strong>
+                      Estimated Fuel Cost: <strong className="tabular-nums">{formatTaka(estimatedCost)}</strong>
                     </span>
                   </div>
                 )}

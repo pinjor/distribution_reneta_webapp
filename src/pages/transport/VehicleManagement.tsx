@@ -340,7 +340,7 @@ export default function VehicleManagement() {
       label: "Fuel Rate",
       sortable: true,
       className: "tabular-nums",
-      render: (val) => (val ? `৳${val}/km` : "-"),
+      render: (val) => (val ? `Tk ${val}/km` : "-"),
     },
     {
       key: "status",
@@ -640,7 +640,7 @@ export default function VehicleManagement() {
                       name="fuel_rate"
                       render={({ field }) => (
                         <FormItem className={fieldWrapClass}>
-                          <FormLabel className={labelClass}>Fuel Rate (৳/km)</FormLabel>
+                          <FormLabel className={labelClass}>Fuel Rate (Tk/km)</FormLabel>
                           <FormControl>
                             <Input
                               type="number"

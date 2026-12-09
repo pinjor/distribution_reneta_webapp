@@ -28,6 +28,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { CancelOrdersDialog } from "@/components/orders/CancelOrdersDialog";
 import { FilterSelect, OrderPageShell, OrderPanel } from "@/components/orders/orderMgmtUi";
 import { NtDateField } from "@/components/theme/NtDateField";
+import { formatTaka } from "@/lib/format";
 import { localDateString } from "@/lib/dates";
 
 interface ApiOrderItem {
@@ -946,9 +947,9 @@ export default function OrderListPage() {
                                   <span>{item.pack_size || "—"}</span>
                                   <span className="text-right">{freeGoods}</span>
                                   <span className="text-right">{totalQty}</span>
-                                  <span className="text-right">৳{formatPrice(unitPrice)}</span>
-                                  <span className="text-right">৳{formatPrice(priceAfterDiscount)} ({discountPercent}%)</span>
-                                  <span className="text-right font-medium">৳{formatPrice(totalPrice)}</span>
+                                  <span className="text-right">{formatTaka(unitPrice)}</span>
+                                  <span className="text-right">{formatTaka(priceAfterDiscount)} ({discountPercent}%)</span>
+                                  <span className="text-right font-medium">{formatTaka(totalPrice)}</span>
                                   <span className="flex justify-end">
                                     <Checkbox
                                       checked={checked}

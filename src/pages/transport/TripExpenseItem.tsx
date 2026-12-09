@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { MapPin, DollarSign, Plus, Edit, Trash2 } from "lucide-react";
+import { formatTaka } from "@/lib/format";
 import { apiEndpoints } from "@/lib/api";
 
 interface TripExpenseItemProps {
@@ -128,7 +129,7 @@ export function TripExpenseItem({
                     )}
                   </CardTitle>
                   <span className="text-sm font-semibold">
-                    Total: ৳{group.total.toFixed(2)}
+                    Total: {formatTaka(group.total)}
                   </span>
                 </div>
               </CardHeader>
@@ -159,9 +160,9 @@ export function TripExpenseItem({
                           </TableCell>
                           <TableCell>{expense.description || "-"}</TableCell>
                           <TableCell className="text-right font-medium">
-                            ৳{typeof expense.amount === 'number' 
+                            {formatTaka(typeof expense.amount === 'number' 
                               ? expense.amount.toFixed(2) 
-                              : parseFloat(expense.amount || 0).toFixed(2)}
+                              : parseFloat(expense.amount || 0))}
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex justify-end gap-2">
@@ -195,7 +196,7 @@ export function TripExpenseItem({
             <CardContent className="pt-4">
               <div className="flex justify-between items-center">
                 <span className="text-lg font-semibold">Total Expenses (All Shipping Points):</span>
-                <span className="text-2xl font-bold">৳{totalShippingPointsExpenses.toFixed(2)}</span>
+                <span className="text-2xl font-bold">{formatTaka(totalShippingPointsExpenses)}</span>
               </div>
             </CardContent>
           </Card>
@@ -241,9 +242,9 @@ export function TripExpenseItem({
                     </TableCell>
                     <TableCell>{expense.description || "-"}</TableCell>
                     <TableCell className="text-right font-medium">
-                      ৳{typeof expense.amount === 'number' 
+                      {formatTaka(typeof expense.amount === 'number' 
                         ? expense.amount.toFixed(2) 
-                        : parseFloat(expense.amount || 0).toFixed(2)}
+                        : parseFloat(expense.amount || 0))}
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">
@@ -276,7 +277,7 @@ export function TripExpenseItem({
         <CardContent className="pt-4">
           <div className="flex justify-between items-center">
             <span className="text-lg font-semibold">Total Expenses for this Trip:</span>
-            <span className="text-2xl font-bold">৳{total.toFixed(2)}</span>
+            <span className="text-2xl font-bold">{formatTaka(total)}</span>
           </div>
         </CardContent>
       </Card>

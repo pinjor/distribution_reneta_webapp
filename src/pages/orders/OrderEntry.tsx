@@ -30,6 +30,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useQueryClient } from "@tanstack/react-query";
 import { NtDateField, dateTriggerClass } from "@/components/theme/NtDateField";
+import { formatTaka } from "@/lib/format";
 import {
   OrderPageHeading,
   OrderPageShell,
@@ -708,7 +709,7 @@ export default function OrderEntry() {
   const productOptions: ComboboxOption[] = products.map((product) => ({
     value: product.oldCode,
     label: product.oldCode,  // Show only the code when selected
-    description: `${product.name}${product.packSize ? ` • ${product.packSize}` : ""}${product.tradePrice ? ` • ৳${product.tradePrice}` : ""}`,  // Show in dropdown for selection
+    description: `${product.name}${product.packSize ? ` • ${product.packSize}` : ""}${product.tradePrice ? ` • Tk ${product.tradePrice}` : ""}`,  // Show in dropdown for selection
     payload: product,
   }));
 
@@ -1389,9 +1390,9 @@ export default function OrderEntry() {
                         <TableCell>{item.packSize || "—"}</TableCell>
                         <TableCell className="text-right">{item.freeGoods}</TableCell>
                         <TableCell className="text-right">{item.totalQuantity}</TableCell>
-                        <TableCell className="text-right">৳{item.unitPrice.toFixed(2)}</TableCell>
-                        <TableCell className="text-right">৳{priceAfterDiscount.toFixed(2)} ({item.discountPercent}%)</TableCell>
-                        <TableCell className="text-right font-medium">৳{totalPrice.toFixed(2)}</TableCell>
+                        <TableCell className="text-right">{formatTaka(item.unitPrice)}</TableCell>
+                        <TableCell className="text-right">{formatTaka(priceAfterDiscount)} ({item.discountPercent}%)</TableCell>
+                        <TableCell className="text-right font-medium">{formatTaka(totalPrice)}</TableCell>
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1">
                             <Button variant="ghost" size="icon" onClick={() => startEditItem(item)} disabled={isBusy}>
@@ -1416,10 +1417,10 @@ export default function OrderEntry() {
               Total quantity: <span className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{items.reduce((sum, item) => sum + item.totalQuantity, 0)}</span>
             </span>
             <span>
-              Total value: <span className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">৳{items
+              Total value: <span className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{formatTaka(items
                 .filter((item) => item.selected !== false)
                 .reduce((sum, item) => sum + lineAmount(item.quantity, item.unitPrice, item.discountPercent), 0)
-                .toFixed(2)}</span>
+                )}</span>
             </span>
           </div>
         </div>

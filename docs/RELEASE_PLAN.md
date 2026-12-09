@@ -227,5 +227,13 @@ The v1 work now lives on `arif-v2`: the manager's `new-version` design plus the 
 
 - [x] CI green on arif-v2 (fb13fda). After the YAML fix, the backend job stayed red until: `backend/pytest.ini` (import path), and making the isolated workflow's PostgreSQL concurrency tests opt-in (`RUN_DEV_PG_TESTS=1`) — five of them fail on the manager's own branch too. Failing tests now show as annotations on the run page.
 
+## UX overhaul (2026-12-09/10, web only, no API change)
+- [x] Menu renamed and reordered in workflow order ("1. Create Order" … "6. Cash Still Due"; Stock In; Stock; Transfers, Samples & Exports); every item has a permission. Old URLs unchanged.
+- [x] Every screen explains itself: guide registry `src/lib/pageGuides.ts` (purpose, steps, next step, empty-list tip), "How this works" strip with **Next** button, `FlowStepper` for the order-to-cash and stock flows, dashboard **My tasks** from live notifications.
+- [x] One page shell: `PageHeader` on the remaining card-header screens; duplicate titles removed from the top bar.
+- [x] Forms: required marks (Receive, Opening Stock, Depot Transfer, Create Order), plain names for IFC/MC/DA/FEFO, depot fixed to the user's own depot for non-admins on Receive and Opening Stock, one date picker (`NtDateField`, dd Mon yyyy) instead of native date inputs.
+- [x] Empty lists say what to do next; Route Wise says why Print/Assign are disabled; in-screen navigation buttons removed.
+- [x] Money: one `formatTaka()` (`src/lib/format.ts`, "Tk 1,23,456.50") replaces the `৳` sign, which the app font cannot draw.
+
 ## Phase F: User testing and fixes
 ## Phase G: Go-live (when hosting is decided)

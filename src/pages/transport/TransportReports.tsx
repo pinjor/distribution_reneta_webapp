@@ -26,6 +26,7 @@ import { fieldClass, KpiCard, labelClass, sectionMotion, selectItemClass, select
 import { ThemeScope } from "@/components/theme/ThemeScope";
 import { cn } from "@/lib/utils";
 import { motion, useReducedMotion } from "framer-motion";
+import { formatTaka } from "@/lib/format";
 import {
   BarChart,
   Bar,
@@ -78,7 +79,7 @@ function PieLegendList({
             {showPercent && (
               <span className="text-muted-foreground tabular-nums shrink-0">{pct}%</span>
             )}
-            <span className="font-semibold tabular-nums shrink-0">৳{item.value.toFixed(2)}</span>
+            <span className="font-semibold tabular-nums shrink-0">{formatTaka(item.value)}</span>
           </li>
         );
       })}
@@ -321,14 +322,14 @@ export default function TransportReports() {
                 />
                 <KpiCard
                   title="Fuel Cost"
-                  value={`৳${(report.total_fuel_cost || 0).toFixed(2)}`}
+                  value={`${formatTaka((report.total_fuel_cost || 0))}`}
                   icon={Fuel}
                   accent="purple"
                   description="Estimated fuel spend"
                 />
                 <KpiCard
                   title="Total Expenses"
-                  value={`৳${(report.total_expenses || 0).toFixed(2)}`}
+                  value={`${formatTaka((report.total_expenses || 0))}`}
                   icon={Receipt}
                   accent="purple"
                   description="All trip-related costs"
@@ -359,7 +360,7 @@ export default function TransportReports() {
                               <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} stroke="transparent" />
                             ))}
                           </Pie>
-                          <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => `৳${v.toFixed(2)}`} />
+                          <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => `${formatTaka(v)}`} />
                         </PieChart>
                       </ResponsiveContainer>
                     </div>
@@ -392,7 +393,7 @@ export default function TransportReports() {
                           </Pie>
                           <Tooltip
                             contentStyle={tooltipStyle}
-                            formatter={(v: number) => `৳${v.toFixed(2)}`}
+                            formatter={(v: number) => `${formatTaka(v)}`}
                             labelFormatter={(label) => String(label)}
                           />
                         </PieChart>
@@ -462,7 +463,7 @@ export default function TransportReports() {
                       <Tooltip contentStyle={tooltipStyle} />
                       <Legend />
                       <Line type="monotone" dataKey="total_distance" stroke="#3b82f6" strokeWidth={2.5} dot={{ r: 4 }} name="Distance (km)" />
-                      <Line type="monotone" dataKey="total_fuel_cost" stroke="#ef4444" strokeWidth={2.5} dot={{ r: 4 }} name="Fuel Cost (৳)" />
+                      <Line type="monotone" dataKey="total_fuel_cost" stroke="#ef4444" strokeWidth={2.5} dot={{ r: 4 }} name="Fuel Cost (Tk)" />
                     </LineChart>
                   </ResponsiveContainer>
                   </div>
@@ -484,7 +485,7 @@ export default function TransportReports() {
                         <TableRow>
                           <TableHead>Trip Number</TableHead>
                           <TableHead>Expense Count</TableHead>
-                          <TableHead className="text-right">Total Amount (৳)</TableHead>
+                          <TableHead className="text-right">Total Amount (Tk)</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -495,7 +496,7 @@ export default function TransportReports() {
                             </TableCell>
                             <TableCell>{item.expense_count}</TableCell>
                             <TableCell className="text-right font-semibold text-rose-600 dark:text-rose-400">
-                              ৳{item.total_amount.toFixed(2)}
+                              {formatTaka(item.total_amount)}
                             </TableCell>
                           </TableRow>
                         ))}
@@ -504,7 +505,7 @@ export default function TransportReports() {
                     <div className="mt-4 pt-4 border-t flex justify-between items-center rounded-lg bg-orange-50 dark:bg-orange-950/30 px-4 py-3">
                       <span className="font-semibold">Grand Total</span>
                       <span className="text-2xl font-bold text-orange-600 dark:text-orange-400">
-                        ৳
+                        Tk 
                         {(report.expenses_by_trip || [])
                           .reduce((sum: number, item: { total_amount?: number }) => sum + (item?.total_amount || 0), 0)
                           .toFixed(2)}
@@ -547,7 +548,7 @@ export default function TransportReports() {
                 />
                 <KpiCard
                   title="Total Expenses"
-                  value={`৳${vehicleExpenses.total_expenses?.toFixed(2) || "0.00"}`}
+                  value={formatTaka(vehicleExpenses.total_expenses)}
                   icon={Receipt}
                   accent="purple"
                 />
@@ -570,7 +571,7 @@ export default function TransportReports() {
                         <TableHead>Type</TableHead>
                         <TableHead>Trips</TableHead>
                         <TableHead>Expenses</TableHead>
-                        <TableHead className="text-right">Total (৳)</TableHead>
+                        <TableHead className="text-right">Total (Tk)</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -587,7 +588,7 @@ export default function TransportReports() {
                           <TableCell>{String(v.trip_count)}</TableCell>
                           <TableCell>{String(v.expense_count)}</TableCell>
                           <TableCell className="text-right font-semibold text-blue-600">
-                            ৳{Number(v.total_expenses || 0).toFixed(2)}
+                            {formatTaka(Number(v.total_expenses || 0))}
                           </TableCell>
                         </TableRow>
                       ))}
@@ -634,7 +635,7 @@ export default function TransportReports() {
                 />
                 <KpiCard
                   title="Total Expenses"
-                  value={`৳${driverExpenses.total_expenses?.toFixed(2) || "0.00"}`}
+                  value={formatTaka(driverExpenses.total_expenses)}
                   icon={Receipt}
                   accent="purple"
                 />
@@ -656,7 +657,7 @@ export default function TransportReports() {
                         <TableHead>License</TableHead>
                         <TableHead>Trips</TableHead>
                         <TableHead>Expenses</TableHead>
-                        <TableHead className="text-right">Total (৳)</TableHead>
+                        <TableHead className="text-right">Total (Tk)</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -668,7 +669,7 @@ export default function TransportReports() {
                           <TableCell>{String(d.trip_count)}</TableCell>
                           <TableCell>{String(d.expense_count)}</TableCell>
                           <TableCell className="text-right font-semibold text-emerald-600">
-                            ৳{Number(d.total_expenses || 0).toFixed(2)}
+                            {formatTaka(Number(d.total_expenses || 0))}
                           </TableCell>
                         </TableRow>
                       ))}

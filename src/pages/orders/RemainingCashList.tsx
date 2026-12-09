@@ -24,6 +24,7 @@ import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { FilterSelect, OrderPageShell, OrderPanel, dialogContentClass, fieldClass, numberInputClass, panelClass, tableHeadClass } from "@/components/orders/orderMgmtUi";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { formatTaka } from "@/lib/format";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 
@@ -409,9 +410,9 @@ export default function RemainingCashList() {
                           </span>
                         )}
                         <span>{group.total_orders} orders</span>
-                        <span className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">৳{group.total_amount.toFixed(2)}</span>
-                        <span className="font-semibold text-[#047857]">৳{group.total_collected.toFixed(2)}</span>
-                        <span className="font-semibold text-[#C2410C]">৳{group.total_pending.toFixed(2)}</span>
+                        <span className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{formatTaka(group.total_amount)}</span>
+                        <span className="font-semibold text-[#047857]">{formatTaka(group.total_collected)}</span>
+                        <span className="font-semibold text-[#C2410C]">{formatTaka(group.total_pending)}</span>
                       </span>
                     </span>
                   </button>
@@ -451,9 +452,9 @@ export default function RemainingCashList() {
                           <div className="mt-0.5 flex flex-wrap gap-x-3 text-[12px] text-[#64748B]">
                             <span>{order.customer_name} {order.customer_code ? `(${order.customer_code})` : ""}</span>
                             <span>{order.pso_name}{order.pso_code ? ` (${order.pso_code})` : ""}</span>
-                            <span className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">৳{order.total_amount.toFixed(2)}</span>
-                            <span className="font-semibold text-[#047857]">৳{order.collected_amount.toFixed(2)}</span>
-                            <span className="font-semibold text-[#C2410C]">৳{order.pending_amount.toFixed(2)}</span>
+                            <span className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{formatTaka(order.total_amount)}</span>
+                            <span className="font-semibold text-[#047857]">{formatTaka(order.collected_amount)}</span>
+                            <span className="font-semibold text-[#C2410C]">{formatTaka(order.pending_amount)}</span>
                           </div>
                         </div>
                         <Button
@@ -539,7 +540,7 @@ export default function RemainingCashList() {
                     <TableRow key={memo.memo_number} className="hover:bg-[#F8FAFC] dark:hover:bg-[#1B283B]">
                       <TableCell className="font-mono text-[13px] font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{memo.memo_number}</TableCell>
                       <TableCell>{getStatusBadge(memo.collection_status)}</TableCell>
-                      <TableCell className="text-right text-[13px] font-medium tabular-nums">৳{memo.total_amount.toFixed(2)}</TableCell>
+                      <TableCell className="text-right text-[13px] font-medium tabular-nums">{formatTaka(memo.total_amount)}</TableCell>
                       <TableCell className="text-right">
                         <Input
                           type="number"

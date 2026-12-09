@@ -21,6 +21,7 @@ import {
   Pause,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { formatTaka } from "@/lib/format";
 import { FilterSelect, OrderPageShell, OrderPanel, fieldClass, panelClass } from "@/components/orders/orderMgmtUi";
 
 
@@ -313,9 +314,9 @@ export default function ApprovalForCollection() {
                           {group.vehicle_registration}
                         </span>
                         <span>{group.total_orders} orders</span>
-                        <span className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">৳{group.total_amount.toFixed(2)}</span>
-                        <span className="font-semibold text-[#047857]">৳{group.total_collected.toFixed(2)}</span>
-                        <span className="font-semibold text-[#C2410C]">৳{group.total_pending.toFixed(2)}</span>
+                        <span className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{formatTaka(group.total_amount)}</span>
+                        <span className="font-semibold text-[#047857]">{formatTaka(group.total_collected)}</span>
+                        <span className="font-semibold text-[#C2410C]">{formatTaka(group.total_pending)}</span>
                       </span>
                     </span>
                   </button>
@@ -356,9 +357,9 @@ export default function ApprovalForCollection() {
                               <span>{order.customer_name} {order.customer_code ? `(${order.customer_code})` : ""}</span>
                               <span>{order.pso_name}</span>
                               <span>{formatDate(order.delivery_date)}</span>
-                              <span className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">৳{Number(order.total_amount || 0).toFixed(2)}</span>
-                              <span className="font-semibold text-[#047857]">৳{Number(order.collected_amount || 0).toFixed(2)}</span>
-                              <span className="font-semibold text-[#C2410C]">৳{Number(order.pending_amount || 0).toFixed(2)}</span>
+                              <span className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{formatTaka(Number(order.total_amount || 0))}</span>
+                              <span className="font-semibold text-[#047857]">{formatTaka(Number(order.collected_amount || 0))}</span>
+                              <span className="font-semibold text-[#C2410C]">{formatTaka(Number(order.pending_amount || 0))}</span>
                             </div>
                           </div>
                           <Button

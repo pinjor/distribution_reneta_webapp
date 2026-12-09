@@ -24,6 +24,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiEndpoints } from "@/lib/api";
 import { NAVY_TEAL_SCOPE_CLASS } from "@/lib/navyTealTheme";
+import { formatTaka } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 interface CustomerReceivable {
@@ -71,7 +72,7 @@ interface CreditNote {
 }
 
 function formatMoney(value: number | string | null | undefined) {
-  return `৳${Number(value || 0).toFixed(2)}`;
+  return `${formatTaka(Number(value || 0))}`;
 }
 
 function formatDate(value: string | null | undefined) {

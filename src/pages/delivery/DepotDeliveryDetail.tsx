@@ -9,6 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { ThemeScope } from "@/components/theme/ThemeScope";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
+import { formatTaka } from "@/lib/format";
 import { DeliveryStatusBadge } from "@/pages/delivery/DeliveryStatusBadge";
 
 interface DepotTransferItem {
@@ -264,14 +265,14 @@ export default function DepotDeliveryDetail() {
       label: "Unit price",
       align: "right",
       className: "tabular-nums",
-      render: (val) => `৳${Number(val || 0).toFixed(2)}`,
+      render: (val) => `${formatTaka(Number(val || 0))}`,
     },
     {
       key: "amount",
       label: "Amount",
       align: "right",
       className: "tabular-nums",
-      render: (val) => `৳${Number(val || 0).toFixed(2)}`,
+      render: (val) => `${formatTaka(Number(val || 0))}`,
     },
   ];
 
@@ -307,7 +308,7 @@ export default function DepotDeliveryDetail() {
             {infoItem("Driver", transfer.driver_name || "—")}
             {infoItem("Total items", String(transfer.total_items))}
             {infoItem("Total quantity", Number(transfer.total_quantity).toLocaleString())}
-            {infoItem("Total value", `৳${Number(transfer.total_value).toFixed(2)}`)}
+            {infoItem("Total value", `${formatTaka(Number(transfer.total_value))}`)}
             {transfer.approved_at ? infoItem("Approved at", new Date(transfer.approved_at).toLocaleString()) : null}
             {transfer.received_at ? infoItem("Received at", new Date(transfer.received_at).toLocaleString()) : null}
             {transfer.transfer_note ? infoItem("Transfer note", transfer.transfer_note) : null}

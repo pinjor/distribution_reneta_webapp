@@ -14,6 +14,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { ThemeScope } from "@/components/theme/ThemeScope";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { cn } from "@/lib/utils";
+import { formatTaka } from "@/lib/format";
 import { DeliveryStatusBadge } from "@/pages/delivery/DeliveryStatusBadge";
 
 interface DepotTransfer {
@@ -225,7 +226,7 @@ export default function DepotDeliveryList() {
       label: "Value",
       align: "right",
       className: "tabular-nums",
-      render: (val) => `৳${Number(val || 0).toFixed(2)}`,
+      render: (val) => `${formatTaka(Number(val || 0))}`,
     },
     { key: "vehicle_registration", label: "Vehicle", render: (val) => String(val || "—") },
     {
