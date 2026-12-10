@@ -234,6 +234,7 @@ The v1 work now lives on `arif-v2`: the manager's `new-version` design plus the 
 - [x] Forms: required marks (Receive, Opening Stock, Depot Transfer, Create Order), plain names for IFC/MC/DA/FEFO, depot fixed to the user's own depot for non-admins on Receive and Opening Stock, one date picker (`NtDateField`, dd Mon yyyy) instead of native date inputs.
 - [x] Empty lists say what to do next; Route Wise says why Print/Assign are disabled; in-screen navigation buttons removed.
 - [x] Money: one `formatTaka()` (`src/lib/format.ts`, "Tk 1,23,456.50") replaces the `৳` sign, which the app font cannot draw.
+- [x] Owner request (2026-12-10): no title card. The page title and purpose are in the top bar; the legacy cyan tokens (`--brand-*`, `--primary`, `--accent`, `BRAND`) now use the navy family of the card style (#0C4CA1 / #08357A / #E7EEF8 / #D5E1F2), so no cyan remains. Sidebar 16.5rem. Pages no longer add their own padding on top of the layout padding.
 
 ## Phase F: User testing and fixes
 ## Phase G: Go-live (when hosting is decided)

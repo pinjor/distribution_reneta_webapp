@@ -600,7 +600,7 @@ export default function OrderDeliveryDetail() {
 
   if (loading || !data) {
     return (
-      <main className="p-6">
+      <main>
         <Card>
           <CardContent className="py-24 text-center text-muted-foreground">
             <Loader2 className="h-6 w-6 animate-spin mx-auto mb-4" />
@@ -636,7 +636,7 @@ export default function OrderDeliveryDetail() {
   );
 
   return (
-    <main className="p-6 space-y-6">
+    <main className="space-y-6">
       {header}
 
       <Card>

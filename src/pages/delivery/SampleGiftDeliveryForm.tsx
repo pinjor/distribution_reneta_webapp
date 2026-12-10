@@ -323,7 +323,7 @@ export default function SampleGiftDeliveryForm() {
 
   if (capabilities.loading || (isEdit && loadingDocument)) {
     return (
-      <main className="p-6">
+      <main>
         <Card>
           <CardContent className="py-16 text-center">
             <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4 text-primary" />
@@ -338,7 +338,7 @@ export default function SampleGiftDeliveryForm() {
 
   if (isEdit && loadError) {
     return (
-      <main className="p-6 space-y-4">
+      <main className="space-y-4">
         <Card>
           <CardContent className="py-16 text-center text-muted-foreground">{loadError}</CardContent>
         </Card>
@@ -352,7 +352,7 @@ export default function SampleGiftDeliveryForm() {
   }
 
   return (
-    <main className="p-6 space-y-6">
+    <main className="space-y-6">
       <PageHeader
         title={isEdit ? "Edit Sample Gift Delivery" : "Create Sample Gift Delivery"}
         subtitle={

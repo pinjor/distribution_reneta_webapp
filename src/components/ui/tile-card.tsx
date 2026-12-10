@@ -43,7 +43,7 @@ export function NavTileCard({
           "relative h-full cursor-pointer overflow-hidden rounded-2xl border-2 transition-all duration-300 ease-out",
           logo
             ? "border-[#D5E1F2] bg-white shadow-[0_12px_28px_-20px_rgba(12,76,161,0.55)] hover:border-[#0C4CA1] hover:shadow-[0_16px_32px_-18px_rgba(12,76,161,0.55)] focus-within:ring-2 focus-within:ring-[#0C4CA1]/30 focus-within:ring-offset-2"
-            : "nav-tile-card border-brand-from/20 bg-gradient-to-br from-white via-brand-tile-from to-brand-tile-via shadow-[0_4px_20px_-4px_rgba(106,198,223,0.25)] hover:border-brand-from/45 hover:shadow-[0_12px_32px_-8px_rgba(106,198,223,0.45)] focus-within:ring-2 focus-within:ring-brand-from/30 focus-within:ring-offset-2",
+            : "nav-tile-card border-brand-from/20 bg-gradient-to-br from-white via-brand-tile-from to-brand-tile-via shadow-[0_4px_20px_-4px_rgba(12,76,161,0.25)] hover:border-brand-from/45 hover:shadow-[0_12px_32px_-8px_rgba(12,76,161,0.45)] focus-within:ring-2 focus-within:ring-brand-from/30 focus-within:ring-offset-2",
         )}
         onClick={onClick}
         role={onClick ? "button" : undefined}

@@ -102,7 +102,7 @@ export default function OpeningStockDetail() {
   const primaryBtn = "bg-[#0C4CA1] text-white hover:bg-[#08357A]";
 
   return (
-    <main className="p-6 space-y-6">
+    <main className="space-y-6">
       <PageHeader title="Opening Stock Request" subtitle="One opening stock request and its history" icon={PackagePlus} />
       <div className="flex flex-wrap items-center justify-end gap-2">
         {row.status === "Draft" && (

@@ -86,7 +86,7 @@ export default function SampleGiftDeliveryDetail() {
 
   if (loading) {
     return (
-      <main className="p-6">
+      <main>
         <Card>
           <CardContent className="py-16 text-center">
             <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4 text-primary" />
@@ -99,7 +99,7 @@ export default function SampleGiftDeliveryDetail() {
 
   if (!delivery) {
     return (
-      <main className="p-6 space-y-4">
+      <main className="space-y-4">
         <Card>
           <CardContent className="py-16 text-center text-muted-foreground">
             {error || "Delivery not found."}
@@ -117,7 +117,7 @@ export default function SampleGiftDeliveryDetail() {
   }
 
   return (
-    <main className="p-6 space-y-6">
+    <main className="space-y-6">
       <PageHeader
         title={delivery.delivery_number}
         subtitle="Sample Gift Delivery Details"

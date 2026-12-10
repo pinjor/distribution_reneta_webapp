@@ -412,7 +412,7 @@ export default function ReceiveFormPage({ sourceType, title }: ReceiveFormPagePr
   }, [useDashboardChrome, title]);
 
   return (
-    <main className="p-6 space-y-6">
+    <main className="space-y-6">
       <PageHeader
         title={title}
         subtitle="Record product receipts and generate printable reports."

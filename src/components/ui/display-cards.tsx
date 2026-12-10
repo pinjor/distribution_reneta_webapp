@@ -41,7 +41,7 @@ export function DisplayCard({
       className={cn(
         "relative flex h-36 w-full min-w-[16rem] max-w-[22rem] -skew-y-[8deg] select-none flex-col justify-between rounded-xl border-2 border-brand-from/15 bg-brand-tile-from/70 backdrop-blur-sm px-4 py-3 transition-all duration-700",
         "after:absolute after:-right-1 after:top-[-5%] after:h-[110%] after:w-[60%] after:bg-gradient-to-l after:from-background/90 after:to-transparent after:content-[''] after:pointer-events-none",
-        "hover:border-brand-from/40 hover:bg-white/80 hover:shadow-[0_20px_48px_-16px_rgba(106,198,223,0.45)]",
+        "hover:border-brand-from/40 hover:bg-white/80 hover:shadow-[0_20px_48px_-16px_rgba(12,76,161,0.45)]",
         "[&>*]:flex [&>*]:items-center [&>*]:gap-2",
         onClick && "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from/40 focus-visible:ring-offset-2",
         className,

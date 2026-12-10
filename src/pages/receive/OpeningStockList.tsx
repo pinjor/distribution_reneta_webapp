@@ -113,7 +113,7 @@ export default function OpeningStockList() {
   }, []);
 
   return (
-    <main className="p-6 space-y-6">
+    <main className="space-y-6">
       <PageHeader title="Opening Stock" subtitle="Enter the first stock count of a depot for approval" icon={PackagePlus} />
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Button

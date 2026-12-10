@@ -347,7 +347,7 @@ export default function NewAdjustment() {
     "border-[#D5E1F2] bg-white text-[#0B1B33] placeholder:text-[#8AA0BE] focus-visible:ring-[#0C4CA1]/30";
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6">
       <PageHeader title="New Adjustment" subtitle="Correct stock for damage, expiry, loss or a count difference" icon={PlusCircle} />
       {/* Form Section */}
       <Card className="card-elevated overflow-hidden border border-[#D5E1F2] bg-white shadow-[0_16px_40px_-28px_rgba(12,76,161,0.45)]">

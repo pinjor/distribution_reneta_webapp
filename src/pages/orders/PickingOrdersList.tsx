@@ -70,7 +70,7 @@ export default function PickingOrdersList() {
   };
 
   return (
-    <main className="p-6 space-y-6">
+    <main className="space-y-6">
       <PageHeader
         title="Loading Request"
         subtitle="Track generated picking challans and continue to the loading list once approved."

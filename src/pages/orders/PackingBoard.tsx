@@ -156,7 +156,7 @@ export default function PackingBoard() {
   }, [deliveries, selectedIds]);
 
   return (
-    <main className="p-6 space-y-6">
+    <main className="space-y-6">
       <PageHeader
         title="Picking Queue"
         subtitle="Select confirmed order deliveries to create picking challans and print picking slips."

@@ -92,7 +92,7 @@ export default function PickingOrderDetail() {
 
   if (loading || !order) {
     return (
-      <main className="p-6">
+      <main>
         <Card>
           <CardContent className="flex items-center justify-center gap-2 py-16 text-muted-foreground">
             <Loader2 className="h-5 w-5 animate-spin" />
@@ -115,7 +115,7 @@ export default function PickingOrderDetail() {
   );
 
   return (
-    <main className="p-6 space-y-6">
+    <main className="space-y-6">
       <PageHeader
         title={`Picking challan ${order.order_number}`}
         subtitle="Review details of the picking challan before printing the loading report."

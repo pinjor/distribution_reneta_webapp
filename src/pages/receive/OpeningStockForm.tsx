@@ -174,7 +174,7 @@ export default function OpeningStockForm() {
   }, [id]);
 
   return (
-    <main className="p-6 space-y-6">
+    <main className="space-y-6">
       <PageHeader title={id ? "Edit Opening Stock" : "New Opening Stock"} subtitle="Enter each product, batch, expiry and quantity, then submit for approval" icon={PackagePlus} />
       <Card className={cardClass}>
         <CardHeader className="pb-4">

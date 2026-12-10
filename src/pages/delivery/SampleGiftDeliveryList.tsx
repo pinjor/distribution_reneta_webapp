@@ -95,7 +95,7 @@ export default function SampleGiftDeliveryList() {
   };
 
   return (
-    <main className="p-6 space-y-6">
+    <main className="space-y-6">
       <PageHeader
         title="Sample Gift Delivery List"
         subtitle="Manage sample and gift deliveries to doctors, pharmacies, and partners"

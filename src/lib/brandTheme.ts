@@ -1,13 +1,13 @@
-/** Brand palette — cyan linear gradient (#6ac6df → #4ab8d4). Legacy JS constant for non-CSS usages. */
+/** Brand palette — navy family of the card style (was legacy cyan). JS constant for non-CSS usages. */
 export const BRAND = {
-  from: "#6ac6df",
-  to: "#4ab8d4",
-  deep: "#2a8aa0",
-  hoverFrom: "#58bdd6",
-  hoverTo: "#3aadc9",
-  tileFrom: "#eef8fb",
-  tileVia: "#d9f0f6",
-  tileTo: "#c4e8f1",
+  from: "#0C4CA1",
+  to: "#0C4CA1",
+  deep: "#08357A",
+  hoverFrom: "#08357A",
+  hoverTo: "#08357A",
+  tileFrom: "#F3F7FC",
+  tileVia: "#E7EEF8",
+  tileTo: "#D5E1F2",
 } as const;
 
 /** Mild brand gradient for navigation & stat tile cards */

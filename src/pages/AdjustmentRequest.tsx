@@ -246,7 +246,7 @@ export default function AdjustmentRequest() {
   }, []);
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6">
       <PageHeader title="Approve Adjustments" subtitle="Approve or delete pending stock adjustments" icon={CheckCircle} />
       {/* Filter Section */}
       <Card className="card-elevated overflow-hidden border border-[#D5E1F2] bg-white shadow-[0_16px_40px_-28px_rgba(12,76,161,0.45)]">

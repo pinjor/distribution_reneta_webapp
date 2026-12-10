@@ -118,7 +118,7 @@ export default function OrderDeliveryList() {
   };
 
   return (
-    <main className="p-6 space-y-6">
+    <main className="space-y-6">
       <PageHeader
         title="Delivery Order List"
         subtitle="Monitor deliveries after order confirmation and manage batch allocations."

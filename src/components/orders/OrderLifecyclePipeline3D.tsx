@@ -172,7 +172,7 @@ function LifecycleIconNode({
           style={{
             transform: "translateZ(12px)",
             boxShadow: isCurrent
-              ? "0 16px 40px rgba(0,150,214,0.4), inset 0 2px 4px rgba(255,255,255,0.35)"
+              ? "0 16px 40px rgba(12,76,161,0.4), inset 0 2px 4px rgba(255,255,255,0.35)"
               : "0 8px 24px rgba(0,0,0,0.12), inset 0 2px 4px rgba(255,255,255,0.25)",
           }}
         >

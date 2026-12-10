@@ -96,7 +96,7 @@ export default function ExportDeliveryDetail() {
 
   if (loading) {
     return (
-      <main className="p-6">
+      <main>
         <Card>
           <CardContent className="py-16 text-center">
             <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4 text-primary" />
@@ -109,7 +109,7 @@ export default function ExportDeliveryDetail() {
 
   if (!delivery) {
     return (
-      <main className="p-6 space-y-4">
+      <main className="space-y-4">
         <Card>
           <CardContent className="py-16 text-center text-muted-foreground">
             {error || "Delivery not found."}
@@ -129,7 +129,7 @@ export default function ExportDeliveryDetail() {
   const totalValue = delivery.total_value != null ? Number(delivery.total_value) : 0;
 
   return (
-    <main className="p-6 space-y-6">
+    <main className="space-y-6">
       <PageHeader
         title={delivery.delivery_number}
         subtitle="Export Delivery Details"

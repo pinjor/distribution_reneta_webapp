@@ -109,7 +109,7 @@ export default function ExportDeliveryList() {
   };
 
   return (
-    <main className="p-6 space-y-6">
+    <main className="space-y-6">
       <PageHeader
         title="Export Delivery List"
         subtitle="Manage international export deliveries and shipping documentation"

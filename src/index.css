@@ -20,23 +20,23 @@ All colors MUST be HSL.
     --popover: 0 0% 100%;
     --popover-foreground: 225 50% 12%;
     
-    /* Primary — brand cyan (#6ac6df) — legacy global theme */
-    --primary: 193 65% 65%;
-    --primary-hover: 193 65% 58%;
-    --primary-pressed: 193 65% 50%;
+    /* Primary — navy (#0C4CA1), same as the card style */
+    --primary: 214 86% 34%;
+    --primary-hover: 215 88% 26%;
+    --primary-pressed: 215 88% 22%;
     --primary-foreground: 0 0% 100%;
 
-    /* Brand gradient tokens (legacy cyan — unmigrated pages) */
-    --brand-from: #6ac6df;
-    --brand-to: #4ab8d4;
-    --brand-deep: #2a8aa0;
-    --brand-hover-from: #58bdd6;
-    --brand-hover-to: #3aadc9;
-    --brand-tile-from: #eef8fb;
-    --brand-tile-via: #d9f0f6;
-    --brand-tile-to: #c4e8f1;
-    --brand-muted: #4ab8d4;
-    --brand-glow: 106, 198, 223;
+    /* Brand tokens — navy family of the card style (were legacy cyan) */
+    --brand-from: #0C4CA1;
+    --brand-to: #0C4CA1;
+    --brand-deep: #08357A;
+    --brand-hover-from: #08357A;
+    --brand-hover-to: #08357A;
+    --brand-tile-from: #F3F7FC;
+    --brand-tile-via: #E7EEF8;
+    --brand-tile-to: #D5E1F2;
+    --brand-muted: #2C4A73;
+    --brand-glow: 12, 76, 161;
     
     /* Secondary - Rich Slate */
     --secondary: 215 25% 40%;
@@ -46,8 +46,8 @@ All colors MUST be HSL.
     --muted: 220 15% 94%;
     --muted-foreground: 215 15% 45%;
     
-    /* Accent — brand cyan */
-    --accent: 193 65% 58%;
+    /* Accent — navy */
+    --accent: 214 86% 34%;
     --accent-foreground: 0 0% 100%;
     
     /* Semantic Colors - Enhanced Vibrancy */
@@ -63,14 +63,14 @@ All colors MUST be HSL.
     --destructive-foreground: 0 0% 100%;
     --destructive-bg: 356 85% 96%;
     
-    --info: 193 65% 58%;
+    --info: 214 86% 34%;
     --info-foreground: 0 0% 100%;
-    --info-bg: 193 65% 95%;
+    --info-bg: 214 60% 96%;
     
     /* Border & Input - Subtle with Definition */
     --border: 220 15% 88%;
     --input: 220 15% 88%;
-    --ring: 193 65% 65%;
+    --ring: 214 86% 34%;
     
     /* Border Radius */
     --radius: 1rem;
@@ -80,12 +80,12 @@ All colors MUST be HSL.
     /* Sidebar - Deep Professional Navy */
     --sidebar-background: 220 45% 14%;
     --sidebar-foreground: 220 20% 97%;
-    --sidebar-primary: 193 65% 65%;
+    --sidebar-primary: 213 100% 72%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 220 38% 20%;
     --sidebar-accent-foreground: 220 20% 97%;
     --sidebar-border: 220 38% 22%;
-    --sidebar-ring: 193 65% 65%;
+    --sidebar-ring: 213 100% 72%;
     
     /* Text Hierarchy */
     --text-primary: 225 50% 12%;
@@ -98,7 +98,7 @@ All colors MUST be HSL.
     --shadow-lg: 0 8px 24px hsl(215 50% 12% / 0.12), 0 4px 8px hsl(215 50% 12% / 0.08);
     
     /* Chart Colors - Vibrant Professional Palette */
-    --chart-1: 193 65% 65%;
+    --chart-1: 214 86% 34%;
     --chart-2: 145 75% 42%;
     --chart-3: 195 92% 48%;
     --chart-4: 270 75% 60%;
@@ -116,9 +116,9 @@ All colors MUST be HSL.
     --popover: 220 38% 15%;
     --popover-foreground: 220 20% 97%;
     
-    --primary: 193 65% 70%;
-    --primary-hover: 193 65% 63%;
-    --primary-pressed: 193 65% 55%;
+    --primary: 213 100% 72%;
+    --primary-hover: 213 100% 65%;
+    --primary-pressed: 213 100% 58%;
     --primary-foreground: 220 45% 10%;
     
     --secondary: 215 20% 60%;
@@ -127,26 +127,26 @@ All colors MUST be HSL.
     --muted: 220 38% 18%;
     --muted-foreground: 215 15% 65%;
     
-    --accent: 193 65% 63%;
+    --accent: 213 100% 72%;
     --accent-foreground: 220 45% 10%;
     
     --success: 145 75% 48%;
     --warning: 35 100% 58%;
     --destructive: 356 85% 62%;
-    --info: 193 65% 63%;
+    --info: 213 100% 72%;
     
     --border: 220 38% 20%;
     --input: 220 38% 20%;
-    --ring: 193 65% 70%;
+    --ring: 213 100% 72%;
     
     --sidebar-background: 220 50% 8%;
     --sidebar-foreground: 220 20% 97%;
-    --sidebar-primary: 193 65% 70%;
+    --sidebar-primary: 213 100% 72%;
     --sidebar-primary-foreground: 220 45% 10%;
     --sidebar-accent: 220 45% 12%;
     --sidebar-accent-foreground: 220 20% 97%;
     --sidebar-border: 220 45% 14%;
-    --sidebar-ring: 193 65% 70%;
+    --sidebar-ring: 213 100% 72%;
   }
 }
 

@@ -269,7 +269,7 @@ export default function PickingOrderCreate() {
 
   if (loading) {
     return (
-      <main className="p-6">
+      <main>
         <Card>
           <CardContent className="flex items-center justify-center gap-2 py-16 text-muted-foreground">
             <Loader2 className="h-5 w-5 animate-spin" />
@@ -282,7 +282,7 @@ export default function PickingOrderCreate() {
 
   if (selectedDeliveryIds.length === 0) {
     return (
-      <main className="p-6 space-y-4">
+      <main className="space-y-4">
         <Card>
           <CardContent className="py-16 text-center text-muted-foreground">
             Select one or more order deliveries from the packing queue to create a picking challan.
@@ -296,7 +296,7 @@ export default function PickingOrderCreate() {
   }
 
   return (
-    <main className="p-6 space-y-6">
+    <main className="space-y-6">
       <form onSubmit={handleSubmit} className="space-y-6">
         <PageHeader
           title="Create Picking Challan"
