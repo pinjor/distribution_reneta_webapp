@@ -2822,7 +2822,7 @@ def approve_delivery(
     if not_delivered:
         parts.append(f"{len(not_delivered)} not delivered")
     if returns_pending:
-        parts.append(f"{returns_pending} return check(s) waiting in Delivery Returns")
+        parts.append(f"{returns_pending} return check(s) waiting in Stock In → Undelivered Returns")
     if warnings:
         parts.append("check: " + "; ".join(warnings))
     return {

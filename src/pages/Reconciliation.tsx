@@ -540,7 +540,7 @@ export default function Reconciliation() {
   const [reviewRunId, setReviewRunId] = useState<number | null>(null);
 
   useEffect(() => {
-    document.title = "Post-Delivery Reconciliation | Renata";
+    document.title = "Reconciliation | Renata";
   }, []);
 
   const { data, isLoading, isFetching, isError, error, refetch } = useQuery({

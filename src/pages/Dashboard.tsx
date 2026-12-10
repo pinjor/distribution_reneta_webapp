@@ -28,7 +28,7 @@ import { useAuth } from "@/contexts/AuthContext";
 
 const QUICK_ACTIONS = [
   { title: "New Order", icon: PlusCircle, path: "/orders/new", description: "Create new sales orders" },
-  { title: "Delivery Orders", icon: ClipboardList, path: "/orders", description: "View and manage order deliveries" },
+  { title: "Review & Validate", icon: ClipboardList, path: "/orders", description: "Check new orders and validate them" },
   { title: "Distribution Cockpit", icon: LayoutGrid, path: "/distribution/cockpit", description: "Open the distribution operations hub" },
   { title: "Stock Maintenance", icon: Warehouse, path: "/warehouse/maintenance", description: "Manage inventory and stock levels" },
   { title: "Collection Reports", icon: BarChart3, path: "/billing/reports", description: "View collection reports and analytics" },

@@ -134,7 +134,7 @@ export default function RouteWiseOrderList() {
   const queryClient = useQueryClient();
   
   useEffect(() => {
-    document.title = "Route Wise Memo List | Renata";
+    document.title = "Print Memos & Assign | Renata";
   }, []);
 
   const [selectedOrders, setSelectedOrders] = useState<number[]>([]);

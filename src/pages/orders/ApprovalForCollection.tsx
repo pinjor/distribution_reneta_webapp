@@ -96,7 +96,7 @@ export default function ApprovalForCollection() {
   const [approvingLoadingNumber, setApprovingLoadingNumber] = useState<string | null>(null);
 
   useEffect(() => {
-    document.title = "Approval for Collection | Renata";
+    document.title = "Approve Collections | Renata";
   }, []);
 
   const { data: ordersData, isLoading: loading, refetch } = useQuery({

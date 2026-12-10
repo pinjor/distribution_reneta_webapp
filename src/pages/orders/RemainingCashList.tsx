@@ -95,7 +95,7 @@ export default function RemainingCashList() {
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    document.title = "Remaining Cash and Collection | Renata";
+    document.title = "Cash Still Due | Renata";
   }, []);
 
   const [expandedLoadingNumbers, setExpandedLoadingNumbers] = useState<Record<string, boolean>>({});

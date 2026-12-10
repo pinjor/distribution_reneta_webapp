@@ -462,7 +462,7 @@ export default function Receivables() {
           <DataTable
             className="min-h-0 min-w-0 flex-1 overflow-hidden"
             title="Credit Notes"
-            description="Value of delivered goods customers returned (Stock Return Receive). Set against the customer's unpaid memos automatically, oldest first; any rest is used on their next delivery."
+            description="Value of delivered goods customers returned (Stock In → Customer Returns). Set against the customer's unpaid memos automatically, oldest first; any rest is used on their next delivery."
             toolbarIcon={<ReceiptText className="h-4 w-4" />}
             search={{ value: noteSearch, onChange: setNoteSearch, placeholder: "Search credit note, customer or memo..." }}
             data={notes}

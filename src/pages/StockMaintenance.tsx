@@ -188,7 +188,7 @@ export default function StockMaintenance() {
       });
       toast({
         title: "Cycle count recorded",
-        description: `Variance ${discrepancy > 0 ? "+" : ""}${discrepancy} sent for approval (Adjustment Request).`,
+        description: `Variance ${discrepancy > 0 ? "+" : ""}${discrepancy} sent for approval (Stock → Approve Adjustments).`,
       });
       setShowCycleCount(false);
       setCountQty("");
@@ -310,7 +310,7 @@ export default function StockMaintenance() {
     "border-[#D5E1F2] bg-white text-[#0B1B33] placeholder:text-[#8AA0BE] focus-visible:ring-[#0C4CA1]/30";
 
   useEffect(() => {
-    document.title = "Stock Management | Renata";
+    document.title = "Stock on Hand | Renata";
   }, []);
 
   return (

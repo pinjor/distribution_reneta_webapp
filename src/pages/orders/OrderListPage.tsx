@@ -200,7 +200,7 @@ export default function OrderListPage() {
   }, []);
 
   useEffect(() => {
-    document.title = "Delivery Order | Renata";
+    document.title = "Review & Validate | Renata";
     loadOrders("initial");
   }, [loadOrders]);
 

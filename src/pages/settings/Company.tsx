@@ -94,7 +94,7 @@ export default function Company() {
   };
 
   useEffect(() => {
-    document.title = "Company Settings | Renata";
+    document.title = "Company | Renata";
     loadCompanies();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

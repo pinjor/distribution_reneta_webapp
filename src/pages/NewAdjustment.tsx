@@ -77,7 +77,7 @@ export default function NewAdjustment() {
   const stockLedger = stockLedgerResponse?.data || stockLedgerResponse || [];
 
   useEffect(() => {
-    document.title = "Adjust Stock Entry | Renata";
+    document.title = "New Adjustment | Renata";
     setRecords([]);
   }, []);
 

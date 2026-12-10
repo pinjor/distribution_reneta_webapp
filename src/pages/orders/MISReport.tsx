@@ -500,16 +500,16 @@ export default function MISReport() {
                       {memoDetail.order_number && <> • Order: {memoDetail.order_number || `order-${memoDetail.order_id}`}</>}
                     </TimelineStep>
                     <TimelineStep icon={List} tone={!memoDetail.validated ? "warn" : "pending"} title="2. Order List (Pending)">
-                      {!memoDetail.validated ? "Currently pending in Delivery Order list" : "Moved from Delivery Order list after validation"}
+                      {!memoDetail.validated ? "Waiting in Review & Validate" : "Validated in Review & Validate"}
                     </TimelineStep>
                     <TimelineStep icon={CheckCircle2} tone={memoDetail.validated ? "done" : "pending"} title="3. Validation">
                       {memoDetail.validated
                         ? `Validated on ${formatDateTime(memoDetail.validated_at)} → Moved to Route Wise Order List`
-                        : "Pending validation (stays in Delivery Order list)"}
+                        : "Pending validation (in Review & Validate)"}
                     </TimelineStep>
                     {memoDetail.validated && (
                       <TimelineStep icon={MapPin} tone="active" title="4. Route Wise Order List">
-                        Appears in Route Wise Memo List
+                        Appears in Print Memos & Assign
                         {memoDetail.route_code && <> • Route: {memoDetail.route_code}</>}
                       </TimelineStep>
                     )}
@@ -582,7 +582,7 @@ export default function MISReport() {
                       <TimelineStep icon={CheckCircle2} tone="done" title="11. Collection Approval">
                         Approved on {formatDateTime(memoDetail.collection_approved_at)}
                         {memoDetail.collection_approved_by_name && <> by {memoDetail.collection_approved_by_name}</>}
-                        <> → Approved via "Approval for Collection"</>
+                        <> → Approved in "Approve Collections"</>
                       </TimelineStep>
                     )}
                     {memoDetail.collection_approved && (
@@ -596,7 +596,7 @@ export default function MISReport() {
                     {memoDetail.collection_approved && memoDetail.pending_amount && memoDetail.pending_amount > 0 && (
                       <TimelineStep icon={Coins} tone="warn" title="13. Remaining Cash Return">
                         Pending Amount: {formatCurrency(memoDetail.pending_amount)}
-                        <> → Returned to depot through "Approval for Collection"</>
+                        <> → Returned to depot through "Approve Collections"</>
                       </TimelineStep>
                     )}
                     {memoDetail.collection_approved && (

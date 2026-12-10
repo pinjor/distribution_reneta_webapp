@@ -205,7 +205,7 @@ export default function AssignedOrderList() {
   const queryClient = useQueryClient();
   
   useEffect(() => {
-    document.title = "Assigned Order List | Renata";
+    document.title = "Approve Deliveries | Renata";
   }, []);
 
   const [expandedLoadingNumbers, setExpandedLoadingNumbers] = useState<Record<string, boolean>>({});
@@ -689,7 +689,7 @@ export default function AssignedOrderList() {
             <div className="ml-auto">
               <Button type="button" variant="ntPrimary" className="!h-8" onClick={() => setShowCreateForm(true)}>
                 <PlusCircle className="h-3.5 w-3.5" />
-                Create New Assigned Order List
+                New loading (scan memos)
               </Button>
             </div>
           </div>
@@ -900,7 +900,7 @@ export default function AssignedOrderList() {
           <div className="border-b border-[#D5E1F2] px-5 py-4 dark:border-[#2C3B50]">
             <DialogHeader className="space-y-1 pr-6 text-left">
               <DialogTitle className="text-base font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
-                Create assigned list
+                New loading
               </DialogTitle>
               <DialogDescription className="text-sm leading-relaxed text-[#64748B]">
                 Assign a DA and vehicle, then scan memo barcodes. A loading number is generated on create.

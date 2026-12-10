@@ -108,12 +108,12 @@ export function FilterSelect({
 }
 
 export const OM_NAV = [
-  { title: "Sales Order", path: "/orders/new", icon: PlusCircle },
-  { title: "Delivery Order", path: "/orders", icon: ClipboardList },
-  { title: "Route Wise", path: "/orders/route-wise", icon: MapPinned },
-  { title: "Assigned", path: "/orders/assigned", icon: Truck },
-  { title: "Remaining Cash", path: "/orders/remaining-cash-list", icon: Coins },
-  { title: "Collection Approval", path: "/orders/collection-approval", icon: CheckCircle2 },
+  { title: "Create Order", path: "/orders/new", icon: PlusCircle },
+  { title: "Review & Validate", path: "/orders", icon: ClipboardList },
+  { title: "Print & Assign", path: "/orders/route-wise", icon: MapPinned },
+  { title: "Approve Deliveries", path: "/orders/assigned", icon: Truck },
+  { title: "Cash Still Due", path: "/orders/remaining-cash-list", icon: Coins },
+  { title: "Approve Collections", path: "/orders/collection-approval", icon: CheckCircle2 },
   { title: "Tracker", path: "/orders/tracking", icon: PackageSearch },
   { title: "MIS Report", path: "/orders/mis-report", icon: FileBarChart },
 ] as const;

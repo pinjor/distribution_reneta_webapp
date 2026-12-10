@@ -325,7 +325,7 @@ export default function OrderEntry() {
   };
 
   useEffect(() => {
-    document.title = "Order | Renata";
+    document.title = "Create Order | Renata";
   }, []);
 
   const loadReferenceOrders = useCallback(async () => {

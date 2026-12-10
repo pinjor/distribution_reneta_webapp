@@ -98,7 +98,7 @@ export default function Depot() {
   };
 
   useEffect(() => {
-    document.title = "Depot Settings | Renata";
+    document.title = "Depot | Renata";
     fetchCompanies();
     loadDepots();
     // eslint-disable-next-line react-hooks/exhaustive-deps

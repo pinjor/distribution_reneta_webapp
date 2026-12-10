@@ -231,7 +231,7 @@ def _check_market_return(db: Session, receipt: models.ProductReceipt, postings: 
     if not order.delivery_approved_at:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Memo {memo} has no approved delivery; undelivered goods are verified in Delivery Returns",
+            detail=f"Memo {memo} has no approved delivery; undelivered goods are counted in Stock In → Undelivered Returns",
         )
     depot = db.query(models.Depot).filter(models.Depot.id == receipt.target_depot_id).first()
     if depot is None or depot.code != order.depot_code:

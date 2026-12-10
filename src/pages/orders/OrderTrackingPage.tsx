@@ -36,7 +36,7 @@ export default function OrderTrackingPage() {
   const [tracking, setTracking] = useState<TrackingResponse | null>(null);
 
   useEffect(() => {
-    document.title = "Order Lifecycle Tracker | Renata";
+    document.title = "Order Tracker | Renata";
   }, []);
 
   const handleFetch = async () => {

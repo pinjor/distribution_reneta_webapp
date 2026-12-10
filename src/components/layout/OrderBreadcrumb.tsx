@@ -10,14 +10,14 @@ import {
 import { Home } from "lucide-react";
 
 const routeTitles: Record<string, string> = {
-  "/orders/new": "Sales Order",
-  "/orders": "Delivery Order",
-  "/orders/route-wise": "Route Wise Memo List",
-  "/orders/assigned": "Assigned Order List",
-  "/orders/remaining-cash-list": "Remaining Cash and Collection",
-  "/orders/collection-approval": "Approval for Collection",
+  "/orders/new": "Create Order",
+  "/orders": "Review & Validate",
+  "/orders/route-wise": "Print Memos & Assign",
+  "/orders/assigned": "Approve Deliveries",
+  "/orders/remaining-cash-list": "Cash Still Due",
+  "/orders/collection-approval": "Approve Collections",
   "/orders/mis-report": "MIS Report",
-  "/orders/tracking": "Order Lifecycle Tracker",
+  "/orders/tracking": "Order Tracker",
 };
 
 export function OrderBreadcrumb() {

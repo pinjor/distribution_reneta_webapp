@@ -242,7 +242,7 @@ export default function AdjustmentRequest() {
     "border-[#D5E1F2] bg-white text-[#0B1B33] placeholder:text-[#8AA0BE] focus-visible:ring-[#0C4CA1]/30";
 
   useEffect(() => {
-    document.title = "Stock Adjustment Work List | Renata";
+    document.title = "Approve Adjustments | Renata";
   }, []);
 
   return (
