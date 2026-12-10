@@ -11,6 +11,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { cn } from "@/lib/utils";
 import { masterData, type CustomerOption, type EmployeeOption, type ProductOption } from "@/lib/masterData";
 import { pickPeople } from "@/lib/pickers";
+import { useAuth } from "@/contexts/AuthContext";
 import { apiEndpoints } from "@/lib/api";
 import { lineAmount, netUnitPrice } from "@/lib/pricing";
 import {
@@ -32,6 +33,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useQueryClient } from "@tanstack/react-query";
 import { NtDateField, dateTriggerClass } from "@/components/theme/NtDateField";
 import { formatTaka } from "@/lib/format";
+import { localDateString } from "@/lib/dates";
 import {
   OrderPageHeading,
   OrderPageShell,
@@ -435,10 +437,16 @@ export default function OrderEntry() {
     [products, form.productCode],
   );
 
-  // Load batches and current stock when product is selected (depot is optional)
+  // Batches come from the order's depot: the route's depot, or a depot user's own depot.
+  // (They used to come from every depot, so a Chattogram batch could be put on a Dhaka order and the save failed.)
+  const { user } = useAuth();
+  const orderDepotId: number | null =
+    shippingPoints.find((route) => route.code === form.routeCode)?.depotId ?? user?.depot_id ?? null;
+
+  // Load batches and current stock when product is selected
   useEffect(() => {
-    // Clear batches immediately when product changes or is cleared
-    if (!selectedProduct || !form.productCode) {
+    // Clear batches immediately when product changes or is cleared, or while the depot is not known yet
+    if (!selectedProduct || !form.productCode || orderDepotId == null) {
       setBatches([]);
       setForm((prev) => ({
         ...prev,
@@ -488,14 +496,16 @@ export default function OrderEntry() {
           }
         }
 
-        // Get batches with FEFO (central stock - no depot filtering)
-        // Only show batches with available stock
-        const batchesData = await apiEndpoints.stockMaintenance.getProductBatches(productId);
-        
+        // Batches of the order's depot, earliest expiry first (FEFO), with stock and not expired
+        const batchesData = await apiEndpoints.stockMaintenance.getProductBatches(productId, orderDepotId);
+        const today = localDateString(new Date());
+
         if (Array.isArray(batchesData) && batchesData.length > 0) {
-          // Filter batches that have batch_number and available_quantity > 0
           const validBatches = batchesData.filter(
-            (batch) => batch.batch_number && (batch.available_quantity || 0) > 0
+            (batch) =>
+              batch.batch_number &&
+              (batch.available_quantity || 0) > 0 &&
+              (!batch.expiry_date || String(batch.expiry_date).slice(0, 10) > today)
           );
           
           if (validBatches.length > 0) {
@@ -520,7 +530,7 @@ export default function OrderEntry() {
             }));
             toast({
               title: "No stock available",
-              description: "This product has no batches with available stock.",
+              description: "This product has no unexpired stock in this order's depot.",
               variant: "destructive",
             });
           }
@@ -550,7 +560,7 @@ export default function OrderEntry() {
     };
 
     loadProductStock();
-  }, [selectedProduct, toast]);
+  }, [selectedProduct, orderDepotId, toast]);
 
   // Calculate free goods based on product threshold
   useEffect(() => {
@@ -1235,7 +1245,7 @@ export default function OrderEntry() {
           <SearchableCombobox
             kind="batch"
             label="Batch number *"
-            placeholder={!form.productCode ? "Select product first" : batchOptions.length === 0 ? "No numeric batches available" : "Select batch (FEFO - Numeric only)"}
+            placeholder={orderDepotId == null ? "Choose the route first" : !form.productCode ? "Select product first" : batchOptions.length === 0 ? "No numeric batches available" : "Select batch (FEFO - Numeric only)"}
             options={batchOptions}
             value={form.batchNumber}
             onSelect={(option) => {
