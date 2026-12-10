@@ -15,6 +15,7 @@ import {
 import SearchableCombobox, { SearchableOption } from "@/components/SearchableCombobox";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { NtDateField, dateTriggerClass } from "@/components/theme/NtDateField";
+import { pickPeople, pickVehicles } from "@/lib/pickers";
 import { localDateString } from "@/lib/dates";
 
 interface DeliveryItem {
@@ -138,7 +139,7 @@ export default function PickingOrderCreate() {
         ]);
 
         const employeeOptions: SearchableOption[] = Array.isArray(employeeResponse)
-          ? employeeResponse.map((employee: any, index: number) => ({
+          ? pickPeople(employeeResponse, "delivery").map((employee: any, index: number) => ({
               value: String(employee.id ?? employee.employee_id ?? `employee-${index}`),
               label: [employee.first_name, employee.last_name].filter(Boolean).join(" ") || employee.employee_id || "Unnamed employee",
               description: employee.employee_id || employee.email || employee.phone || undefined,
@@ -146,7 +147,7 @@ export default function PickingOrderCreate() {
           : [];
 
         const vehicleOptions: SearchableOption[] = Array.isArray(vehicleResponse)
-          ? vehicleResponse.map((vehicle: any, index: number) => ({
+          ? pickVehicles(vehicleResponse).map((vehicle: any, index: number) => ({
               value: String(vehicle.id ?? vehicle.vehicle_id ?? `vehicle-${index}`),
               label: vehicle.vehicle_id || vehicle.registration_number || "Vehicle",
               description: vehicle.vehicle_type || vehicle.capacity ? `${vehicle.vehicle_type ?? ""} ${vehicle.capacity ?? ""}`.trim() : undefined,
@@ -327,7 +328,7 @@ export default function PickingOrderCreate() {
               <div>
                 <SearchableCombobox
                   label="Delivery by"
-                  placeholder="Select driver / employee"
+                  placeholder="Select delivery person"
                   options={employees}
                   value={formValues.delivery_by_id}
                   onSelect={handleEmployeeSelect}

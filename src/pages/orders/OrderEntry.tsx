@@ -10,6 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { masterData, type CustomerOption, type EmployeeOption, type ProductOption } from "@/lib/masterData";
+import { pickPeople } from "@/lib/pickers";
 import { apiEndpoints } from "@/lib/api";
 import { lineAmount, netUnitPrice } from "@/lib/pricing";
 import {
@@ -296,7 +297,7 @@ export default function OrderEntry() {
   const [customers, setCustomers] = useState<CustomerOption[]>([]);
   const [employees, setEmployees] = useState<EmployeeOption[]>([]);
   const [products, setProducts] = useState<ProductOption[]>([]);
-  const [shippingPoints, setShippingPoints] = useState<Array<{id: number; code: string; name: string; city?: string}>>([]);
+  const [shippingPoints, setShippingPoints] = useState<Array<{id: number; code: string; name: string; city?: string; depotId?: number | null}>>([]);
   const [batches, setBatches] = useState<Array<{batch_number: string; available_quantity: number; expiry_date?: string}>>([]);
   const [items, setItems] = useState<DraftItem[]>([]);
   const [orderId, setOrderId] = useState<number | null>(null);
@@ -390,6 +391,7 @@ export default function OrderEntry() {
                 code: route.code || route.route_id || String(route.id),
                 name: route.name || route.code || route.route_id || `Route ${route.id}`,
                 city: route.city || "",
+                depotId: route.depot_id ?? null,
               }))
           : [];
         setShippingPoints(transformedRoutes);
@@ -717,7 +719,9 @@ export default function OrderEntry() {
     payload: cust,
   }));
 
-  const employeeOptions: ComboboxOption[] = employees.map((emp) => ({
+  // PSO picker: active sales officers of the route's depot (not billing, accounts, store or delivery staff).
+  const routeDepotId = shippingPoints.find((route) => route.code === form.routeCode)?.depotId ?? null;
+  const employeeOptions: ComboboxOption[] = pickPeople(employees, "sales", routeDepotId, form.psoId).map((emp) => ({
     value: emp.id,
     label: emp.name,
     description: `${emp.code}${emp.designation ? ` • ${emp.designation}` : ""}`,
@@ -1193,7 +1197,13 @@ export default function OrderEntry() {
             options={routeOptions}
             value={form.routeCode}
             onSelect={(option) => {
-              setForm((prev) => ({ ...prev, routeCode: option.value }));
+              // A route of another depot: its PSO list differs, so a PSO from the old depot is cleared.
+              const depotId = shippingPoints.find((route) => route.code === option.value)?.depotId ?? null;
+              setForm((prev) => {
+                const pso = employees.find((emp) => emp.id === prev.psoId);
+                const keepPso = !pso || depotId == null || pso.depot_id === depotId;
+                return { ...prev, routeCode: option.value, psoId: keepPso ? prev.psoId : "" };
+              });
               clearError("routeCode");
             }}
             emptyMessage={shippingPoints.length ? "No route matches" : "No routes available"}

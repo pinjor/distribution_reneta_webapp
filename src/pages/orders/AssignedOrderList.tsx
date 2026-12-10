@@ -36,6 +36,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { formatTaka } from "@/lib/format";
+import { pickPeople, pickVehicles } from "@/lib/pickers";
 import { FilterSelect, OrderPageShell, OrderPanel, dialogContentClass, fieldClass, labelClass, numberInputClass, panelClass, requiredMark, selectItemClass, selectPanelClass, tableHeadClass } from "@/components/orders/orderMgmtUi";
 
 
@@ -244,7 +245,10 @@ export default function AssignedOrderList() {
   });
 
   const employees = employeesData?.data || employeesData || [];
-  const vehicles = (vehiclesData?.data || vehiclesData || []).filter((v: any) => v.is_active !== false);
+  // New loading: delivery persons only; vans of the chosen delivery person's depot.
+  const deliveryPersons = pickPeople(employees, "delivery", null, selectedEmployeeId);
+  const loadingDepotId = employees.find((emp: any) => String(emp.id) === selectedEmployeeId)?.depot_id ?? null;
+  const vehicles = pickVehicles(vehiclesData?.data || vehiclesData || [], loadingDepotId, selectedVehicleId);
 
   // Load assigned orders
   const { data: ordersData, isLoading: ordersLoading, refetch: refetchOrders } = useQuery({
@@ -911,14 +915,14 @@ export default function AssignedOrderList() {
           <div className="grid grid-cols-1 gap-3 px-5 py-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="employee-select" className={labelClass}>
-                  Assign DA {requiredMark}
+                  Delivery person (DA) {requiredMark}
                 </Label>
                 <Select value={selectedEmployeeId} onValueChange={setSelectedEmployeeId} disabled={isCreating}>
                   <SelectTrigger id="employee-select" className={cn(fieldClass, "h-10")}>
-                    <SelectValue placeholder="Select employee" />
+                    <SelectValue placeholder="Select delivery person" />
                   </SelectTrigger>
                   <SelectContent className={selectPanelClass}>
-                    {employees.filter((emp: any) => emp.is_active !== false).map((employee: any) => {
+                    {deliveryPersons.map((employee: any) => {
                       const fullName = `${employee.first_name}${employee.last_name ? ` ${employee.last_name}` : ""}`.trim();
                       const initials = personInitials(fullName);
                       return (

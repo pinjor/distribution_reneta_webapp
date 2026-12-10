@@ -57,8 +57,11 @@ def _ensure_event_allowed_for_all(orders, event_code: str, action: str) -> None:
         )
 
 
-def _resolve_order_depot(db: Session, user: Employee, requested_code: Optional[str]) -> models.Depot:
-    """The depot an order belongs to: the user's own depot; admins (and users without a depot) choose one."""
+def _resolve_order_depot(
+    db: Session, user: Employee, requested_code: Optional[str], route_code: Optional[str] = None
+) -> models.Depot:
+    """The depot an order belongs to: the user's own depot; admins (and users without a depot) choose one,
+    or get the depot of the order's route when they do not."""
     requested_code = (requested_code or "").strip() or None
     own = db.query(models.Depot).filter(models.Depot.id == user.depot_id).first() if user.depot_id else None
     if own and not is_admin(user):
@@ -75,6 +78,12 @@ def _resolve_order_depot(db: Session, user: Employee, requested_code: Optional[s
         return depot
     if own:
         return own
+    if route_code:
+        route = db.query(models.Route).filter(models.Route.route_id == route_code.strip()).first()
+        if route and route.depot_id:
+            depot = db.query(models.Depot).filter(models.Depot.id == route.depot_id).first()
+            if depot:
+                return depot
     raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Select the depot for this order")
 
 
@@ -694,7 +703,7 @@ def create_order(
         if not order_data.items:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Order requires at least one item")
 
-        depot = _resolve_order_depot(db, user, order_data.depot_code)
+        depot = _resolve_order_depot(db, user, order_data.depot_code, order_data.route_code)
         today = business_today()
 
         # Validate batch stock for each item (in the order's depot)

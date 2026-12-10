@@ -22,6 +22,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { NAVY_TEAL_SCOPE_CLASS } from "@/lib/navyTealTheme";
 import { cn } from "@/lib/utils";
 import { formatTaka } from "@/lib/format";
+import { pickPeople } from "@/lib/pickers";
 import { localDateString, dateOnly } from "@/lib/dates";
 
 interface CollectionDeposit {
@@ -1012,10 +1013,12 @@ export default function CollectionDeposits() {
     }
   };
 
-  const { data: employees } = useQuery({
+  const { data: allEmployees } = useQuery({
     queryKey: ["employees"],
     queryFn: () => apiEndpoints.employees.getAll(),
   });
+  // Cash is collected and deposited by delivery persons: only they are offered.
+  const employees: Employee[] = pickPeople(Array.isArray(allEmployees) ? allEmployees : [], "delivery", null, depositForm.collection_person_id);
 
   // The deposit covers all of the person's undeposited collections: the total comes from the server.
   const undeposited = useQuery({

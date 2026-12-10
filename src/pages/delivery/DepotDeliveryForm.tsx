@@ -22,6 +22,7 @@ import {
 import { NAVY_TEAL_SCOPE_CLASS } from "@/lib/navyTealTheme";
 import { cn } from "@/lib/utils";
 import { NtDateField, dateTriggerClass } from "@/components/theme/NtDateField";
+import { pickVehicles } from "@/lib/pickers";
 import { localDateString } from "@/lib/dates";
 
 interface DeliveryItem {
@@ -462,7 +463,7 @@ export default function DepotDeliveryForm() {
                             <SelectItem value="__none__" className={selectItemClass}>
                               None (Optional)
                             </SelectItem>
-                            {vehicles.map((vehicle) => {
+                            {pickVehicles(vehicles, form.fromDepotId ? Number(form.fromDepotId) : null, form.vehicleId).map((vehicle) => {
                               const regNo = vehicle.registration_number || vehicle.reg_no || vehicle.registrationNumber || "N/A";
                               const type = vehicle.vehicle_type || vehicle.type || vehicle.vehicleType || "N/A";
                               return (

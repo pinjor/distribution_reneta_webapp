@@ -18,6 +18,11 @@ export interface EmployeeOption {
   code: string;
   name: string;
   designation?: string;
+  /** For pickers (lib/pickers.ts): role, depot and whether the person can be picked. */
+  role?: string | null;
+  depot_id?: number | null;
+  is_active?: boolean | null;
+  is_blocked?: boolean | null;
 }
 
 export interface ProductOption {
@@ -98,6 +103,10 @@ export const masterData = {
           code: String(item.employee_id ?? item.code ?? item.id ?? ""),
           name: `${item.first_name ?? ""} ${item.last_name ?? ""}`.trim() || item.name || item.full_name || "",
           designation: item.designation || item.role || item.title || "",
+          role: item.role ?? null,
+          depot_id: item.depot_id ?? null,
+          is_active: item.is_active ?? null,
+          is_blocked: item.is_blocked ?? null,
         }))
         .filter((emp: EmployeeOption) => emp.code && emp.name);
     } catch (error) {

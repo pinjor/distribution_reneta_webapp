@@ -29,6 +29,7 @@ import { CancelOrdersDialog } from "@/components/orders/CancelOrdersDialog";
 import { FilterSelect, OrderPageShell, OrderPanel } from "@/components/orders/orderMgmtUi";
 import { NtDateField } from "@/components/theme/NtDateField";
 import { formatTaka } from "@/lib/format";
+import { isSalesOfficer } from "@/lib/pickers";
 import { localDateString } from "@/lib/dates";
 
 interface ApiOrderItem {
@@ -178,7 +179,8 @@ export default function OrderListPage() {
           masterData.getEmployees(),
           masterData.getCustomers(),
         ]);
-        setPsoList(employees.map((emp) => ({
+        // Filter by sales officer: PSOs only (inactive ones too, their older orders still show).
+        setPsoList(employees.filter(isSalesOfficer).map((emp) => ({
           id: emp.id,
           name: emp.name || '',
           code: emp.code || '',

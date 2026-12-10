@@ -39,6 +39,7 @@ import {
 } from "@/components/orders/orderMgmtUi";
 import { localDateString } from "@/lib/dates";
 import { formatTaka } from "@/lib/format";
+import { pickPeople, pickVehicles } from "@/lib/pickers";
 import { CancelOrdersDialog } from "@/components/orders/CancelOrdersDialog";
 
 interface RouteWiseOrderItem {
@@ -75,6 +76,9 @@ interface Employee {
   department?: string | null;
   designation?: string | null;
   is_active?: boolean;
+  is_blocked?: boolean;
+  role?: string | null;
+  depot_id?: number | null;
 }
 
 interface Vehicle {
@@ -83,6 +87,8 @@ interface Vehicle {
   vehicle_type?: string | null;
   model?: string | null;
   is_active?: boolean;
+  status?: string | null;
+  depot_id?: number | null;
 }
 
 interface RouteStats {
@@ -155,6 +161,12 @@ export default function RouteWiseOrderList() {
     queryFn: apiEndpoints.employees.getAll,
   });
 
+  // Routes, to know the depot of the ticked memos
+  const { data: routesData } = useQuery({
+    queryKey: ['routes'],
+    queryFn: apiEndpoints.routes.getAll,
+  });
+
   // Load vehicles
   const { data: vehiclesData, isLoading: vehiclesLoading } = useQuery({
     queryKey: ['vehicles'],
@@ -178,7 +190,6 @@ export default function RouteWiseOrderList() {
     : (vehiclesData?.data || []);
   
   // Filter active vehicles only
-  const vehicles: Vehicle[] = allVehicles.filter((v: any) => v.is_active !== false);
   const routeWiseData: RouteWiseData[] = (allRouteData || []).map((data: any) => ({
     route_code: data.route_code || "",
     route_name: data.route_name || "",
@@ -275,6 +286,17 @@ export default function RouteWiseOrderList() {
     
     return Object.values(routeMap).sort((a, b) => a.routeCode.localeCompare(b.routeCode));
   }, [routeWiseData]);
+
+  // Delivery persons and vans of the depot of the ticked memos (all depots while nothing, or memos of several depots, are ticked).
+  const routeDepot = new Map<string, number | null>(
+    (Array.isArray(routesData) ? routesData : routesData?.items || []).map((r: any) => [String(r.code || r.route_id), r.depot_id ?? null]),
+  );
+  const tickedDepots = new Set(
+    routeCards.flatMap((route) => (route.orders.some((o) => selectedOrders.includes(o.orderId)) ? [routeDepot.get(route.routeCode) ?? null] : [])),
+  );
+  const assignDepotId = tickedDepots.size === 1 ? [...tickedDepots][0] : null;
+  const deliveryPersons = pickPeople(employees, "delivery", assignDepotId, selectedEmployee);
+  const vehicles: Vehicle[] = pickVehicles(allVehicles, assignDepotId, selectedVehicle);
 
   // Flatten route cards to order groups for filtering
   const orderGroups = useMemo(() => {
@@ -682,8 +704,7 @@ export default function RouteWiseOrderList() {
             disabled={employeesLoading || assigning}
             triggerClassName="w-[12.5rem] min-w-0"
             emptyMessage={employeesLoading ? "Loading delivery persons..." : "No delivery persons in this depot. Add one in Employees."}
-            items={employees
-              .filter((emp) => emp.is_active !== false)
+            items={deliveryPersons
               .map((employee) => {
                 const fullName = `${employee.first_name}${employee.last_name ? ` ${employee.last_name}` : ""}`.trim();
                 return {
