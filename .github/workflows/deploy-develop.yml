@@ -1,14 +1,14 @@
-name: Deploy arif-v2 (manual)
+name: Deploy develop (manual)
 
-# Runs only when started by hand (Actions tab > "Deploy arif-v2 (manual)" > Run workflow).
-# Same server and stack as deploy.yml, but deploys the arif-v2 branch.
+# Runs only when started by hand (Actions tab > "Deploy develop (manual)" > Run workflow).
+# Same server and stack as deploy.yml, but deploys the develop branch.
 # The API applies database migrations on start (alembic upgrade head); a backup is taken first.
 
 on:
   workflow_dispatch:
     inputs:
       confirm:
-        description: 'Type DEPLOY to deploy arif-v2 to the server'
+        description: 'Type DEPLOY to deploy develop to the server'
         required: true
 
 concurrency:
@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Deploy arif-v2
+      - name: Deploy develop
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.STAGE_HOST }}
@@ -38,9 +38,9 @@ jobs:
 
             cd /var/www/renetapp
 
-            echo "Pulling arif-v2..."
-            git fetch origin arif-v2
-            git reset --hard origin/arif-v2
+            echo "Pulling develop..."
+            git fetch origin develop
+            git reset --hard origin/develop
             git log -1 --oneline
 
             echo "Validating Docker Compose..."
@@ -53,7 +53,7 @@ jobs:
               sleep 2
             done
             mkdir -p "$HOME/renetapp-backups"
-            BACKUP="$HOME/renetapp-backups/before-arif-v2-$(date +%Y%m%d-%H%M%S).dump"
+            BACKUP="$HOME/renetapp-backups/before-develop-$(date +%Y%m%d-%H%M%S).dump"
             docker exec reneta-postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > "$BACKUP"
             test -s "$BACKUP"
             echo "Backup written: $BACKUP"
@@ -83,4 +83,4 @@ jobs:
             echo "Cleaning unused images..."
             docker image prune -f
 
-            echo "arif-v2 deployment completed."
+            echo "develop deployment completed."

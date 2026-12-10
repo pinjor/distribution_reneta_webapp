@@ -2,12 +2,12 @@
 
 How to put the Renata DMS on the production server and build the release Android app. For day-to-day operations (updates, backups, restores, users, secrets) see `RUNBOOK.md`.
 
-The code to deploy is branch **`arif-v2`** (the manager's design with the v1 logic). There are two ways to run it:
+The code to deploy is branch **`develop`** (the manager's design with the v1 logic). There are two ways to run it:
 
 | Way | Stack | Use it for |
 |---|---|---|
 | **A. Production stack** (this document, recommended for real data) | `docker-compose.prod.yml`: nginx with HTTPS, API with several workers in production mode, nightly backups, certificate renewal | Go-live on the manager's server or any Linux server |
-| **B. The manager's staging server** | `docker-compose.yml` on `/var/www/renetapp`, updated by the GitHub workflow **Deploy arif-v2 (manual)** (`.github/workflows/deploy-arif-v2.yml`) | Testing on reneta.apptriangle.com. See "Deploying to the staging server" at the end |
+| **B. The manager's staging server** | `docker-compose.yml` on `/var/www/renetapp`, updated by the GitHub workflow **Deploy develop (manual)** (`.github/workflows/deploy-develop.yml`) | Testing on reneta.apptriangle.com. See "Deploying to the staging server" at the end |
 
 `docker-compose.yml` has no backup service and runs the API in development mode unless the server's `.env` sets `ENVIRONMENT=production`; use way A for real data.
 
@@ -33,7 +33,7 @@ The old trial stack on the server (`swift_distro_*` containers, port 8081) is se
 
 ## 1. Get the code and settings
 ```bash
-git clone -b arif-v2 <repo-url> renata-dms && cd renata-dms
+git clone -b develop <repo-url> renata-dms && cd renata-dms
 cp .env.prod.example .env.prod
 chmod 600 .env.prod
 openssl rand -hex 24    # POSTGRES_PASSWORD
@@ -104,9 +104,9 @@ The APK is in `build/app/outputs/flutter-apk/app-release.apk`. Raise `version:` 
 - Copy `backups/` off the server regularly (another machine or cloud storage). A backup on the same disk does not survive a disk failure.
 
 ## Deploying to the staging server (way B)
-The manager's server (`/var/www/renetapp`, reneta.apptriangle.com) runs `docker-compose.yml` with its own `.env`. Branch `new-version` deploys there automatically; **arif-v2 deploys only by hand**:
-1. GitHub → Actions → **Deploy arif-v2 (manual)** → Run workflow → type `DEPLOY`.
-2. The workflow pulls arif-v2, writes a database backup to `~/renetapp-backups/before-arif-v2-*.dump` on the server, rebuilds, and restarts. The API applies the migrations on start: the manager's database (at `f3_export_draft`) is upgraded in place to the latest revision (rehearsed on a copy: data kept, lifecycle check 55/55).
+The manager's server (`/var/www/renetapp`, reneta.apptriangle.com) runs `docker-compose.yml` with its own `.env`. Branch `new-version` deploys there automatically; **develop deploys only by hand**:
+1. GitHub → Actions → **Deploy develop (manual)** → Run workflow → type `DEPLOY`.
+2. The workflow pulls develop, writes a database backup to `~/renetapp-backups/before-develop-*.dump` on the server, rebuilds, and restarts. The API applies the migrations on start: the manager's database (at `f3_export_draft`) is upgraded in place to the latest revision (rehearsed on a copy: data kept, lifecycle check 55/55).
 3. It waits until the API is healthy.
 
 The next push to `new-version` would deploy the manager's code over it again (its database is then newer than his code expects). Agree with the manager which branch the server follows before running it.

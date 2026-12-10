@@ -1,6 +1,6 @@
 # Release plan v1: progress tracker
 
-Approved 2026-12-06. Finding IDs refer to `AUDIT_REPORT.md`. Tick each item when it is done and verified. Each phase ends with a commit on branch `arif`, pushed to `origin arif` (never `main`). Phases 0–4 were committed on `release/v1` and pushed to `arif` on 2026-12-07.
+Approved 2026-12-06. Finding IDs refer to `AUDIT_REPORT.md`. Tick each item when it is done and verified. Each phase ends with a commit on branch `archive/v1`, pushed to `origin archive/v1` (never `main`). Phases 0–4 were committed on `release/v1` and pushed to `archive/v1` on 2026-12-07.
 
 **Standing rules:**
 - No UI colour/theme changes.
@@ -186,21 +186,22 @@ Notes:
 
 ---
 
-# Production plan on arif-v2 (approved 2026-12-09)
-The v1 work now lives on `arif-v2`: the manager's `new-version` design plus the v1 logic (see `docs/ARIF_V2_PORT_PLAN.md`).
+# Production plan on develop (approved 2026-12-09)
+Branches renamed on 2026-12-10 (owner request, no person's name): `arif-v2` → `develop`, `arif` → `archive/v1`; mobile `arif` → `develop`.
+The v1 work now lives on `develop`: the manager's `new-version` design plus the v1 logic (see `docs/V2_PORT_PLAN.md`).
 
 **Decisions:**
 - Card design everywhere.
 - Sample/Gift and Export take stock out on approval.
 - Opening stock can be loaded both ways (Data Import, or the Opening Stock screens with approval posting).
-- Deploy from `arif-v2` by hand (`deploy-arif-v2.yml`).
+- Deploy from `develop` by hand (`deploy-develop.yml`).
 - `new-version` and `main` are not touched.
 
 ## Phase A: Branch, CI and deploy groundwork
-- [x] `CLAUDE.md` (workspace and web): arif-v2 branch rule; card-style patterns and reference pages
-- [x] CI fixed. `ci.yml` was invalid YAML (an unquoted `sqlite:///:memory:`), so every run failed with 0 jobs. It now runs on arif-v2 pushes and PRs: pytest, typecheck, vitest, build. The isolated Playwright job is manual.
-- [x] `deploy-arif-v2.yml`: manual only (type DEPLOY). It takes a backup first; migrations run on API start; it waits for health.
-- [ ] Stale branch `merge/arif-into-new-version`: delete after the user confirms
+- [x] `CLAUDE.md` (workspace and web): develop branch rule; card-style patterns and reference pages
+- [x] CI fixed. `ci.yml` was invalid YAML (an unquoted `sqlite:///:memory:`), so every run failed with 0 jobs. It now runs on develop pushes and PRs: pytest, typecheck, vitest, build. The isolated Playwright job is manual.
+- [x] `deploy-develop.yml`: manual only (type DEPLOY). It takes a backup first; migrations run on API start; it waits for health.
+- [x] Stale branch `merge/arif-into-new-version` deleted (2026-12-10; all of it was already in `new-version`)
 
 ## Phase B: Business flows completed
 - [x] Sample/Gift and Export: Draft → Submitted → Approved (FEFO stock out through the ledger, issued batches recorded) → Delivered; Reject/Cancel need a reason; a manager cannot approve their own document (admin may); print without the draft stamp once issued. Migration 0009.
@@ -220,12 +221,12 @@ The v1 work now lives on `arif-v2`: the manager's `new-version` design plus the 
 - [x] Catalogue screens (Products, Price Setup, UOM, Primary Packaging, Company, Vendors) hide add/edit/delete without `catalog.write`.
 
 ## Phase E: Production readiness
-- [x] Production stack verified on the :9091 test site (production mode). Backup + restore drill run: dump readable, restored copy complete. `DEPLOYMENT.md` / `RUNBOOK.md` updated for arif-v2: way A (production stack, recommended) and way B (manual deploy to the manager's staging server), daily consistency checks. Both web images type-check before building again.
+- [x] Production stack verified on the :9091 test site (production mode). Backup + restore drill run: dump readable, restored copy complete. `DEPLOYMENT.md` / `RUNBOOK.md` updated for develop: way A (production stack, recommended) and way B (manual deploy to the manager's staging server), daily consistency checks. Both web images type-check before building again.
 - [x] Security pass: no secrets in tracked files; API docs off; signup admin-only; no foreign CORS; security headers; login throttling (429 after 5 failures). Dependencies (pip-audit): python-multipart 0.0.34, python-dotenv 1.2.4, pypdf 7.3.1 (replaces discontinued PyPDF2), FastAPI 0.130 / Starlette 0.52.1, Pydantic 2.14, pytest 9.2 — 372 tests and lifecycle 56/56 pass on them. FastAPI kept below 0.140 (nested routers break the RBAC lookup). Remaining advisories assessed as not applicable: Starlette Host/path URL rebuild (nginx validates Host; no security decision uses request.url), StaticFiles on Windows and HTTPEndpoint (unused), urlencoded form size (nginx 10 MB cap), ecdsa (JWT is HS256). Web: react-router open-redirect and zod advisories need major upgrades; the app never navigates to user-supplied URLs and zod runs only in the browser — accepted for launch, upgrade after go-live.
 - [x] Go-live data kit: `docs/templates/renata-go-live-data.xlsx` (sheet per import, Read me, Column guide; generated from the importer by `python -m db.golive_workbook`); the whole workbook can be uploaded at each step (the importer picks the matching sheet). `GO_LIVE_DATA.md` updated (depot codes required, catalogue head office only, opening stock both ways).
 - [x] Release APK build verified (55 MB, app id `com.renata.logicollect`, v1.0.0+1; release builds refuse plain HTTP). **Waiting on:** Renata's signing keystore (`DEPLOYMENT.md` §6, made once by their IT and kept safe) and the production HTTPS domain, then `flutter build apk --release --dart-define=API_BASE_URL=https://<domain>/api`.
 
-- [x] CI green on arif-v2 (fb13fda). After the YAML fix, the backend job stayed red until: `backend/pytest.ini` (import path), and making the isolated workflow's PostgreSQL concurrency tests opt-in (`RUN_DEV_PG_TESTS=1`) — five of them fail on the manager's own branch too. Failing tests now show as annotations on the run page.
+- [x] CI green on develop (fb13fda). After the YAML fix, the backend job stayed red until: `backend/pytest.ini` (import path), and making the isolated workflow's PostgreSQL concurrency tests opt-in (`RUN_DEV_PG_TESTS=1`) — five of them fail on the manager's own branch too. Failing tests now show as annotations on the run page.
 
 ## UX overhaul (2026-12-09/10, web only, no API change)
 - [x] Menu renamed and reordered in workflow order ("1. Create Order" … "6. Cash Still Due"; Stock In; Stock; Transfers & Samples); every item has a permission. Old URLs unchanged.

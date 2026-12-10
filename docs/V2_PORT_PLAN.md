@@ -1,16 +1,16 @@
-# arif-v2: the v1 release work rebuilt on the manager's `new-version`
+# develop: the v1 release work rebuilt on the manager's `new-version`
 
 ## Why
-The v1 release work (branch `arif`, Phases 0–9) was started from `main` (19 Nov) by mistake. The manager's `new-version` branch is the real base: it has his UI (theme, layout, login, dashboard, components) and his modules. On 2026-12-08 a merge of `arif` into `new-version` overwrote his work. It was undone: `new-version` is back at the manager's version (cdf20ad), and so is the staging database.
+The v1 release work (branch `archive/v1`, Phases 0–9) was started from `main` (19 Nov) by mistake. The manager's `new-version` branch is the real base: it has his UI (theme, layout, login, dashboard, components) and his modules. On 2026-12-08 a merge of `archive/v1` into `new-version` overwrote his work. It was undone: `new-version` is back at the manager's version (cdf20ad), and so is the staging database.
 
-`arif-v2` starts from `new-version` and brings the `arif` work in **without changing his design**.
+`develop` starts from `new-version` and brings the `archive/v1` work in **without changing his design**.
 
 ## Rules for this port
-1. **His UI wins.** Theme, colours, layout and components stay exactly as he made them. From `arif`, only behaviour comes across: real API calls instead of placeholders, approve/delete actions, validation. New screens from `arif` keep working inside his layout.
+1. **His UI wins.** Theme, colours, layout and components stay exactly as he made them. From `archive/v1`, only behaviour comes across: real API calls instead of placeholders, approve/delete actions, validation. New screens from `archive/v1` keep working inside his layout.
 2. **Our business rules win** where both sides implement the same logic: pricing, FEFO, the stock ledger, statuses, collections and deposits, permissions, numbering. These are the money and stock fixes tested in Phases 2–9.
 3. **His modules stay**: opening stock, the Sample/Gift and Export drafts, the isolated warehouse workflow (development entry point only). None of them moves stock in production.
 4. **One migration chain:** his `d4 → f2 → f3`, then ours, `0001_baseline … 0008`. `0001_baseline` only adds missing tables and columns, and skips his opening-stock tables, which keep their own chain (`alembic_opening_stock`), as he designed.
-5. Staging is not deployed until `arif-v2` is complete and the user has tested it locally. Then `arif-v2` is merged into `new-version`.
+5. Staging is not deployed until `develop` is complete and the user has tested it locally. Then `develop` is merged into `new-version`.
 
 ## Status (2026-12-09)
 | # | Step | State |
@@ -41,9 +41,9 @@ The v1 release work (branch `arif`, Phases 0–9) was started from `main` (19 No
 ## Decisions for the manager
 _Resolved by the user on 2026-12-09: card design everywhere (1 → Phase D); Sample/Gift and Export issue stock on approval (done); opening stock both ways with posting (done); header notifications are live (done). See `docs/RELEASE_PLAN.md`._
 
-1. **Sample/Gift and Export.** His screens save drafts (no stock movement; his approval step is development-only). The `arif` stock-out flow (approve, then stock leaves the depot earliest expiry first) exists in the API (`/api/stock-out`) but is not on the menu. Should his screens get an Approve step that issues stock through this flow?
-2. **Stock screens' design.** The `main` branch received "ui update" commits on 17–19 Nov (Stock Adjustment, Adjust Stock Entry, Stock Management and others) that are not in `new-version`. `arif-v2` uses the `new-version` design. Confirm that is the design he wants.
-3. **Header notifications.** His header shows two fixed example notifications ("Expiry Alert", "Low Stock Warning"). The `arif` header loaded real alerts from the API. Keep his, or switch to real alerts in his design?
+1. **Sample/Gift and Export.** His screens save drafts (no stock movement; his approval step is development-only). The `archive/v1` stock-out flow (approve, then stock leaves the depot earliest expiry first) exists in the API (`/api/stock-out`) but is not on the menu. Should his screens get an Approve step that issues stock through this flow?
+2. **Stock screens' design.** The `main` branch received "ui update" commits on 17–19 Nov (Stock Adjustment, Adjust Stock Entry, Stock Management and others) that are not in `new-version`. `develop` uses the `new-version` design. Confirm that is the design he wants.
+3. **Header notifications.** His header shows two fixed example notifications ("Expiry Alert", "Low Stock Warning"). The `archive/v1` header loaded real alerts from the API. Keep his, or switch to real alerts in his design?
 4. **Opening stock.** His opening-stock module stays review-only (posting disabled, tables in their own migration chain). Opening stock for go-live can be loaded with Data Import, which posts through the stock ledger.
 
-`arif` stays as the reference copy of the v1 work. `main` is never touched.
+`archive/v1` stays as the reference copy of the v1 work. `main` is never touched.

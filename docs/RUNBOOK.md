@@ -27,7 +27,7 @@ Every service restarts by itself after a crash or a server reboot (`restart: unl
 
 ## Deploy an update
 ```bash
-git fetch && git checkout arif-v2 && git pull --ff-only
+git fetch && git checkout develop && git pull --ff-only
 dms exec backup sh /scripts/pg-backup.sh     # backup first
 dms up -d --build                            # rebuilds web + API; the API runs new migrations on start
 dms ps && curl -fsS https://<domain>/api/health
