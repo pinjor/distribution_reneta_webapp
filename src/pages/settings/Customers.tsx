@@ -17,6 +17,9 @@ import { FormDialog } from "@/components/master-data/FormDialog";
 import { fieldClass, fieldWrapClass, labelClass, requiredMark } from "@/components/transport/transportUi";
 import { useRoutedForm } from "@/hooks/useRoutedForm";
 import { cn } from "@/lib/utils";
+
+/** Customer types offered in the form; any other value a customer already has is offered too. */
+const CUSTOMER_TYPES = ["Retailer", "Wholesaler", "Chain", "Hospital", "Clinic", "Institution", "Corporate", "Others"];
 import { apiEndpoints } from "@/lib/api";
 
 interface Customer {
@@ -56,7 +59,6 @@ export default function Customers() {
   const [creditCredit, setCreditCredit] = useState(true);
   const [paymentDays, setPaymentDays] = useState<string>("");
   const [soldToEditedManually, setSoldToEditedManually] = useState(false);
-  const [companies, setCompanies] = useState<Array<{ id: number; name: string; code: string }>>([]);
   
   const [formData, setFormData] = useState({
     name: "",
@@ -126,19 +128,9 @@ export default function Customers() {
 
   useEffect(() => {
     document.title = "Customers | Renata";
-    fetchCompanies();
     loadCustomers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const fetchCompanies = async () => {
-    try {
-      const data = await apiEndpoints.companies.getAll();
-      setCompanies(data);
-    } catch (error) {
-      console.error("Failed to fetch companies:", error);
-    }
-  };
 
   const generateCustomerCode = (): string => {
     const existingCodes = customers.map(c => c.code);
@@ -453,116 +445,29 @@ export default function Customers() {
               />
             </div>
             <div className={fieldWrapClass}>
-              <Label className={labelClass} htmlFor="cust-company">Company {requiredMark}</Label>
-              <Select 
-                value={formData.company} 
+              <Label className={labelClass} htmlFor="cust-type">Customer type</Label>
+              {/* Saved as the customer's type (the "Industry / Type" column). It used to be labelled "Company". */}
+              <Select
+                value={formData.company || "Retailer"}
                 onValueChange={(val) => setFormData(prev => ({ ...prev, company: val }))}
               >
-                <SelectTrigger id="cust-company">
-                  <SelectValue placeholder="Select company" />
+                <SelectTrigger id="cust-type" className={fieldClass}>
+                  <SelectValue placeholder="Select type" />
                 </SelectTrigger>
                 <SelectContent>
-                  {companies.length > 0 ? (
-                    companies.map((company) => (
-                      <SelectItem key={company.id} value={company.name}>
-                        {company.name} ({company.code})
-                      </SelectItem>
-                    ))
-                  ) : (
-                    <div className="px-2 py-1.5 text-sm text-muted-foreground">No companies available</div>
-                  )}
+                  {Array.from(new Set([...CUSTOMER_TYPES, formData.company].filter(Boolean))).map((type) => (
+                    <SelectItem key={type} value={type}>
+                      {type}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
-              <p className="text-[11px] text-[#64748B]">Select company from master data</p>
-            </div>
-          </div>
-
-          {/* Customer Type */}
-          <div className="space-y-3">
-            <Label>Customer Type</Label>
-            <p className="text-[11px] text-[#64748B]">These checkboxes are not stored in the database. Industry / type is saved as the customer type field.</p>
-            <div className="flex flex-wrap items-center gap-6">
-              <div className="flex items-center space-x-2">
-                <Checkbox 
-                  id="customer-type-chemist"
-                  checked={customerType.chemistShop}
-                  onCheckedChange={(checked) => 
-                    setCustomerType(prev => ({
-                      ...prev,
-                      chemistShop: checked === true
-                    }))
-                  }
-                />
-                <Label className={labelClass} htmlFor="customer-type-chemist">
-                  Chemist shop
-                </Label>
-              </div>
-              <div className="flex items-center space-x-2">
-                <Checkbox 
-                  id="customer-type-institution"
-                  checked={customerType.institution}
-                  onCheckedChange={(checked) => 
-                    setCustomerType(prev => ({
-                      ...prev,
-                      institution: checked === true
-                    }))
-                  }
-                />
-                <Label className={labelClass} htmlFor="customer-type-institution">
-                  Institution
-                </Label>
-              </div>
-              <div className="flex items-center space-x-2">
-                <Checkbox 
-                  id="customer-type-corporate"
-                  checked={customerType.corporate}
-                  onCheckedChange={(checked) => 
-                    setCustomerType(prev => ({
-                      ...prev,
-                      corporate: checked === true
-                    }))
-                  }
-                />
-                <Label className={labelClass} htmlFor="customer-type-corporate">
-                  Corporate
-                </Label>
-              </div>
-              <div className="flex items-center space-x-2">
-                <Checkbox 
-                  id="customer-type-hospital"
-                  checked={customerType.hospital}
-                  onCheckedChange={(checked) => 
-                    setCustomerType(prev => ({
-                      ...prev,
-                      hospital: checked === true
-                    }))
-                  }
-                />
-                <Label className={labelClass} htmlFor="customer-type-hospital">
-                  Hospital
-                </Label>
-              </div>
-              <div className="flex items-center space-x-2">
-                <Checkbox 
-                  id="customer-type-others"
-                  checked={customerType.others}
-                  onCheckedChange={(checked) => 
-                    setCustomerType(prev => ({
-                      ...prev,
-                      others: checked === true
-                    }))
-                  }
-                />
-                <Label className={labelClass} htmlFor="customer-type-others">
-                  Others
-                </Label>
-              </div>
             </div>
           </div>
           
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className={fieldWrapClass}>
-              <Label className={labelClass} htmlFor="cust-email">Email {requiredMark}</Label>
+              <Label className={labelClass} htmlFor="cust-email">Email</Label>
               <Input 
                 id="cust-email" 
                 type="email" 
