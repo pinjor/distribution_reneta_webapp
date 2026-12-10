@@ -11,6 +11,10 @@ import { useToast } from "@/hooks/use-toast";
 import { MasterDataTable, ColumnDef } from "@/components/master-data/MasterDataTable";
 import { generateCode } from "@/utils/codeGenerator";
 import { getBadgeVariant } from "@/utils/badgeColors";
+import { FormDialog } from "@/components/master-data/FormDialog";
+import { fieldClass, fieldWrapClass, labelClass, requiredMark } from "@/components/transport/transportUi";
+import { useRoutedForm } from "@/hooks/useRoutedForm";
+import { cn } from "@/lib/utils";
 import { apiEndpoints } from "@/lib/api";
 
 interface ChemistShop {
@@ -149,7 +153,7 @@ export default function ChemistShop() {
         });
       }
       await loadChemistShops();
-      resetForm();
+      route.close();
     } catch (err) {
       toast({
         title: editMode ? "Failed to update chemist shop" : "Failed to create chemist shop",
@@ -280,136 +284,21 @@ export default function ChemistShop() {
   ];
 
   // Show form page if showAddForm is true
-  if (showAddForm) {
-    return (
-      <div className="space-y-6">
-        <PageHeader
-          menuTitle={false}
-          title={editMode ? "Edit Chemist Shop" : "Add New Chemist Shop"}
-          subtitle={editMode ? "Update chemist shop information" : "Create a new chemist shop profile"}
-          icon={Package}
-          variant="slate"
-          actions={(
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleCancel}
-             
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Back
-            </Button>
-          )}
-        />
-
-        <Card className="card-elevated">
-          <CardContent className="p-6">
-            <div className="space-y-6 max-w-4xl">
-              {/* Code Field - Auto-generated */}
-              <div className="space-y-2">
-                <Label htmlFor="code">Chemist Shop Code *</Label>
-                <Input
-                  id="code"
-                  value={editMode && selectedChemistShop?.code ? selectedChemistShop.code : newChemistShopCode}
-                  disabled
-                  className="bg-muted font-mono font-semibold"
-                  placeholder="Auto-generated"
-                />
-                <p className="text-xs text-muted-foreground">Auto-generated code (cannot be changed)</p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="name">Shop Name *</Label>
-                  <Input
-                    id="name"
-                    value={formData.name}
-                    onChange={(e) => handleChange("name", e.target.value)}
-                    placeholder="Enter shop name"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="ownerName">Owner Name *</Label>
-                  <Input
-                    id="ownerName"
-                    value={formData.ownerName}
-                    onChange={(e) => handleChange("ownerName", e.target.value)}
-                    placeholder="Enter owner name"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="licenseNumber">License Number</Label>
-                  <Input
-                    id="licenseNumber"
-                    value={formData.licenseNumber}
-                    onChange={(e) => handleChange("licenseNumber", e.target.value)}
-                    placeholder="LIC-XXXX-XXX"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="email" className="flex items-center gap-2">
-                    <Mail className="h-4 w-4 text-muted-foreground" />
-                    Email *
-                  </Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    value={formData.email}
-                    onChange={(e) => handleChange("email", e.target.value)}
-                    placeholder="contact@shop.com"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="phone" className="flex items-center gap-2">
-                    <Phone className="h-4 w-4 text-muted-foreground" />
-                    Phone *
-                  </Label>
-                  <Input
-                    id="phone"
-                    type="tel"
-                    value={formData.phone}
-                    onChange={(e) => handleChange("phone", e.target.value)}
-                    placeholder="+880 1712-345678"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="city">City</Label>
-                  <Input
-                    id="city"
-                    value={formData.city}
-                    onChange={(e) => handleChange("city", e.target.value)}
-                    placeholder="City"
-                  />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="address" className="flex items-center gap-2">
-                  <MapPin className="h-4 w-4 text-muted-foreground" />
-                  Address
-                </Label>
-                <Textarea
-                  id="address"
-                  value={formData.address}
-                  onChange={(e) => handleChange("address", e.target.value)}
-                  placeholder="123 Main Street, Area"
-                  rows={2}
-                />
-              </div>
-
-              <div className="flex justify-end gap-4 pt-6 border-t">
-                <Button variant="outline" onClick={handleCancel}>
-                  Cancel
-                </Button>
-                <Button onClick={handleAdd} disabled={saving}>
-                  {saving ? "Saving..." : editMode ? "Update Chemist Shop" : "Create Chemist Shop"}
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
+  // The add/edit form is a modal kept in the address (?form=new / ?form=edit&id=...), so a refresh keeps it open.
+  const route = useRoutedForm({
+    key: "chemist-shop",
+    isOpen: showAddForm,
+    items: loading ? null : chemistShops,
+    getId: (row: ChemistShop) => row.id,
+    onOpenNew: () => {
+      resetForm();
+      setShowAddForm(true);
+    },
+    onOpenEdit: handleEdit,
+    onClose: resetForm,
+    values: formData,
+    setValues: setFormData,
+  });
 
   // Show list view
   return (
@@ -433,13 +322,119 @@ export default function ChemistShop() {
         searchPlaceholder="Search chemist shops..."
         searchFields={["name", "code", "ownerName", "email", "licenseNumber", "city"]}
         itemsPerPage={10}
-        onAdd={() => setShowAddForm(true)}
-        onEdit={handleEdit}
+        onAdd={route.openNew}
+        onEdit={route.openEdit}
         onDelete={handleDelete}
         emptyMessage={loading ? "Loading chemist shops..." : "No chemist shops found"}
         showCode={true}
         codeKey="code"
       />
+      <FormDialog
+        open={showAddForm}
+        onClose={route.close}
+        onSubmit={handleAdd}
+        icon={Package}
+        title={editMode ? "Edit Chemist Shop" : "Add New Chemist Shop"}
+        description={editMode ? "Update chemist shop information" : "Create a new chemist shop profile"}
+        submitLabel={editMode ? "Update Chemist Shop" : "Create Chemist Shop"}
+        busy={saving}
+        wide
+      >
+        <div className="space-y-4">
+          {/* Code Field - Auto-generated */}
+          <div className={fieldWrapClass}>
+            <Label className={labelClass} htmlFor="code">Chemist Shop Code {requiredMark}</Label>
+            <Input
+              id="code"
+              value={editMode && selectedChemistShop?.code ? selectedChemistShop.code : newChemistShopCode}
+              disabled
+              className={cn(fieldClass, "font-mono")}
+              placeholder="Auto-generated"
+            />
+            <p className="text-[11px] text-[#64748B]">Auto-generated code (cannot be changed)</p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className={fieldWrapClass}>
+              <Label className={labelClass} htmlFor="name">Shop Name {requiredMark}</Label>
+              <Input
+                id="name"
+                value={formData.name}
+                onChange={(e) => handleChange("name", e.target.value)}
+                placeholder="Enter shop name"
+                className={fieldClass}
+              />
+            </div>
+            <div className={fieldWrapClass}>
+              <Label className={labelClass} htmlFor="ownerName">Owner Name {requiredMark}</Label>
+              <Input
+                id="ownerName"
+                value={formData.ownerName}
+                onChange={(e) => handleChange("ownerName", e.target.value)}
+                placeholder="Enter owner name"
+                className={fieldClass}
+              />
+            </div>
+            <div className={fieldWrapClass}>
+              <Label className={labelClass} htmlFor="licenseNumber">License Number</Label>
+              <Input
+                id="licenseNumber"
+                value={formData.licenseNumber}
+                onChange={(e) => handleChange("licenseNumber", e.target.value)}
+                placeholder="LIC-XXXX-XXX"
+                className={fieldClass}
+              />
+            </div>
+            <div className={fieldWrapClass}>
+              <Label className={labelClass} htmlFor="email">
+                Email {requiredMark}</Label>
+              <Input
+                id="email"
+                type="email"
+                value={formData.email}
+                onChange={(e) => handleChange("email", e.target.value)}
+                placeholder="contact@shop.com"
+                className={fieldClass}
+              />
+            </div>
+            <div className={fieldWrapClass}>
+              <Label className={labelClass} htmlFor="phone">
+                Phone {requiredMark}</Label>
+              <Input
+                id="phone"
+                type="tel"
+                value={formData.phone}
+                onChange={(e) => handleChange("phone", e.target.value)}
+                placeholder="+880 1712-345678"
+                className={fieldClass}
+              />
+            </div>
+            <div className={fieldWrapClass}>
+              <Label className={labelClass} htmlFor="city">City</Label>
+              <Input
+                id="city"
+                value={formData.city}
+                onChange={(e) => handleChange("city", e.target.value)}
+                placeholder="City"
+                className={fieldClass}
+              />
+            </div>
+          </div>
+          <div className={fieldWrapClass}>
+            <Label className={labelClass} htmlFor="address">
+              Address
+            </Label>
+            <Textarea
+              id="address"
+              value={formData.address}
+              onChange={(e) => handleChange("address", e.target.value)}
+              placeholder="123 Main Street, Area"
+              rows={2}
+                className={cn(fieldClass, "h-auto")}
+              />
+          </div>
+        </div>
+      </FormDialog>
     </div>
   );
 }

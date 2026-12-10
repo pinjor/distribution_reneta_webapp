@@ -11,6 +11,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import { MasterDataTable, ColumnDef } from "@/components/master-data/MasterDataTable";
 import { generateCode } from "@/utils/codeGenerator";
 import { getBadgeVariant } from "@/utils/badgeColors";
+import { FormDialog } from "@/components/master-data/FormDialog";
+import { fieldClass, fieldWrapClass, labelClass, requiredMark } from "@/components/transport/transportUi";
+import { useRoutedForm } from "@/hooks/useRoutedForm";
+import { cn } from "@/lib/utils";
 import { apiEndpoints } from "@/lib/api";
 
 interface Vendor {
@@ -126,7 +130,7 @@ export default function Vendors() {
         toast({ title: "Vendor added", description: `New vendor created with code ${created.code}.` });
       }
       await loadVendors();
-      resetForm();
+      route.close();
     } catch (err) {
       toast({
         title: editMode ? "Failed to update vendor" : "Failed to create vendor",
@@ -194,26 +198,12 @@ export default function Vendors() {
       ),
     },
     {
-      key: "category",
-      header: "Category",
-    },
-    {
       key: "email",
       header: "Contact",
       render: (_, vendor) => (
         <div className="space-y-1 text-sm">
           <div>{vendor.email}</div>
           <div className="text-muted-foreground">{vendor.phone}</div>
-        </div>
-      ),
-    },
-    {
-      key: "rating",
-      header: "Rating",
-      render: (value) => (
-        <div className="flex items-center gap-1">
-          <Star className="h-4 w-4 fill-warning text-warning" />
-          <span className="font-medium">{Number(value)}</span>
         </div>
       ),
     },
@@ -229,123 +219,21 @@ export default function Vendors() {
   ];
 
   // Show form page if showAddForm is true
-  if (showAddForm) {
-    return (
-      <div className="space-y-6">
-        <PageHeader
-          menuTitle={false}
-          title={editMode ? "Edit Vendor" : "Add New Vendor"}
-          subtitle={editMode ? "Update vendor information" : "Onboard a new supplier or service provider"}
-          icon={Users}
-          variant="slate"
-          actions={(
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleCancel}
-             
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Back
-            </Button>
-          )}
-        />
-
-        <Card className="card-elevated">
-          <CardContent className="p-6">
-            <div className="space-y-6 max-w-4xl">
-              {/* Code Field - Auto-generated */}
-              <div className="space-y-2">
-                <Label htmlFor="code">Vendor Code *</Label>
-                <Input
-                  id="code"
-                  value={editMode && selectedVendor?.code ? selectedVendor.code : newVendorCode}
-                  disabled
-                  className="bg-muted font-mono font-semibold"
-                  placeholder="Auto-generated"
-                />
-                <p className="text-xs text-muted-foreground">Auto-generated code (cannot be changed)</p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="vendor-name">Vendor Name *</Label>
-                  <Input
-                    id="vendor-name"
-                    value={formData.name}
-                    onChange={(e) => handleChange("name", e.target.value)}
-                    placeholder="ABC Suppliers"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="vendor-category">Category</Label>
-                  <Input
-                    id="vendor-category"
-                    value={formData.category}
-                    onChange={(e) => handleChange("category", e.target.value)}
-                    placeholder="Transportation, Equipment, etc."
-                  />
-                  <p className="text-xs text-muted-foreground">Not stored in the database.</p>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="vendor-email" className="flex items-center gap-2">
-                    <Mail className="h-4 w-4 text-muted-foreground" />
-                    Email *
-                  </Label>
-                  <Input
-                    id="vendor-email"
-                    type="email"
-                    value={formData.email}
-                    onChange={(e) => handleChange("email", e.target.value)}
-                    placeholder="contact@vendor.com"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="vendor-phone" className="flex items-center gap-2">
-                    <Phone className="h-4 w-4 text-muted-foreground" />
-                    Phone
-                  </Label>
-                  <Input
-                    id="vendor-phone"
-                    type="tel"
-                    value={formData.phone}
-                    onChange={(e) => handleChange("phone", e.target.value)}
-                    placeholder="+1 555-0000"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="vendor-rating" className="flex items-center gap-2">
-                    <Star className="h-4 w-4 text-muted-foreground" />
-                    Rating
-                  </Label>
-                  <Input
-                    id="vendor-rating"
-                    type="number"
-                    min="0"
-                    max="5"
-                    step="0.1"
-                    value={formData.rating}
-                    onChange={(e) => handleChange("rating", e.target.value)}
-                    placeholder="4.5"
-                  />
-                  <p className="text-xs text-muted-foreground">Not stored in the database.</p>
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-4 pt-6 border-t">
-                <Button variant="outline" onClick={handleCancel}>
-                  Cancel
-                </Button>
-                <Button onClick={handleAdd} disabled={saving}>
-                  {saving ? "Saving..." : editMode ? "Update Vendor" : "Create Vendor"}
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
+  // The add/edit form is a modal kept in the address (?form=new / ?form=edit&id=...), so a refresh keeps it open.
+  const route = useRoutedForm({
+    key: "vendor",
+    isOpen: showAddForm,
+    items: loading ? null : vendors,
+    getId: (row: Vendor) => row.id,
+    onOpenNew: () => {
+      resetForm();
+      setShowAddForm(true);
+    },
+    onOpenEdit: handleEdit,
+    onClose: resetForm,
+    values: formData,
+    setValues: setFormData,
+  });
 
   // Show list view
   return (
@@ -367,13 +255,77 @@ export default function Vendors() {
         searchPlaceholder="Search vendors..."
         searchFields={["name", "code", "category", "email"]}
         itemsPerPage={10}
-        onAdd={canEdit ? () => setShowAddForm(true) : undefined}
-        onEdit={canEdit ? handleEdit : undefined}
+        onAdd={canEdit ? route.openNew : undefined}
+        onEdit={canEdit ? route.openEdit : undefined}
         onDelete={canEdit ? handleDelete : undefined}
         emptyMessage={loading ? "Loading vendors..." : "No vendors found"}
         showCode={true}
         codeKey="code"
       />
+      <FormDialog
+        open={showAddForm}
+        onClose={route.close}
+        onSubmit={handleAdd}
+        icon={Users}
+        title={editMode ? "Edit Vendor" : "Add New Vendor"}
+        description={editMode ? "Update vendor information" : "Onboard a new supplier or service provider"}
+        submitLabel={editMode ? "Update Vendor" : "Create Vendor"}
+        busy={saving}
+        wide
+      >
+        <div className="space-y-4">
+          {/* Code Field - Auto-generated */}
+          <div className={fieldWrapClass}>
+            <Label className={labelClass} htmlFor="code">Vendor Code {requiredMark}</Label>
+            <Input
+              id="code"
+              value={editMode && selectedVendor?.code ? selectedVendor.code : newVendorCode}
+              disabled
+              className={cn(fieldClass, "font-mono")}
+              placeholder="Auto-generated"
+            />
+            <p className="text-[11px] text-[#64748B]">Auto-generated code (cannot be changed)</p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className={fieldWrapClass}>
+              <Label className={labelClass} htmlFor="vendor-name">Vendor Name {requiredMark}</Label>
+              <Input
+                id="vendor-name"
+                value={formData.name}
+                onChange={(e) => handleChange("name", e.target.value)}
+                placeholder="ABC Suppliers"
+                className={fieldClass}
+              />
+            </div>
+            <div className={fieldWrapClass}>
+              <Label className={labelClass} htmlFor="vendor-email">
+                Email {requiredMark}</Label>
+              <Input
+                id="vendor-email"
+                type="email"
+                value={formData.email}
+                onChange={(e) => handleChange("email", e.target.value)}
+                placeholder="contact@vendor.com"
+                className={fieldClass}
+              />
+            </div>
+            <div className={fieldWrapClass}>
+              <Label className={labelClass} htmlFor="vendor-phone">
+                Phone
+              </Label>
+              <Input
+                id="vendor-phone"
+                type="tel"
+                value={formData.phone}
+                onChange={(e) => handleChange("phone", e.target.value)}
+                placeholder="+1 555-0000"
+                className={fieldClass}
+              />
+            </div>
+          </div>
+        </div>
+      </FormDialog>
     </div>
   );
 }

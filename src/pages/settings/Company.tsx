@@ -1,24 +1,25 @@
 import { useEffect, useState } from "react";
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Building2, ArrowLeft, Mail, Phone, MapPin } from "lucide-react";
+import { Building2, Mail, Phone, MapPin } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { MasterDataTable, ColumnDef } from "@/components/master-data/MasterDataTable";
+import { FormDialog } from "@/components/master-data/FormDialog";
+import { fieldClass, fieldWrapClass, labelClass, requiredMark } from "@/components/transport/transportUi";
+import { useRoutedForm } from "@/hooks/useRoutedForm";
 import { generateCode } from "@/utils/codeGenerator";
 import { getBadgeVariant } from "@/utils/badgeColors";
 import { apiEndpoints } from "@/lib/api";
+import { cn } from "@/lib/utils";
 
 interface Company {
   id: string;
   code: string;
   name: string;
-  registrationNumber: string;
   taxId: string;
   email: string;
   phone: string;
@@ -27,6 +28,8 @@ interface Company {
   country: string;
   status: "active" | "inactive";
 }
+
+const emptyForm = { name: "", taxId: "", email: "", phone: "", address: "", city: "", country: "" };
 
 export default function Company() {
   // Company-wide catalogue: head office only (catalog.write, decision 2026-12-09).
@@ -41,23 +44,12 @@ export default function Company() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const [formData, setFormData] = useState({
-    name: "",
-    registrationNumber: "",
-    taxId: "",
-    email: "",
-    phone: "",
-    address: "",
-    city: "",
-    country: "",
-  });
+  const [formData, setFormData] = useState(emptyForm);
 
   const mapCompany = (row: any): Company => ({
     id: String(row.id),
     code: row.code || "",
     name: row.name || "",
-    registrationNumber: "",
     taxId: row.gstin || "",
     email: row.email || "",
     phone: row.phone || "",
@@ -99,10 +91,7 @@ export default function Company() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const generateCompanyCode = (): string => {
-    const existingCodes = companies.map(c => c.code);
-    return generateCode("COMP", existingCodes);
-  };
+  const generateCompanyCode = (): string => generateCode("COMP", companies.map((c) => c.code));
 
   // Generate code when form opens for new company
   useEffect(() => {
@@ -110,9 +99,45 @@ export default function Company() {
       setNewCompanyCode(generateCompanyCode());
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showAddForm, editMode]);
+  }, [showAddForm, editMode, companies.length]);
 
-  const handleAdd = async () => {
+  const resetForm = () => {
+    setFormData(emptyForm);
+    setNewCompanyCode("");
+    setEditMode(false);
+    setSelectedCompany(null);
+    setShowAddForm(false);
+  };
+
+  const route = useRoutedForm({
+    key: "company",
+    isOpen: showAddForm,
+    items: loading ? null : companies,
+    getId: (company: Company) => company.id,
+    onOpenNew: () => {
+      resetForm();
+      setShowAddForm(true);
+    },
+    onOpenEdit: (company: Company) => {
+      setSelectedCompany(company);
+      setFormData({
+        name: company.name,
+        taxId: company.taxId,
+        email: company.email,
+        phone: company.phone,
+        address: company.address,
+        city: company.city,
+        country: company.country,
+      });
+      setEditMode(true);
+      setShowAddForm(true);
+    },
+    onClose: resetForm,
+    values: formData,
+    setValues: setFormData,
+  });
+
+  const handleSave = async () => {
     if (!formData.name.trim()) {
       toast({ title: "Missing required fields", description: "Company name is required.", variant: "destructive" });
       return;
@@ -140,7 +165,7 @@ export default function Company() {
         toast({ title: "Company added", description: `New company created with code ${created.code}.` });
       }
       await loadCompanies();
-      resetForm();
+      route.close();
     } catch (err) {
       toast({
         title: editMode ? "Failed to update company" : "Failed to create company",
@@ -150,22 +175,6 @@ export default function Company() {
     } finally {
       setSaving(false);
     }
-  };
-
-  const handleEdit = (company: Company) => {
-    setSelectedCompany(company);
-    setFormData({
-      name: company.name,
-      registrationNumber: company.registrationNumber,
-      taxId: company.taxId,
-      email: company.email,
-      phone: company.phone,
-      address: company.address,
-      city: company.city,
-      country: company.country,
-    });
-    setEditMode(true);
-    setShowAddForm(true);
   };
 
   const handleDelete = async (company: Company) => {
@@ -179,49 +188,20 @@ export default function Company() {
     }
   };
 
-  const handleCancel = () => {
-    resetForm();
+  const handleChange = (field: keyof typeof emptyForm, value: string) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
-  const resetForm = () => {
-    setFormData({
-      name: "",
-      registrationNumber: "",
-      taxId: "",
-      email: "",
-      phone: "",
-      address: "",
-      city: "",
-      country: "",
-    });
-    setNewCompanyCode("");
-    setEditMode(false);
-    setSelectedCompany(null);
-    setShowAddForm(false);
-  };
-
-  const handleChange = (field: string, value: string) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
-  };
-
-  // Define table columns
   const columns: ColumnDef<Company>[] = [
     {
       key: "name",
       header: "Company Name",
-      render: (_, company) => (
-        <span className="font-medium">{company.name}</span>
-      ),
+      render: (_, company) => <span className="font-medium">{company.name}</span>,
     },
     {
-      key: "registrationNumber",
-      header: "Registration",
-      render: (_, company) => (
-        <div className="space-y-1 text-sm">
-          <div>{company.registrationNumber}</div>
-          <div className="text-muted-foreground">{company.taxId}</div>
-        </div>
-      ),
+      key: "taxId",
+      header: "Tax ID",
+      render: (_, company) => <span className="text-sm">{company.taxId || "—"}</span>,
     },
     {
       key: "email",
@@ -230,11 +210,11 @@ export default function Company() {
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-sm">
             <Mail className="h-3 w-3 text-muted-foreground" />
-            {company.email}
+            {company.email || "—"}
           </div>
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Phone className="h-3 w-3" />
-            {company.phone}
+            {company.phone || "—"}
           </div>
         </div>
       ),
@@ -255,165 +235,13 @@ export default function Company() {
     {
       key: "status",
       header: "Status",
-      render: (value) => (
-        <Badge variant={getBadgeVariant(value)}>
-          {String(value)}
-        </Badge>
-      ),
+      render: (value) => <Badge variant={getBadgeVariant(value)}>{String(value)}</Badge>,
     },
   ];
 
-  // Show form page if showAddForm is true
-  if (showAddForm) {
-    return (
-      <div className="space-y-6">
-        <PageHeader
-          menuTitle={false}
-          title={editMode ? "Edit Company" : "Add New Company"}
-          subtitle={editMode ? "Update company information" : "Create a new company profile"}
-          icon={Building2}
-          variant="slate"
-          actions={(
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleCancel}
-             
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Back
-            </Button>
-          )}
-        />
-
-        <Card className="card-elevated">
-          <CardContent className="p-6">
-            <div className="space-y-6 max-w-4xl">
-              {/* Code Field - Auto-generated */}
-              <div className="space-y-2">
-                <Label htmlFor="code">Company Code *</Label>
-                <Input
-                  id="code"
-                  value={editMode && selectedCompany?.code ? selectedCompany.code : newCompanyCode}
-                  disabled
-                  className="bg-muted font-mono font-semibold"
-                  placeholder="Auto-generated"
-                />
-                <p className="text-xs text-muted-foreground">Auto-generated code (cannot be changed)</p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="name">Company Name *</Label>
-                  <Input
-                    id="name"
-                    value={formData.name}
-                    onChange={(e) => handleChange("name", e.target.value)}
-                    placeholder="Enter company name"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="regNumber">Registration Number</Label>
-                  <Input
-                    id="regNumber"
-                    value={formData.registrationNumber}
-                    onChange={(e) => handleChange("registrationNumber", e.target.value)}
-                    placeholder="REG-XXXX-XXX"
-                  />
-                  <p className="text-xs text-muted-foreground">Not stored in the database. Tax ID is saved as GSTIN.</p>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="taxId">Tax ID / EIN</Label>
-                  <Input
-                    id="taxId"
-                    value={formData.taxId}
-                    onChange={(e) => handleChange("taxId", e.target.value)}
-                    placeholder="TAX-XXXXXXX"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="email" className="flex items-center gap-2">
-                    <Mail className="h-4 w-4 text-muted-foreground" />
-                    Email *
-                  </Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    value={formData.email}
-                    onChange={(e) => handleChange("email", e.target.value)}
-                    placeholder="contact@company.com"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="phone" className="flex items-center gap-2">
-                    <Phone className="h-4 w-4 text-muted-foreground" />
-                    Phone *
-                  </Label>
-                  <Input
-                    id="phone"
-                    type="tel"
-                    value={formData.phone}
-                    onChange={(e) => handleChange("phone", e.target.value)}
-                    placeholder="+1 (555) 000-0000"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="city">City</Label>
-                  <Input
-                    id="city"
-                    value={formData.city}
-                    onChange={(e) => handleChange("city", e.target.value)}
-                    placeholder="City"
-                  />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="address" className="flex items-center gap-2">
-                  <MapPin className="h-4 w-4 text-muted-foreground" />
-                  Address
-                </Label>
-                <Textarea
-                  id="address"
-                  value={formData.address}
-                  onChange={(e) => handleChange("address", e.target.value)}
-                  placeholder="123 Main St, Suite 100"
-                  rows={2}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="country">Country</Label>
-                <Input
-                  id="country"
-                  value={formData.country}
-                  onChange={(e) => handleChange("country", e.target.value)}
-                  placeholder="Country"
-                />
-              </div>
-
-              <div className="flex justify-end gap-4 pt-6 border-t">
-                <Button variant="outline" onClick={handleCancel}>
-                  Cancel
-                </Button>
-                <Button onClick={handleAdd} disabled={saving}>
-                  {saving ? "Saving..." : editMode ? "Update Company" : "Create Company"}
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
-  // Show list view
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Company Management"
-        subtitle="Manage company profiles and business entities"
-        icon={Building2}
-        variant="slate"
-      />
+      <PageHeader title="Company Management" subtitle="Manage company profiles and business entities" icon={Building2} />
 
       {error && <p className="text-sm text-destructive">{error}</p>}
 
@@ -423,15 +251,129 @@ export default function Company() {
         data={companies}
         columns={columns}
         searchPlaceholder="Search companies..."
-        searchFields={["name", "code", "email", "registrationNumber", "city", "country"]}
+        searchFields={["name", "code", "email", "taxId", "city", "country"]}
         itemsPerPage={10}
-        onAdd={canEdit ? () => setShowAddForm(true) : undefined}
-        onEdit={canEdit ? handleEdit : undefined}
+        onAdd={canEdit ? route.openNew : undefined}
+        onEdit={canEdit ? route.openEdit : undefined}
         onDelete={canEdit ? handleDelete : undefined}
         emptyMessage={loading ? "Loading companies..." : "No companies found"}
         showCode={true}
         codeKey="code"
       />
+
+      <FormDialog
+        open={showAddForm}
+        onClose={route.close}
+        onSubmit={handleSave}
+        icon={Building2}
+        title={editMode ? "Edit Company" : "Add New Company"}
+        description={editMode ? "Update company information." : "Create a new company profile."}
+        submitLabel={editMode ? "Update Company" : "Create Company"}
+        busy={saving}
+        canSubmit={Boolean(formData.name.trim())}
+      >
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className={fieldWrapClass}>
+            <Label className={labelClass} htmlFor="company-code">
+              Company Code {requiredMark}
+            </Label>
+            <Input
+              id="company-code"
+              value={editMode && selectedCompany?.code ? selectedCompany.code : newCompanyCode}
+              disabled
+              className={cn(fieldClass, "font-mono")}
+            />
+            <p className="text-[11px] text-[#64748B]">Auto-generated code (cannot be changed)</p>
+          </div>
+          <div className={fieldWrapClass}>
+            <Label className={labelClass} htmlFor="company-name">
+              Company Name {requiredMark}
+            </Label>
+            <Input
+              id="company-name"
+              value={formData.name}
+              onChange={(e) => handleChange("name", e.target.value)}
+              placeholder="Enter company name"
+              className={fieldClass}
+            />
+          </div>
+          <div className={fieldWrapClass}>
+            <Label className={labelClass} htmlFor="company-tax">
+              Tax ID / BIN
+            </Label>
+            <Input
+              id="company-tax"
+              value={formData.taxId}
+              onChange={(e) => handleChange("taxId", e.target.value)}
+              placeholder="Tax or BIN number"
+              className={fieldClass}
+            />
+          </div>
+          <div className={fieldWrapClass}>
+            <Label className={labelClass} htmlFor="company-email">
+              Email
+            </Label>
+            <Input
+              id="company-email"
+              type="email"
+              value={formData.email}
+              onChange={(e) => handleChange("email", e.target.value)}
+              placeholder="contact@company.com"
+              className={fieldClass}
+            />
+          </div>
+          <div className={fieldWrapClass}>
+            <Label className={labelClass} htmlFor="company-phone">
+              Phone
+            </Label>
+            <Input
+              id="company-phone"
+              type="tel"
+              value={formData.phone}
+              onChange={(e) => handleChange("phone", e.target.value)}
+              placeholder="01XXXXXXXXX"
+              className={fieldClass}
+            />
+          </div>
+          <div className={fieldWrapClass}>
+            <Label className={labelClass} htmlFor="company-city">
+              City
+            </Label>
+            <Input
+              id="company-city"
+              value={formData.city}
+              onChange={(e) => handleChange("city", e.target.value)}
+              placeholder="City"
+              className={fieldClass}
+            />
+          </div>
+          <div className={cn(fieldWrapClass, "sm:col-span-2")}>
+            <Label className={labelClass} htmlFor="company-address">
+              Address
+            </Label>
+            <Textarea
+              id="company-address"
+              value={formData.address}
+              onChange={(e) => handleChange("address", e.target.value)}
+              placeholder="House, road, area"
+              rows={2}
+              className={cn(fieldClass, "h-auto")}
+            />
+          </div>
+          <div className={fieldWrapClass}>
+            <Label className={labelClass} htmlFor="company-country">
+              Country
+            </Label>
+            <Input
+              id="company-country"
+              value={formData.country}
+              onChange={(e) => handleChange("country", e.target.value)}
+              placeholder="Bangladesh"
+              className={fieldClass}
+            />
+          </div>
+        </div>
+      </FormDialog>
     </div>
   );
 }

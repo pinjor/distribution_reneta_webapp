@@ -19,6 +19,10 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { useToast } from "@/hooks/use-toast";
 import { MasterDataTable, ColumnDef } from "@/components/master-data/MasterDataTable";
 import { getBadgeVariant } from "@/utils/badgeColors";
+import { FormDialog } from "@/components/master-data/FormDialog";
+import { fieldClass, fieldWrapClass, labelClass, requiredMark } from "@/components/transport/transportUi";
+import { useRoutedForm } from "@/hooks/useRoutedForm";
+import { cn } from "@/lib/utils";
 import { apiEndpoints } from "@/lib/api";
 
 interface Depot {
@@ -187,7 +191,7 @@ export default function Depot() {
         toast({ title: "Depot added", description: `New depot created with code ${created.code}.` });
       }
       await loadDepots();
-      resetForm();
+      route.close();
     } catch (err) {
       toast({
         title: editMode ? "Failed to update depot" : "Failed to create depot",
@@ -247,179 +251,25 @@ export default function Depot() {
           </div>
         ),
       },
-      {
-        key: "capacity",
-        header: "Capacity",
-      },
-      {
-        key: "warehouse",
-        header: "Warehouse",
-        render: (value) => value || "-",
-      },
-      {
-        key: "zone",
-        header: "Zone",
-        render: (value) => value || "-",
-      },
-      {
-        key: "storageType",
-        header: "Storage Type",
-        render: (value) => (
-          <Badge variant={getBadgeVariant(value)}>
-            {value || "-"}
-          </Badge>
-        ),
-      },
     ],
     [],
   );
 
-  if (showAddForm) {
-    return (
-      <div className="space-y-6">
-        <PageHeader
-          menuTitle={false}
-          title={editMode ? "Edit Depot" : "Add New Depot"}
-          subtitle={editMode ? "Update depot information" : "Create a new depot or warehouse"}
-          icon={Warehouse}
-          variant="indigo"
-          actions={(
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleCancel}
-             
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Back
-            </Button>
-          )}
-        />
-
-        <Card className="card-elevated">
-          <CardContent className="p-6">
-            <div className="space-y-6 max-w-4xl">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="depot-company">Company *</Label>
-                  <Select value={companyId} onValueChange={setCompanyId}>
-                    <SelectTrigger id="depot-company">
-                      <SelectValue placeholder="Select company" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {companies.length > 0 ? (
-                        companies.map((company) => (
-                          <SelectItem key={company.id} value={String(company.id)}>
-                            {company.name} ({company.code})
-                          </SelectItem>
-                        ))
-                      ) : (
-                        <div className="px-2 py-1.5 text-sm text-muted-foreground">No companies available</div>
-                      )}
-                    </SelectContent>
-                  </Select>
-                  <p className="text-xs text-muted-foreground">Select company from master data</p>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="depot-code">Depot Code *</Label>
-                  <Input
-                    id="depot-code"
-                    placeholder="e.g., 120"
-                    value={formData.code}
-                    onChange={(e) => handleChange("code", e.target.value)}
-                  />
-                  <p className="text-xs text-muted-foreground">Unique identifier used throughout the system.</p>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="depot-name">Depot Name *</Label>
-                  <Input
-                    id="depot-name"
-                    placeholder="Kushtia Depot"
-                    value={formData.name}
-                    onChange={(e) => handleChange("name", e.target.value)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="depot-location">Location *</Label>
-                  <Input
-                    id="depot-location"
-                    placeholder="City, Region"
-                    value={formData.location}
-                    onChange={(e) => handleChange("location", e.target.value)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="depot-capacity">Capacity</Label>
-                  <Input
-                    id="depot-capacity"
-                    placeholder="50,000 sq ft"
-                    value={formData.capacity}
-                    onChange={(e) => handleChange("capacity", e.target.value)}
-                  />
-                  <p className="text-xs text-muted-foreground">Not stored in the database.</p>
-                </div>
-              </div>
-
-              <div className="border-t pt-6 mt-6">
-                <div className="flex items-center gap-2 mb-4">
-                  <Layers className="h-5 w-5 text-primary" />
-                  <Label className="text-lg font-semibold text-primary">Hierarchical Structure</Label>
-                </div>
-
-                <div className="space-y-4 pl-4 border-l-2 border-primary/20">
-                  <div className="space-y-2">
-                    <Label htmlFor="depot-warehouse">Warehouse</Label>
-                    <Input
-                      id="depot-warehouse"
-                      placeholder="e.g., Warehouse-1"
-                      value={warehouse}
-                      onChange={(e) => setWarehouse(e.target.value)}
-                    />
-                    <p className="text-xs text-muted-foreground">Not stored in the database.</p>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="depot-zone">Zone</Label>
-                    <Input
-                      id="depot-zone"
-                      placeholder="e.g., Zone-1"
-                      value={zone}
-                      onChange={(e) => setZone(e.target.value)}
-                    />
-                    <p className="text-xs text-muted-foreground">Not stored in the database.</p>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="depot-storage-type">Storage Type</Label>
-                    <Select value={storageType} onValueChange={(value: "General Store" | "Cold" | "Cool") => setStorageType(value)}>
-                      <SelectTrigger id="depot-storage-type">
-                        <SelectValue placeholder="Select storage type" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="General Store">General Store</SelectItem>
-                        <SelectItem value="Cold">Cold</SelectItem>
-                        <SelectItem value="Cool">Cool</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <p className="text-xs text-muted-foreground">Not stored in the database.</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-4 pt-6 border-t">
-                <Button variant="outline" onClick={handleCancel}>
-                  Cancel
-                </Button>
-                <Button onClick={handleAdd} disabled={saving}>
-                  {saving ? "Saving..." : editMode ? "Update Depot" : "Create Depot"}
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
+  // The add/edit form is a modal kept in the address (?form=new / ?form=edit&id=...), so a refresh keeps it open.
+  const route = useRoutedForm({
+    key: "depot",
+    isOpen: showAddForm,
+    items: loading ? null : depots,
+    getId: (row: Depot) => row.id,
+    onOpenNew: () => {
+      resetForm();
+      setShowAddForm(true);
+    },
+    onOpenEdit: handleEdit,
+    onClose: resetForm,
+    values: formData,
+    setValues: setFormData,
+  });
 
   return (
     <div className="space-y-6">
@@ -440,13 +290,80 @@ export default function Depot() {
         searchPlaceholder="Search depots..."
         searchFields={["code", "name", "location", "warehouse", "zone"]}
         itemsPerPage={10}
-        onAdd={() => setShowAddForm(true)}
-        onEdit={handleEdit}
+        onAdd={route.openNew}
+        onEdit={route.openEdit}
         onDelete={handleDelete}
         emptyMessage={loading ? "Loading depots..." : "No depots found"}
         showCode={true}
         codeKey="code"
       />
+      <FormDialog
+        open={showAddForm}
+        onClose={route.close}
+        onSubmit={handleAdd}
+        icon={Warehouse}
+        title={editMode ? "Edit Depot" : "Add New Depot"}
+        description={editMode ? "Update depot information" : "Create a new depot or warehouse"}
+        submitLabel={editMode ? "Update Depot" : "Create Depot"}
+        busy={saving}
+        wide
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className={fieldWrapClass}>
+              <Label className={labelClass} htmlFor="depot-company">Company {requiredMark}</Label>
+              <Select value={companyId} onValueChange={setCompanyId}>
+                <SelectTrigger id="depot-company">
+                  <SelectValue placeholder="Select company" />
+                </SelectTrigger>
+                <SelectContent>
+                  {companies.length > 0 ? (
+                    companies.map((company) => (
+                      <SelectItem key={company.id} value={String(company.id)}>
+                        {company.name} ({company.code})
+                      </SelectItem>
+                    ))
+                  ) : (
+                    <div className="px-2 py-1.5 text-sm text-muted-foreground">No companies available</div>
+                  )}
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] text-[#64748B]">Select company from master data</p>
+            </div>
+            <div className={fieldWrapClass}>
+              <Label className={labelClass} htmlFor="depot-code">Depot Code {requiredMark}</Label>
+              <Input
+                id="depot-code"
+                placeholder="e.g., 120"
+                value={formData.code}
+                onChange={(e) => handleChange("code", e.target.value)}
+                className={fieldClass}
+              />
+              <p className="text-[11px] text-[#64748B]">Unique identifier used throughout the system.</p>
+            </div>
+            <div className={fieldWrapClass}>
+              <Label className={labelClass} htmlFor="depot-name">Depot Name {requiredMark}</Label>
+              <Input
+                id="depot-name"
+                placeholder="Kushtia Depot"
+                value={formData.name}
+                onChange={(e) => handleChange("name", e.target.value)}
+                className={fieldClass}
+              />
+            </div>
+            <div className={fieldWrapClass}>
+              <Label className={labelClass} htmlFor="depot-location">Location {requiredMark}</Label>
+              <Input
+                id="depot-location"
+                placeholder="City, Region"
+                value={formData.location}
+                onChange={(e) => handleChange("location", e.target.value)}
+                className={fieldClass}
+              />
+            </div>
+          </div>
+        </div>
+      </FormDialog>
     </div>
   );
 }

@@ -28,6 +28,7 @@ import { apiEndpoints } from "@/lib/api";
 import { NAVY_TEAL_SCOPE_CLASS } from "@/lib/navyTealTheme";
 import { generateCode } from "@/utils/codeGenerator";
 import { cn } from "@/lib/utils";
+import { useRoutedForm } from "@/hooks/useRoutedForm";
 import {
   ActionIconButton,
   asList,
@@ -258,7 +259,7 @@ export default function Employees() {
     };
   };
 
-  const openCreate = () => {
+  const openCreateForm = () => {
     setEditTarget(null);
     setFormData({
       ...emptyForm,
@@ -269,7 +270,7 @@ export default function Employees() {
     setShowForm(true);
   };
 
-  const openEdit = (employee: EmployeeRecord) => {
+  const openEditForm = (employee: EmployeeRecord) => {
     setEditTarget(employee);
     setGeneratedCode(employee.employee_id);
     setIsActive(employee.is_active !== false);
@@ -287,13 +288,31 @@ export default function Employees() {
     setShowForm(true);
   };
 
-  const closeForm = () => {
+  const closeFormNow = () => {
     setShowForm(false);
     setEditTarget(null);
     setFormData(emptyForm);
     setGeneratedCode("");
     setIsActive(true);
   };
+
+  // The draft never holds the password: it is not stored in the browser.
+  const draftValues = useMemo(() => ({ ...formData, password: "" }), [formData]);
+  // The form is kept in the address (?form=new / ?form=edit&id=...): a refresh keeps it open with what was typed.
+  const route = useRoutedForm({
+    key: "employee",
+    isOpen: showForm,
+    items: isLoading ? null : employees,
+    getId: (row: EmployeeRecord) => row.id,
+    onOpenNew: openCreateForm,
+    onOpenEdit: openEditForm,
+    onClose: closeFormNow,
+    values: draftValues,
+    setValues: (draft: typeof formData) => setFormData({ ...draft, password: "" }),
+  });
+  const openCreate = route.openNew;
+  const openEdit = route.openEdit;
+  const closeForm = route.close;
 
   const handleChange = (field: keyof typeof emptyForm, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));

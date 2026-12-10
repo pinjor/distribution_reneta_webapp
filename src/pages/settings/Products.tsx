@@ -28,6 +28,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { apiEndpoints } from "@/lib/api";
 import { NAVY_TEAL_SCOPE_CLASS } from "@/lib/navyTealTheme";
 import { cn } from "@/lib/utils";
+import { useRoutedForm } from "@/hooks/useRoutedForm";
 import {
   ActionIconButton,
   asList,
@@ -281,7 +282,7 @@ export default function Products() {
     is_active: active,
   });
 
-  const openCreate = () => {
+  const openCreateForm = () => {
     setEditTarget(null);
     setFormData(emptyForm);
     setIsActive(true);
@@ -289,7 +290,7 @@ export default function Products() {
     setShowForm(true);
   };
 
-  const openEdit = (product: ProductRecord) => {
+  const openEditForm = (product: ProductRecord) => {
     setEditTarget(product);
     setSkuPreview(product.sku || product.code || "PRD-XXXX");
     setIsActive(product.is_active !== false);
@@ -317,13 +318,29 @@ export default function Products() {
     setShowForm(true);
   };
 
-  const closeForm = () => {
+  const closeFormNow = () => {
     setShowForm(false);
     setEditTarget(null);
     setFormData(emptyForm);
     setSkuPreview("PRD-XXXX");
     setIsActive(true);
   };
+
+  // The form is kept in the address (?form=new / ?form=edit&id=...): a refresh keeps it open with what was typed.
+  const route = useRoutedForm({
+    key: "product",
+    isOpen: showForm,
+    items: isLoading ? null : products,
+    getId: (row: ProductRecord) => row.id,
+    onOpenNew: openCreateForm,
+    onOpenEdit: openEditForm,
+    onClose: closeFormNow,
+    values: formData,
+    setValues: setFormData,
+  });
+  const openCreate = route.openNew;
+  const openEdit = route.openEdit;
+  const closeForm = route.close;
 
   const handleChange = (field: keyof typeof emptyForm, value: string | boolean) => {
     setFormData((prev) => ({ ...prev, [field]: value }));

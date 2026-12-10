@@ -27,6 +27,7 @@ import { apiEndpoints } from "@/lib/api";
 import { NAVY_TEAL_SCOPE_CLASS } from "@/lib/navyTealTheme";
 import { generateCode } from "@/utils/codeGenerator";
 import { cn } from "@/lib/utils";
+import { useRoutedForm } from "@/hooks/useRoutedForm";
 import {
   ActionIconButton,
   asList,
@@ -156,7 +157,7 @@ export default function PrimaryPackaging() {
     return { total: packagings.length, active, inactive: packagings.length - active };
   }, [packagings]);
 
-  const openCreate = () => {
+  const openCreateForm = () => {
     setEditTarget(null);
     setFormData(emptyForm);
     setIsActive(true);
@@ -164,7 +165,7 @@ export default function PrimaryPackaging() {
     setShowForm(true);
   };
 
-  const openEdit = (item: PackagingRecord) => {
+  const openEditForm = (item: PackagingRecord) => {
     setEditTarget(item);
     setGeneratedCode(item.code);
     setIsActive(item.is_active !== false);
@@ -175,13 +176,29 @@ export default function PrimaryPackaging() {
     setShowForm(true);
   };
 
-  const closeForm = () => {
+  const closeFormNow = () => {
     setShowForm(false);
     setEditTarget(null);
     setFormData(emptyForm);
     setGeneratedCode("");
     setIsActive(true);
   };
+
+  // The form is kept in the address (?form=new / ?form=edit&id=...): a refresh keeps it open with what was typed.
+  const route = useRoutedForm({
+    key: "primary-packaging",
+    isOpen: showForm,
+    items: isLoading ? null : packagings,
+    getId: (row: PackagingRecord) => row.id,
+    onOpenNew: openCreateForm,
+    onOpenEdit: openEditForm,
+    onClose: closeFormNow,
+    values: formData,
+    setValues: setFormData,
+  });
+  const openCreate = route.openNew;
+  const openEdit = route.openEdit;
+  const closeForm = route.close;
 
   const handleChange = (field: keyof typeof emptyForm, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));

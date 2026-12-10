@@ -13,6 +13,10 @@ import { useToast } from "@/hooks/use-toast";
 import { MasterDataTable, ColumnDef } from "@/components/master-data/MasterDataTable";
 import { generateCode } from "@/utils/codeGenerator";
 import { getBadgeVariant } from "@/utils/badgeColors";
+import { FormDialog } from "@/components/master-data/FormDialog";
+import { fieldClass, fieldWrapClass, labelClass, requiredMark } from "@/components/transport/transportUi";
+import { useRoutedForm } from "@/hooks/useRoutedForm";
+import { cn } from "@/lib/utils";
 import { apiEndpoints } from "@/lib/api";
 
 interface Customer {
@@ -175,7 +179,7 @@ export default function Customers() {
         toast({ title: "Customer added", description: `New customer created with code ${created.code}.` });
       }
       await loadCustomers();
-      resetForm();
+      route.close();
     } catch (err) {
       toast({
         title: editMode ? "Failed to update customer" : "Failed to create customer",
@@ -363,321 +367,21 @@ export default function Customers() {
   ];
 
   // Show form page if showAddForm is true
-  if (showAddForm) {
-    return (
-      <div className="space-y-6">
-        <PageHeader
-          menuTitle={false}
-          title={editMode ? "Edit Customer" : "Add New Customer"}
-          subtitle={editMode ? "Update customer information" : "Create a new customer account"}
-          icon={UserCheck}
-          variant="slate"
-          actions={(
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleCancel}
-             
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Back
-            </Button>
-          )}
-        />
-
-        <Card className="card-elevated">
-          <CardContent className="p-6">
-            <div className="space-y-6 max-w-4xl">
-              {(editMode && selectedCustomer?.code) || (!editMode && newCustomerCode) ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label>Customer Code</Label>
-                    <Input 
-                      value={editMode ? selectedCustomer.code : newCustomerCode}
-                      disabled
-                      className="bg-muted font-mono font-semibold"
-                    />
-                    <p className="text-xs text-muted-foreground">Auto-generated code (cannot be changed)</p>
-                  </div>
-                </div>
-              ) : null}
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="cust-name">Customer Name *</Label>
-                  <Input 
-                    id="cust-name" 
-                    placeholder="ABC Corporation" 
-                    value={formData.name}
-                    onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="cust-company">Company *</Label>
-                  <Select 
-                    value={formData.company} 
-                    onValueChange={(val) => setFormData(prev => ({ ...prev, company: val }))}
-                  >
-                    <SelectTrigger id="cust-company">
-                      <SelectValue placeholder="Select company" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {companies.length > 0 ? (
-                        companies.map((company) => (
-                          <SelectItem key={company.id} value={company.name}>
-                            {company.name} ({company.code})
-                          </SelectItem>
-                        ))
-                      ) : (
-                        <div className="px-2 py-1.5 text-sm text-muted-foreground">No companies available</div>
-                      )}
-                    </SelectContent>
-                  </Select>
-                  <p className="text-xs text-muted-foreground">Select company from master data</p>
-                </div>
-              </div>
-
-              {/* Customer Type */}
-              <div className="space-y-3">
-                <Label>Customer Type</Label>
-                <p className="text-xs text-muted-foreground">These checkboxes are not stored in the database. Industry / type is saved as the customer type field.</p>
-                <div className="flex flex-wrap items-center gap-6">
-                  <div className="flex items-center space-x-2">
-                    <Checkbox 
-                      id="customer-type-chemist"
-                      checked={customerType.chemistShop}
-                      onCheckedChange={(checked) => 
-                        setCustomerType(prev => ({
-                          ...prev,
-                          chemistShop: checked === true
-                        }))
-                      }
-                    />
-                    <Label htmlFor="customer-type-chemist" className="font-normal cursor-pointer">
-                      Chemist shop
-                    </Label>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Checkbox 
-                      id="customer-type-institution"
-                      checked={customerType.institution}
-                      onCheckedChange={(checked) => 
-                        setCustomerType(prev => ({
-                          ...prev,
-                          institution: checked === true
-                        }))
-                      }
-                    />
-                    <Label htmlFor="customer-type-institution" className="font-normal cursor-pointer">
-                      Institution
-                    </Label>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Checkbox 
-                      id="customer-type-corporate"
-                      checked={customerType.corporate}
-                      onCheckedChange={(checked) => 
-                        setCustomerType(prev => ({
-                          ...prev,
-                          corporate: checked === true
-                        }))
-                      }
-                    />
-                    <Label htmlFor="customer-type-corporate" className="font-normal cursor-pointer">
-                      Corporate
-                    </Label>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Checkbox 
-                      id="customer-type-hospital"
-                      checked={customerType.hospital}
-                      onCheckedChange={(checked) => 
-                        setCustomerType(prev => ({
-                          ...prev,
-                          hospital: checked === true
-                        }))
-                      }
-                    />
-                    <Label htmlFor="customer-type-hospital" className="font-normal cursor-pointer">
-                      Hospital
-                    </Label>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Checkbox 
-                      id="customer-type-others"
-                      checked={customerType.others}
-                      onCheckedChange={(checked) => 
-                        setCustomerType(prev => ({
-                          ...prev,
-                          others: checked === true
-                        }))
-                      }
-                    />
-                    <Label htmlFor="customer-type-others" className="font-normal cursor-pointer">
-                      Others
-                    </Label>
-                  </div>
-                </div>
-              </div>
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="cust-email">Email *</Label>
-                  <Input 
-                    id="cust-email" 
-                    type="email" 
-                    placeholder="contact@customer.com" 
-                    value={formData.email}
-                    onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="cust-phone">Phone</Label>
-                  <Input 
-                    id="cust-phone" 
-                    type="tel" 
-                    placeholder="+1 555-0000" 
-                    value={formData.phone}
-                    onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="cust-city">City</Label>
-                  <Input 
-                    id="cust-city" 
-                    placeholder="New York" 
-                    value={formData.city}
-                    onChange={(e) => setFormData(prev => ({ ...prev, city: e.target.value }))}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="cust-address">Address</Label>
-                  <Input 
-                    id="cust-address" 
-                    placeholder="123 Main Street" 
-                    value={formData.address}
-                    onChange={(e) => handleAddressChange(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="cust-ship-to">Ship to party</Label>
-                  <Input
-                    id="cust-ship-to"
-                    placeholder="Warehouse / Delivery address"
-                    value={formData.shipToParty}
-                    onChange={(e) => setFormData(prev => ({ ...prev, shipToParty: e.target.value }))}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="cust-sold-to">Sold to party</Label>
-                  <Input
-                    id="cust-sold-to"
-                    placeholder="Defaults to customer address"
-                    value={formData.soldToParty}
-                    onChange={(e) => handleSoldToChange(e.target.value)}
-                  />
-                  <p className="text-xs text-muted-foreground">Auto-filled from address; you can override if billing differs.</p>
-                </div>
-              </div>
-
-              <div className="border-t pt-6 mt-6">
-                <h3 className="text-lg font-semibold mb-4 text-primary">Customer Preferences</h3>
-                
-                <div className="space-y-6">
-                  <div className="space-y-2">
-                    <Label htmlFor="cust-priority">Priority</Label>
-                    <Select value={priority} onValueChange={setPriority}>
-                      <SelectTrigger id="cust-priority">
-                        <SelectValue placeholder="Select priority" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="High">High</SelectItem>
-                        <SelectItem value="Medium">Medium</SelectItem>
-                        <SelectItem value="Low">Low</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  
-                  <div className="space-y-3">
-                    <Label>Delivery Status</Label>
-                    <div className="flex items-center space-x-6">
-                      <div className="flex items-center space-x-2">
-                        <Checkbox id="delivery-block" checked={deliveryBlock} onCheckedChange={(checked) => setDeliveryBlock(checked === true)} />
-                        <Label htmlFor="delivery-block" className="font-normal cursor-pointer">Block</Label>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <Checkbox id="delivery-open" checked={deliveryOpen} onCheckedChange={(checked) => setDeliveryOpen(checked === true)} />
-                        <Label htmlFor="delivery-open" className="font-normal cursor-pointer">Open</Label>
-                      </div>
-                    </div>
-                  </div>
-                  
-                  <div className="space-y-3">
-                    <Label>Credit Status</Label>
-                    <div className="flex items-center space-x-6">
-                      <div className="flex items-center space-x-2">
-                        <Checkbox id="credit-cash" checked={creditCash} onCheckedChange={(checked) => {
-                          setCreditCash(checked === true);
-                          if (checked === true) setCreditCredit(false);
-                        }} />
-                        <Label htmlFor="credit-cash" className="font-normal cursor-pointer">Cash</Label>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <Checkbox id="credit-credit" checked={creditCredit} onCheckedChange={(checked) => {
-                          setCreditCredit(checked === true);
-                          if (checked === true) setCreditCash(false);
-                        }} />
-                        <Label htmlFor="credit-credit" className="font-normal cursor-pointer">Credit</Label>
-                      </div>
-                    </div>
-                    
-                    <div className="space-y-3 mt-4">
-                      <Label>Day's</Label>
-                      <RadioGroup value={paymentDays} onValueChange={setPaymentDays}>
-                        <div className="flex items-center space-x-6">
-                          <div className="flex items-center space-x-2">
-                            <RadioGroupItem value="7" id="days-7" />
-                            <Label htmlFor="days-7" className="font-normal cursor-pointer">7 Days</Label>
-                          </div>
-                          <div className="flex items-center space-x-2">
-                            <RadioGroupItem value="15" id="days-15" />
-                            <Label htmlFor="days-15" className="font-normal cursor-pointer">15 Days</Label>
-                          </div>
-                          <div className="flex items-center space-x-2">
-                            <RadioGroupItem value="30" id="days-30" />
-                            <Label htmlFor="days-30" className="font-normal cursor-pointer">30 Days</Label>
-                          </div>
-                          <div className="flex items-center space-x-2">
-                            <RadioGroupItem value="45" id="days-45" />
-                            <Label htmlFor="days-45" className="font-normal cursor-pointer">45 Days</Label>
-                          </div>
-                        </div>
-                      </RadioGroup>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-4 pt-6 border-t">
-                <Button variant="outline" onClick={handleCancel}>
-                  Cancel
-                </Button>
-                <Button onClick={handleAdd} disabled={saving}>
-                  {saving ? "Saving..." : editMode ? "Update Customer" : "Create Customer"}
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
+  // The add/edit form is a modal kept in the address (?form=new / ?form=edit&id=...), so a refresh keeps it open.
+  const route = useRoutedForm({
+    key: "customer",
+    isOpen: showAddForm,
+    items: loading ? null : customers,
+    getId: (row: Customer) => row.id,
+    onOpenNew: () => {
+      resetForm();
+      setShowAddForm(true);
+    },
+    onOpenEdit: handleEdit,
+    onClose: resetForm,
+    values: formData,
+    setValues: setFormData,
+  });
 
   // Show list view
   return (
@@ -704,13 +408,309 @@ export default function Customers() {
         searchPlaceholder="Search customers..."
         searchFields={["name", "code", "company", "email", "phone", "city"]}
         itemsPerPage={10}
-        onAdd={() => setShowAddForm(true)}
-        onEdit={handleEdit}
+        onAdd={route.openNew}
+        onEdit={route.openEdit}
         onDelete={handleDelete}
         emptyMessage={loading ? "Loading customers..." : "No customers found"}
         showCode={true}
         codeKey="code"
       />
+      <FormDialog
+        open={showAddForm}
+        onClose={route.close}
+        onSubmit={handleAdd}
+        icon={UserCheck}
+        title={editMode ? "Edit Customer" : "Add New Customer"}
+        description={editMode ? "Update customer information" : "Create a new customer account"}
+        submitLabel={editMode ? "Update Customer" : "Create Customer"}
+        busy={saving}
+        wide
+      >
+        <div className="space-y-4">
+          {(editMode && selectedCustomer?.code) || (!editMode && newCustomerCode) ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className={fieldWrapClass}>
+                <Label>Customer Code</Label>
+                <Input 
+                  value={editMode ? selectedCustomer.code : newCustomerCode}
+                  disabled
+                  className={cn(fieldClass, "font-mono")}
+                />
+                <p className="text-[11px] text-[#64748B]">Auto-generated code (cannot be changed)</p>
+              </div>
+            </div>
+          ) : null}
+          
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className={fieldWrapClass}>
+              <Label className={labelClass} htmlFor="cust-name">Customer Name {requiredMark}</Label>
+              <Input 
+                id="cust-name" 
+                placeholder="ABC Corporation" 
+                value={formData.name}
+                onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
+                className={fieldClass}
+              />
+            </div>
+            <div className={fieldWrapClass}>
+              <Label className={labelClass} htmlFor="cust-company">Company {requiredMark}</Label>
+              <Select 
+                value={formData.company} 
+                onValueChange={(val) => setFormData(prev => ({ ...prev, company: val }))}
+              >
+                <SelectTrigger id="cust-company">
+                  <SelectValue placeholder="Select company" />
+                </SelectTrigger>
+                <SelectContent>
+                  {companies.length > 0 ? (
+                    companies.map((company) => (
+                      <SelectItem key={company.id} value={company.name}>
+                        {company.name} ({company.code})
+                      </SelectItem>
+                    ))
+                  ) : (
+                    <div className="px-2 py-1.5 text-sm text-muted-foreground">No companies available</div>
+                  )}
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] text-[#64748B]">Select company from master data</p>
+            </div>
+          </div>
+
+          {/* Customer Type */}
+          <div className="space-y-3">
+            <Label>Customer Type</Label>
+            <p className="text-[11px] text-[#64748B]">These checkboxes are not stored in the database. Industry / type is saved as the customer type field.</p>
+            <div className="flex flex-wrap items-center gap-6">
+              <div className="flex items-center space-x-2">
+                <Checkbox 
+                  id="customer-type-chemist"
+                  checked={customerType.chemistShop}
+                  onCheckedChange={(checked) => 
+                    setCustomerType(prev => ({
+                      ...prev,
+                      chemistShop: checked === true
+                    }))
+                  }
+                />
+                <Label className={labelClass} htmlFor="customer-type-chemist">
+                  Chemist shop
+                </Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <Checkbox 
+                  id="customer-type-institution"
+                  checked={customerType.institution}
+                  onCheckedChange={(checked) => 
+                    setCustomerType(prev => ({
+                      ...prev,
+                      institution: checked === true
+                    }))
+                  }
+                />
+                <Label className={labelClass} htmlFor="customer-type-institution">
+                  Institution
+                </Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <Checkbox 
+                  id="customer-type-corporate"
+                  checked={customerType.corporate}
+                  onCheckedChange={(checked) => 
+                    setCustomerType(prev => ({
+                      ...prev,
+                      corporate: checked === true
+                    }))
+                  }
+                />
+                <Label className={labelClass} htmlFor="customer-type-corporate">
+                  Corporate
+                </Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <Checkbox 
+                  id="customer-type-hospital"
+                  checked={customerType.hospital}
+                  onCheckedChange={(checked) => 
+                    setCustomerType(prev => ({
+                      ...prev,
+                      hospital: checked === true
+                    }))
+                  }
+                />
+                <Label className={labelClass} htmlFor="customer-type-hospital">
+                  Hospital
+                </Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <Checkbox 
+                  id="customer-type-others"
+                  checked={customerType.others}
+                  onCheckedChange={(checked) => 
+                    setCustomerType(prev => ({
+                      ...prev,
+                      others: checked === true
+                    }))
+                  }
+                />
+                <Label className={labelClass} htmlFor="customer-type-others">
+                  Others
+                </Label>
+              </div>
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className={fieldWrapClass}>
+              <Label className={labelClass} htmlFor="cust-email">Email {requiredMark}</Label>
+              <Input 
+                id="cust-email" 
+                type="email" 
+                placeholder="contact@customer.com" 
+                value={formData.email}
+                onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
+                className={fieldClass}
+              />
+            </div>
+            <div className={fieldWrapClass}>
+              <Label className={labelClass} htmlFor="cust-phone">Phone</Label>
+              <Input 
+                id="cust-phone" 
+                type="tel" 
+                placeholder="+1 555-0000" 
+                value={formData.phone}
+                onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}
+                className={fieldClass}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className={fieldWrapClass}>
+              <Label className={labelClass} htmlFor="cust-city">City</Label>
+              <Input 
+                id="cust-city" 
+                placeholder="New York" 
+                value={formData.city}
+                onChange={(e) => setFormData(prev => ({ ...prev, city: e.target.value }))}
+                className={fieldClass}
+              />
+            </div>
+            <div className={fieldWrapClass}>
+              <Label className={labelClass} htmlFor="cust-address">Address</Label>
+              <Input 
+                id="cust-address" 
+                placeholder="123 Main Street" 
+                value={formData.address}
+                onChange={(e) => handleAddressChange(e.target.value)}
+                className={fieldClass}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className={fieldWrapClass}>
+              <Label className={labelClass} htmlFor="cust-ship-to">Ship to party</Label>
+              <Input
+                id="cust-ship-to"
+                placeholder="Warehouse / Delivery address"
+                value={formData.shipToParty}
+                onChange={(e) => setFormData(prev => ({ ...prev, shipToParty: e.target.value }))}
+                className={fieldClass}
+              />
+            </div>
+            <div className={fieldWrapClass}>
+              <Label className={labelClass} htmlFor="cust-sold-to">Sold to party</Label>
+              <Input
+                id="cust-sold-to"
+                placeholder="Defaults to customer address"
+                value={formData.soldToParty}
+                onChange={(e) => handleSoldToChange(e.target.value)}
+                className={fieldClass}
+              />
+              <p className="text-[11px] text-[#64748B]">Auto-filled from address; you can override if billing differs.</p>
+            </div>
+          </div>
+
+          <div className="border-t pt-6 mt-6">
+            <h3 className="text-lg font-semibold mb-4 text-primary">Customer Preferences</h3>
+            
+            <div className="space-y-4">
+              <div className={fieldWrapClass}>
+                <Label className={labelClass} htmlFor="cust-priority">Priority</Label>
+                <Select value={priority} onValueChange={setPriority}>
+                  <SelectTrigger id="cust-priority">
+                    <SelectValue placeholder="Select priority" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="High">High</SelectItem>
+                    <SelectItem value="Medium">Medium</SelectItem>
+                    <SelectItem value="Low">Low</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              <div className="space-y-3">
+                <Label>Delivery Status</Label>
+                <div className="flex items-center space-x-6">
+                  <div className="flex items-center space-x-2">
+                    <Checkbox id="delivery-block" checked={deliveryBlock} onCheckedChange={(checked) => setDeliveryBlock(checked === true)} />
+                    <Label className={labelClass} htmlFor="delivery-block">Block</Label>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <Checkbox id="delivery-open" checked={deliveryOpen} onCheckedChange={(checked) => setDeliveryOpen(checked === true)} />
+                    <Label className={labelClass} htmlFor="delivery-open">Open</Label>
+                  </div>
+                </div>
+              </div>
+              
+              <div className="space-y-3">
+                <Label>Credit Status</Label>
+                <div className="flex items-center space-x-6">
+                  <div className="flex items-center space-x-2">
+                    <Checkbox id="credit-cash" checked={creditCash} onCheckedChange={(checked) => {
+                      setCreditCash(checked === true);
+                      if (checked === true) setCreditCredit(false);
+                    }} />
+                    <Label className={labelClass} htmlFor="credit-cash">Cash</Label>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <Checkbox id="credit-credit" checked={creditCredit} onCheckedChange={(checked) => {
+                      setCreditCredit(checked === true);
+                      if (checked === true) setCreditCash(false);
+                    }} />
+                    <Label className={labelClass} htmlFor="credit-credit">Credit</Label>
+                  </div>
+                </div>
+                
+                <div className="space-y-3 mt-4">
+                  <Label>Day's</Label>
+                  <RadioGroup value={paymentDays} onValueChange={setPaymentDays}>
+                    <div className="flex items-center space-x-6">
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="7" id="days-7" />
+                        <Label className={labelClass} htmlFor="days-7">7 Days</Label>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="15" id="days-15" />
+                        <Label className={labelClass} htmlFor="days-15">15 Days</Label>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="30" id="days-30" />
+                        <Label className={labelClass} htmlFor="days-30">30 Days</Label>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="45" id="days-45" />
+                        <Label className={labelClass} htmlFor="days-45">45 Days</Label>
+                      </div>
+                    </div>
+                  </RadioGroup>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </FormDialog>
     </div>
   );
 }

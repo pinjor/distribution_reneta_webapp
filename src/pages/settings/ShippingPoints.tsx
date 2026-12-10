@@ -8,6 +8,10 @@ import { MapPinned, ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useToast } from "@/hooks/use-toast";
 import { MasterDataTable, ColumnDef } from "@/components/master-data/MasterDataTable";
+import { FormDialog } from "@/components/master-data/FormDialog";
+import { fieldClass, fieldWrapClass, labelClass, requiredMark } from "@/components/transport/transportUi";
+import { useRoutedForm } from "@/hooks/useRoutedForm";
+import { cn } from "@/lib/utils";
 import { apiEndpoints } from "@/lib/api";
 
 interface DepotRoute {
@@ -146,7 +150,7 @@ export default function ShippingPoints() {
         });
       }
       await loadPageData();
-      resetForm();
+      route.close();
     } catch (err) {
       toast({
         title: editMode ? "Failed to update route" : "Failed to create route",
@@ -197,98 +201,23 @@ export default function ShippingPoints() {
     },
   ];
 
-  if (showAddForm) {
-    const depotPreview = depotOptions.find((option) => option.code === formData.depotCode);
+  const depotPreview = depotOptions.find((option) => option.code === formData.depotCode);
 
-    return (
-      <div className="space-y-6">
-        <PageHeader
-          menuTitle={false}
-          title={editMode ? "Edit Shipping Route" : "Add Shipping Route"}
-          subtitle={editMode ? "Update depot aligned shipping route information" : "Create a new route for the selected depot"}
-          icon={MapPinned}
-          variant="indigo"
-          actions={(
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={resetForm}
-             
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Back
-            </Button>
-          )}
-        />
-
-        <Card className="card-elevated">
-          <CardContent className="p-6">
-            <div className="space-y-6 max-w-3xl">
-              <div className="space-y-2">
-                <Label htmlFor="sp-depot">Depot *</Label>
-                <Select value={formData.depotCode} onValueChange={(value) => handleChange("depotCode", value)}>
-                  <SelectTrigger id="sp-depot">
-                    <SelectValue placeholder="Select depot" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {depotOptions.map((option) => (
-                      <SelectItem key={option.code} value={option.code}>
-                        {`${option.code} - ${option.name}`}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="sp-route-code">Route Code *</Label>
-                <Input
-                  id="sp-route-code"
-                  value={formData.routeCode}
-                  onChange={(e) => handleChange("routeCode", e.target.value)}
-                  placeholder="Enter route code"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="sp-route-name">Route Name *</Label>
-                <Input
-                  id="sp-route-name"
-                  value={formData.routeName}
-                  onChange={(e) => handleChange("routeName", e.target.value)}
-                  placeholder="Enter route name"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="sp-complete-name">Complete Route Name</Label>
-                <Input
-                  id="sp-complete-name"
-                  value={formData.routeCode && formData.routeName ? `${formData.routeCode} - ${formData.routeName}` : ""}
-                  readOnly
-                  className="bg-muted"
-                  placeholder="Route code and name preview"
-                />
-              </div>
-
-              <div className="space-y-1 text-sm text-muted-foreground">
-                <p>Selected depot: {depotPreview ? `${depotPreview.code} - ${depotPreview.name}` : "Not selected"}</p>
-              </div>
-
-              <div className="flex justify-end gap-4 pt-6 border-t">
-                <Button variant="outline" onClick={resetForm}>
-                  Cancel
-                </Button>
-                <Button onClick={handleAdd} disabled={saving}>
-                  {saving ? "Saving..." : editMode ? "Update Route" : "Create Route"}
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
+  // The add/edit form is a modal kept in the address (?form=new / ?form=edit&id=...), so a refresh keeps it open.
+  const route = useRoutedForm({
+    key: "shipping-route",
+    isOpen: showAddForm,
+    items: loading ? null : routes,
+    getId: (row: DepotRoute) => row.id,
+    onOpenNew: () => {
+      resetForm();
+      setShowAddForm(true);
+    },
+    onOpenEdit: handleEdit,
+    onClose: resetForm,
+    values: formData,
+    setValues: setFormData,
+  });
 
   return (
     <div className="space-y-6">
@@ -309,13 +238,79 @@ export default function ShippingPoints() {
         searchPlaceholder="Search routes..."
         searchFields={["depotName", "routeCode", "routeName"]}
         itemsPerPage={10}
-        onAdd={() => setShowAddForm(true)}
-        onEdit={handleEdit}
+        onAdd={route.openNew}
+        onEdit={route.openEdit}
         onDelete={handleDelete}
         emptyMessage={loading ? "Loading routes..." : "No routes found"}
         showCode={true}
         codeKey="routeCode"
       />
+      <FormDialog
+        open={showAddForm}
+        onClose={route.close}
+        onSubmit={handleAdd}
+        icon={MapPinned}
+        title={editMode ? "Edit Shipping Route" : "Add Shipping Route"}
+        description={editMode ? "Update depot aligned shipping route information" : "Create a new route for the selected depot"}
+        submitLabel={editMode ? "Update Route" : "Create Route"}
+        busy={saving}
+        wide
+      >
+        <div className="space-y-4">
+          <div className={fieldWrapClass}>
+            <Label className={labelClass} htmlFor="sp-depot">Depot {requiredMark}</Label>
+            <Select value={formData.depotCode} onValueChange={(value) => handleChange("depotCode", value)}>
+              <SelectTrigger id="sp-depot">
+                <SelectValue placeholder="Select depot" />
+              </SelectTrigger>
+              <SelectContent>
+                {depotOptions.map((option) => (
+                  <SelectItem key={option.code} value={option.code}>
+                    {`${option.code} - ${option.name}`}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className={fieldWrapClass}>
+            <Label className={labelClass} htmlFor="sp-route-code">Route Code {requiredMark}</Label>
+            <Input
+              id="sp-route-code"
+              value={formData.routeCode}
+              onChange={(e) => handleChange("routeCode", e.target.value)}
+              placeholder="Enter route code"
+                className={fieldClass}
+              />
+          </div>
+
+          <div className={fieldWrapClass}>
+            <Label className={labelClass} htmlFor="sp-route-name">Route Name {requiredMark}</Label>
+            <Input
+              id="sp-route-name"
+              value={formData.routeName}
+              onChange={(e) => handleChange("routeName", e.target.value)}
+              placeholder="Enter route name"
+                className={fieldClass}
+              />
+          </div>
+
+          <div className={fieldWrapClass}>
+            <Label className={labelClass} htmlFor="sp-complete-name">Complete Route Name</Label>
+            <Input
+              id="sp-complete-name"
+              value={formData.routeCode && formData.routeName ? `${formData.routeCode} - ${formData.routeName}` : ""}
+              readOnly
+              className="bg-muted"
+              placeholder="Route code and name preview"
+            />
+          </div>
+
+          <div className="space-y-1 text-sm text-muted-foreground">
+            <p>Selected depot: {depotPreview ? `${depotPreview.code} - ${depotPreview.name}` : "Not selected"}</p>
+          </div>
+        </div>
+      </FormDialog>
     </div>
   );
 }

@@ -11,6 +11,10 @@ import { useToast } from "@/hooks/use-toast";
 import { MasterDataTable, ColumnDef } from "@/components/master-data/MasterDataTable";
 import { generateCode } from "@/utils/codeGenerator";
 import { getBadgeVariant } from "@/utils/badgeColors";
+import { FormDialog } from "@/components/master-data/FormDialog";
+import { fieldClass, fieldWrapClass, labelClass, requiredMark } from "@/components/transport/transportUi";
+import { useRoutedForm } from "@/hooks/useRoutedForm";
+import { cn } from "@/lib/utils";
 import { apiEndpoints } from "@/lib/api";
 
 interface Doctor {
@@ -153,7 +157,7 @@ export default function Doctor() {
         });
       }
       await loadDoctors();
-      resetForm();
+      route.close();
     } catch (err) {
       toast({
         title: editMode ? "Failed to update doctor" : "Failed to create doctor",
@@ -299,148 +303,21 @@ export default function Doctor() {
   ];
 
   // Show form page if showAddForm is true
-  if (showAddForm) {
-    return (
-      <div className="space-y-6">
-        <PageHeader
-          menuTitle={false}
-          title={editMode ? "Edit Doctor" : "Add New Doctor"}
-          subtitle={editMode ? "Update doctor information" : "Create a new doctor profile"}
-          icon={User}
-          variant="slate"
-          actions={(
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleCancel}
-             
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Back
-            </Button>
-          )}
-        />
-
-        <Card className="card-elevated">
-          <CardContent className="p-6">
-            <div className="space-y-6 max-w-4xl">
-              {/* Code Field - Auto-generated */}
-              <div className="space-y-2">
-                <Label htmlFor="code">Doctor Code *</Label>
-                <Input
-                  id="code"
-                  value={editMode && selectedDoctor?.code ? selectedDoctor.code : newDoctorCode}
-                  disabled
-                  className="bg-muted font-mono font-semibold"
-                  placeholder="Auto-generated"
-                />
-                <p className="text-xs text-muted-foreground">Auto-generated code (cannot be changed)</p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="name">Doctor Name *</Label>
-                  <Input
-                    id="name"
-                    value={formData.name}
-                    onChange={(e) => handleChange("name", e.target.value)}
-                    placeholder="Dr. Full Name"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="specialization">Specialization *</Label>
-                  <Input
-                    id="specialization"
-                    value={formData.specialization}
-                    onChange={(e) => handleChange("specialization", e.target.value)}
-                    placeholder="Cardiology, Pediatrics, etc."
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="registrationNumber">Registration Number *</Label>
-                  <Input
-                    id="registrationNumber"
-                    value={formData.registrationNumber}
-                    onChange={(e) => handleChange("registrationNumber", e.target.value)}
-                    placeholder="BMDC-XXXXX"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="qualification" className="flex items-center gap-2">
-                    <GraduationCap className="h-4 w-4 text-muted-foreground" />
-                    Qualification
-                  </Label>
-                  <Input
-                    id="qualification"
-                    value={formData.qualification}
-                    onChange={(e) => handleChange("qualification", e.target.value)}
-                    placeholder="MBBS, MD, FCPS, etc."
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="email" className="flex items-center gap-2">
-                    <Mail className="h-4 w-4 text-muted-foreground" />
-                    Email *
-                  </Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    value={formData.email}
-                    onChange={(e) => handleChange("email", e.target.value)}
-                    placeholder="doctor@example.com"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="phone" className="flex items-center gap-2">
-                    <Phone className="h-4 w-4 text-muted-foreground" />
-                    Phone *
-                  </Label>
-                  <Input
-                    id="phone"
-                    type="tel"
-                    value={formData.phone}
-                    onChange={(e) => handleChange("phone", e.target.value)}
-                    placeholder="+880 1712-345678"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="city">City</Label>
-                  <Input
-                    id="city"
-                    value={formData.city}
-                    onChange={(e) => handleChange("city", e.target.value)}
-                    placeholder="City"
-                  />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="address" className="flex items-center gap-2">
-                  <MapPin className="h-4 w-4 text-muted-foreground" />
-                  Address
-                </Label>
-                <Textarea
-                  id="address"
-                  value={formData.address}
-                  onChange={(e) => handleChange("address", e.target.value)}
-                  placeholder="123 Medical Tower, Area"
-                  rows={2}
-                />
-              </div>
-
-              <div className="flex justify-end gap-4 pt-6 border-t">
-                <Button variant="outline" onClick={handleCancel}>
-                  Cancel
-                </Button>
-                <Button onClick={handleAdd} disabled={saving}>
-                  {saving ? "Saving..." : editMode ? "Update Doctor" : "Create Doctor"}
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
+  // The add/edit form is a modal kept in the address (?form=new / ?form=edit&id=...), so a refresh keeps it open.
+  const route = useRoutedForm({
+    key: "doctor",
+    isOpen: showAddForm,
+    items: loading ? null : doctors,
+    getId: (row: Doctor) => row.id,
+    onOpenNew: () => {
+      resetForm();
+      setShowAddForm(true);
+    },
+    onOpenEdit: handleEdit,
+    onClose: resetForm,
+    values: formData,
+    setValues: setFormData,
+  });
 
   // Show list view
   return (
@@ -464,13 +341,131 @@ export default function Doctor() {
         searchPlaceholder="Search doctors..."
         searchFields={["name", "code", "specialization", "registrationNumber", "email", "city"]}
         itemsPerPage={10}
-        onAdd={() => setShowAddForm(true)}
-        onEdit={handleEdit}
+        onAdd={route.openNew}
+        onEdit={route.openEdit}
         onDelete={handleDelete}
         emptyMessage={loading ? "Loading doctors..." : "No doctors found"}
         showCode={true}
         codeKey="code"
       />
+      <FormDialog
+        open={showAddForm}
+        onClose={route.close}
+        onSubmit={handleAdd}
+        icon={User}
+        title={editMode ? "Edit Doctor" : "Add New Doctor"}
+        description={editMode ? "Update doctor information" : "Create a new doctor profile"}
+        submitLabel={editMode ? "Update Doctor" : "Create Doctor"}
+        busy={saving}
+        wide
+      >
+        <div className="space-y-4">
+          {/* Code Field - Auto-generated */}
+          <div className={fieldWrapClass}>
+            <Label className={labelClass} htmlFor="code">Doctor Code {requiredMark}</Label>
+            <Input
+              id="code"
+              value={editMode && selectedDoctor?.code ? selectedDoctor.code : newDoctorCode}
+              disabled
+              className={cn(fieldClass, "font-mono")}
+              placeholder="Auto-generated"
+            />
+            <p className="text-[11px] text-[#64748B]">Auto-generated code (cannot be changed)</p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className={fieldWrapClass}>
+              <Label className={labelClass} htmlFor="name">Doctor Name {requiredMark}</Label>
+              <Input
+                id="name"
+                value={formData.name}
+                onChange={(e) => handleChange("name", e.target.value)}
+                placeholder="Dr. Full Name"
+                className={fieldClass}
+              />
+            </div>
+            <div className={fieldWrapClass}>
+              <Label className={labelClass} htmlFor="specialization">Specialization {requiredMark}</Label>
+              <Input
+                id="specialization"
+                value={formData.specialization}
+                onChange={(e) => handleChange("specialization", e.target.value)}
+                placeholder="Cardiology, Pediatrics, etc."
+                className={fieldClass}
+              />
+            </div>
+            <div className={fieldWrapClass}>
+              <Label className={labelClass} htmlFor="registrationNumber">Registration Number {requiredMark}</Label>
+              <Input
+                id="registrationNumber"
+                value={formData.registrationNumber}
+                onChange={(e) => handleChange("registrationNumber", e.target.value)}
+                placeholder="BMDC-XXXXX"
+                className={fieldClass}
+              />
+            </div>
+            <div className={fieldWrapClass}>
+              <Label className={labelClass} htmlFor="qualification">
+                Qualification
+              </Label>
+              <Input
+                id="qualification"
+                value={formData.qualification}
+                onChange={(e) => handleChange("qualification", e.target.value)}
+                placeholder="MBBS, MD, FCPS, etc."
+                className={fieldClass}
+              />
+            </div>
+            <div className={fieldWrapClass}>
+              <Label className={labelClass} htmlFor="email">
+                Email {requiredMark}</Label>
+              <Input
+                id="email"
+                type="email"
+                value={formData.email}
+                onChange={(e) => handleChange("email", e.target.value)}
+                placeholder="doctor@example.com"
+                className={fieldClass}
+              />
+            </div>
+            <div className={fieldWrapClass}>
+              <Label className={labelClass} htmlFor="phone">
+                Phone {requiredMark}</Label>
+              <Input
+                id="phone"
+                type="tel"
+                value={formData.phone}
+                onChange={(e) => handleChange("phone", e.target.value)}
+                placeholder="+880 1712-345678"
+                className={fieldClass}
+              />
+            </div>
+            <div className={fieldWrapClass}>
+              <Label className={labelClass} htmlFor="city">City</Label>
+              <Input
+                id="city"
+                value={formData.city}
+                onChange={(e) => handleChange("city", e.target.value)}
+                placeholder="City"
+                className={fieldClass}
+              />
+            </div>
+          </div>
+          <div className={fieldWrapClass}>
+            <Label className={labelClass} htmlFor="address">
+              Address
+            </Label>
+            <Textarea
+              id="address"
+              value={formData.address}
+              onChange={(e) => handleChange("address", e.target.value)}
+              placeholder="123 Medical Tower, Area"
+              rows={2}
+                className={cn(fieldClass, "h-auto")}
+              />
+          </div>
+        </div>
+      </FormDialog>
     </div>
   );
 }
