@@ -79,6 +79,11 @@ Each test is a **card**. Work top to bottom: later cards use the memos made by e
    - Location: **While using the app**.
    - Camera: **Allow**.
 
+**Or run the app from VS Code with the phone on a USB cable** (no Wi-Fi or firewall needed):
+1. Turn on USB debugging on the phone and plug it in; allow the PC when asked.
+2. In VS Code: **Run and Debug** → choose **LogiCollect Pro: phone by USB → test site** → Start. It forwards the phone's port 9091 through the cable (`adb reverse tcp:9091 tcp:9091`) and starts the app pointed at it.
+3. If you start it another way, use `flutter run --dart-define=API_BASE_URL=http://127.0.0.1:9091/api` after the `adb reverse` command. Without the address the app calls the emulator default and times out. After unplugging the cable, run `adb reverse` again.
+
 ### 1.5 The people
 | Role | Signs in with | Uses | Can do |
 |---|---|---|---|
