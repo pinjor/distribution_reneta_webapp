@@ -235,6 +235,7 @@ The v1 work now lives on `arif-v2`: the manager's `new-version` design plus the 
 - [x] Empty lists say what to do next; Route Wise says why Print/Assign are disabled; in-screen navigation buttons removed.
 - [x] Money: one `formatTaka()` (`src/lib/format.ts`, "Tk 1,23,456.50") replaces the `৳` sign, which the app font cannot draw.
 - [x] Owner request (2026-12-10): no title card. The page title and purpose are in the top bar; the legacy cyan tokens (`--brand-*`, `--primary`, `--accent`, `BRAND`) now use the navy family of the card style (#0C4CA1 / #08357A / #E7EEF8 / #D5E1F2), so no cyan remains. Sidebar 16.5rem. Pages no longer add their own padding on top of the layout padding.
+- [x] Heavy test data (2026-12-10, owner request): `scripts/staging-activity.mjs` adds activity on top of `staging-data.mjs` through the real API only (30 products, 50 customers, 6 routes, 6 delivery persons; factory receipts; ~330 orders in every stage from new to reconciled, app field reports, partial/postponed with returns, cash collected, deposits approved and pending; samples/gifts, exports and depot transfers in every status; adjustments; trips and expenses; targets; live positions). Stock and money consistency checks stay clean. Backup before loading: `../staging/backups/before-seed-20261210-0930.dump`.
 
 ## Phase F: User testing and fixes
 ## Phase G: Go-live (when hosting is decided)
