@@ -31,7 +31,7 @@ export function AppSidebar() {
   const menuItems = filterSidebarMenu(SIDEBAR_MENU, permissions);
   const [openMenus, setOpenMenus] = useState<Record<string, boolean>>({});
 
-  // Auto-open parent menu if child is active
+  // Open the group of the page being shown; groups the user has open stay open (no closing and re-opening on every page change).
   useEffect(() => {
     const newOpenMenus: Record<string, boolean> = {};
     menuItems.forEach((item) => {
@@ -50,7 +50,7 @@ export function AppSidebar() {
         }
       }
     });
-    setOpenMenus(newOpenMenus);
+    setOpenMenus((prev) => ({ ...prev, ...newOpenMenus }));
   }, [location.pathname, permissions]);
 
   const toggleMenu = (title: string) => {

@@ -1,6 +1,7 @@
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { MotionConfig } from "framer-motion";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createBrowserRouter, createRoutesFromElements, RouterProvider, Route, Navigate } from "react-router-dom";
 import { MainLayout, PrintLayout } from "./components/layout/MainLayout";
@@ -188,7 +189,10 @@ const App = () => (
         <TooltipProvider>
           <Toaster />
           <Sonner />
-          <RouterProvider router={router} />
+          {/* No sliding or scaling animations: pages and cards appear in place, so screens do not jump. */}
+          <MotionConfig reducedMotion="always">
+            <RouterProvider router={router} />
+          </MotionConfig>
         </TooltipProvider>
       </ThemeProvider>
     </AuthProvider>

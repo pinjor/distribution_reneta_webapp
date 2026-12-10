@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AppSidebar } from "./AppSidebar";
 import { AppHeader } from "./AppHeader";
@@ -40,6 +40,13 @@ export function PrintLayout({ children }: MainLayoutProps) {
 export function MainLayout({ children }: MainLayoutProps) {
   const { isAuthenticated, isLoading } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  // A new page starts at the top, not at the previous page's scroll position.
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [pathname]);
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -65,7 +72,7 @@ export function MainLayout({ children }: MainLayoutProps) {
       <AppSidebar />
       <SidebarInset className="h-svh min-h-0 min-w-0 overflow-hidden">
         <AppHeader />
-        <div className="relative flex-1 p-6 overflow-auto bg-gradient-to-br from-background via-brand-tile-from/20 to-background print:p-0 print:bg-white">
+        <div ref={scrollRef} className="relative flex-1 p-6 overflow-auto bg-gradient-to-br from-background via-brand-tile-from/20 to-background print:p-0 print:bg-white">
           <div className="pointer-events-none absolute inset-0 overflow-hidden print:hidden">
             <div className="absolute -top-24 right-0 h-64 w-64 rounded-full bg-brand-from/5 blur-3xl" />
             <div className="absolute bottom-0 left-1/4 h-48 w-48 rounded-full bg-brand-tile-to/30 blur-3xl" />
