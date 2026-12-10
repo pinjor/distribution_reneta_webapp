@@ -49,7 +49,7 @@ Each test is a **card**. Work top to bottom: later cards use the memos made by e
 | Item | Where |
 |---|---|
 | Docker Desktop, running | The Windows tray icon says "Engine running" |
-| Staging web app | http://localhost:9091 on this PC; http://192.168.68.110:9091 from the phone or another PC on the same Wi-Fi |
+| Staging web app | http://localhost:9091 on this PC; http://192.168.68.117:9091 from the phone or another PC on the same Wi-Fi |
 | Accounts and passwords | `C:\project\distribution_reneta\staging\ACCOUNTS.md` |
 | Delivery app | `C:\project\distribution_reneta\staging\LogiCollectPro-staging-v2.apk` (the older `LogiCollectPro-staging.apk` no longer connects) |
 | Android phone on the same Wi-Fi | A real phone is best (GPS and camera) |
@@ -68,9 +68,9 @@ Each test is a **card**. Work top to bottom: later cards use the memos made by e
    ```powershell
    netsh advfirewall firewall add rule name="Renata staging 9091" dir=in action=allow protocol=TCP localport=9091
    ```
-2. On the phone's browser, open `http://192.168.68.110:9091`. The sign-in page must appear.
+2. On the phone's browser, open `http://192.168.68.117:9091`. The sign-in page must appear.
    - If it does not, check that both devices are on the same Wi-Fi (not a guest network).
-   - Run `ipconfig` on the PC. If the Wi-Fi IPv4 address is no longer 192.168.68.110, the APK must be rebuilt for the new address; ask the developer.
+   - Run `ipconfig` on the PC. If the Wi-Fi IPv4 address is no longer 192.168.68.117, the APK must be rebuilt for the new address; ask the developer.
 
 ### 1.4 Install the app
 1. Copy the APK to the phone (USB, Google Drive or WhatsApp to yourself) and open it.
@@ -1189,7 +1189,8 @@ Error id: <if the screen says "Something went wrong on the server", copy the id>
 | Problem | What to do |
 |---|---|
 | http://localhost:9091 doesn't open | Start Docker Desktop, then run the `up -d` command in 1.2. |
-| The phone can't connect | Same Wi-Fi? Firewall rule (1.3)? Check `ipconfig`: if the IP is not 192.168.68.110, the APK needs a rebuild. |
+| The phone can't connect | Same Wi-Fi? Firewall rule (1.3)? Check `ipconfig`: if the IP is not 192.168.68.117, the APK needs a rebuild. |
+| The app says "The server is taking too long" | The PC's Wi-Fi address has probably changed (the router gives a new one now and then). On the PC run `ipconfig`: if the Wi-Fi IPv4 address is not 192.168.68.117, ask the developer for an APK built for the new address. Then open http://<that address>:9091 in the phone's browser: if it does not load, add the firewall rule in 1.3. |
 | "502 Bad Gateway" after a reset or restart | The API is starting. Wait 30 seconds and reload. |
 | A customer or product is missing from a picker | Type part of the name; pickers search the server. Check you are a **Dhaka** user. |
 | The **Record Deposit** button is missing or disabled | Cash can be deposited only after the depot approves the delivery (E2). |
