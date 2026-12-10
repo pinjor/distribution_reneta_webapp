@@ -351,17 +351,17 @@ Oral Saline has only 5 in stock. Two orders of 5 each can't both get it.
 |---|---|
 | **Who** | Dhaka manager (or Transport), Window 1 |
 | **Where** | Orders → **3. Print Memos & Assign** |
-| **Do** | Filter **route DHK-01**. Tick the 3 memos (Jononi, Shapla, Popular), then **Print** (Memo & Packing list). |
+| **Do** | Filter **route DHK-01**. Tick the 3 memos (Jononi, Shapla, Popular). The top bar says "3 memos ticked" with the total. Click **Print 3**. |
 | **Expect** | A PDF opens. Each memo shows its number, customer, lines and total: Jononi Tk 120.00 with Rolac free 2 at Tk 0; Shapla Tk 126.00; Popular Tk 195.00. The packing list adds up the quantities, with Rolac as 12. |
-| **Also check** | The memos now show **Memo Printed**. |
+| **Also check** | The memos now show **Ready to load** and stay ticked. The **To print** tile went down by 3 and **Ready to load** up by 3. With the 3 still ticked, the Print button now says **Reprint 3** (a fresh copy if the paper is lost). |
 | **Result** | ☐ Pass ☐ Fail |
 
 #### C2 · Assign Rahim and a van
 | | |
 |---|---|
 | **Who** | Dhaka manager, Window 1 |
-| **Do** | Keep the 3 memos ticked. **Delivery person (DA)**: Rahim. **Assign vehicle**: VH-DHK-1. Click **Assign**. |
-| **Expect** | A **loading number** like `20261208-0001`. The memos show **Assigned**. **Write the loading number down.** |
+| **Do** | Keep the 3 memos ticked. **Delivery person**: Rahim. **Van**: VH-DHK-1. Click **Create loading (3)**, check the summary (3 memos, total, Rahim, VH-DHK-1), then **Create loading**. |
+| **Expect** | A message "Loading 20261208-0001 created" (your number differs) with an **Open** button. The 3 memos leave the list and **Loaded today** goes up by 3. **Write the loading number down.** |
 | **Also check** | **4. Approve Deliveries:** a loading group with Rahim, VH-DHK-1 and the 3 memos. **Rahim's app:** after a pull-to-refresh, the 3 memos appear (checked in D2). |
 | **Result** | ☐ Pass ☐ Fail |
 
@@ -377,8 +377,9 @@ Oral Saline has only 5 in stock. Two orders of 5 each can't both get it.
 | | |
 |---|---|
 | **Who** | Order entry, then the manager |
-| **Do** | Order entry: a new order for **Moon Pharmacy**, DHK-02, Fexo qty 5. Manager: validate it, then on 3. Print Memos & Assign (DHK-02) tick it **without printing** and click Assign. |
-| **Expect** | Refused with a message that the memo must be printed first. Leave this memo; it is not used again. |
+| **Do** | Order entry: a new order for **Moon Pharmacy**, DHK-02, Fexo qty 5. Manager: validate it, then on 3. Print Memos & Assign (DHK-02) tick it **without printing**, and choose a delivery person and van. |
+| **Expect** | **Create loading** stays greyed out and the line under it says "Print the 1 unprinted memo first". Leave this memo; it is not used again. |
+| **Also check** | Log in as **order entry** and open 3. Print Memos & Assign: a note says printing and loadings are done by the transport desk or a depot manager, and there are no Print or Create loading buttons. |
 | **Result** | ☐ Pass ☐ Fail |
 
 ---
@@ -1097,7 +1098,7 @@ Switch to **data set B** first ([Part 12](#part-12-switch-data-sets-reset)). The
 |---|---|
 | **Who** | Dhaka manager (data set A gives more empty lists) |
 | **Where** | Transfers & Samples → Samples & Gifts; Orders → 3. Print Memos & Assign |
-| **Expect** | An empty list says what to do next (and Samples & Gifts offers **New Sample Gift**). On Print Memos & Assign, with nothing ticked, a line says why Print and Assign are greyed out. |
+| **Expect** | An empty list says what to do next (and Samples & Gifts offers **New Sample Gift**). On Print Memos & Assign, with nothing ticked, a line says what to do; hovering a greyed-out button says why. |
 | **Result** | ☐ Pass ☐ Fail |
 
 #### U5 · Money, dark mode, small screens

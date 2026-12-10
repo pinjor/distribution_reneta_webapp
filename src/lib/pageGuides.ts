@@ -56,9 +56,9 @@ export const PAGE_GUIDES: Record<string, PageGuideEntry> = {
   },
   "/orders/route-wise": {
     steps: [
-      "Validated memos are grouped by route. Tick the memos for one van.",
-      "Print the memos and the packing list for the warehouse.",
-      "Choose the delivery person and vehicle, then Assign: this makes a loading number.",
+      "Validated memos are grouped by route. Tick the memos for one van (tick a route to take all of it).",
+      "Print the new memos and the packing list for the warehouse. Postponed memos (Re-attempt) keep their memo.",
+      "Choose the delivery person and the van, then Create loading: this makes a loading number.",
     ],
     next: { label: "4. Approve Deliveries", path: "/orders/assigned" },
     emptyHint: "Nothing to print. Validate orders first in 2. Review & Validate.",

@@ -757,6 +757,7 @@ class RouteWiseOrderStats(BaseModel):
     pending_print: int
     loaded: int
     postponed: int
+    loaded_today: int = 0  # memos put on a loading today (the business day)
 
 
 class RouteWiseOrderResponse(BaseModel):
@@ -769,6 +770,8 @@ class RouteWiseOrderResponse(BaseModel):
 class RouteWisePrintRequest(BaseModel):
     order_ids: List[int]
     route_code: Optional[str] = None
+    # A fresh copy of memos already printed (lost or damaged paper). Not for postponed memos.
+    reprint: bool = False
 
 
 class RouteWiseValidateRequest(BaseModel):

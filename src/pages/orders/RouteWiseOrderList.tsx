@@ -2,31 +2,43 @@ import React, { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
+import { ToastAction } from "@/components/ui/toast";
 import { api, apiEndpoints } from "@/lib/api";
 import { netUnitPrice } from "@/lib/pricing";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Ban,
-  CheckCircle2,
   ChevronDown,
   ChevronRight,
-  Clock,
+  ChevronsDownUp,
+  ChevronsUpDown,
   FileBarChart,
   FileText,
+  Info,
   Loader2,
   MapPinned,
   Package,
   Printer,
-  Pause,
+  RotateCcw,
   Search,
   Truck,
   UserRound,
+  X,
 } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import {
   FilterSelect,
@@ -42,6 +54,7 @@ import { formatTaka } from "@/lib/format";
 import { pickPeople, pickVehicles } from "@/lib/pickers";
 import { CardListSkeleton } from "@/components/ui/loading-skeletons";
 import { CancelOrdersDialog } from "@/components/orders/CancelOrdersDialog";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface RouteWiseOrderItem {
   id: number;
@@ -72,13 +85,10 @@ interface Employee {
   employee_id: string;
   first_name: string;
   last_name?: string | null;
-  email?: string | null;
-  phone?: string | null;
-  department?: string | null;
-  designation?: string | null;
   is_active?: boolean;
   is_blocked?: boolean;
   role?: string | null;
+  designation?: string | null;
   depot_id?: number | null;
 }
 
@@ -99,6 +109,7 @@ interface RouteStats {
   pending_print: number;
   loaded: number;
   postponed: number;
+  loaded_today?: number;
 }
 
 interface RouteWiseData {
@@ -108,21 +119,25 @@ interface RouteWiseData {
   items: RouteWiseOrderItem[];
 }
 
+/** Where a memo stands on this screen. */
+type MemoState = "to_print" | "ready" | "reattempt";
+
 interface OrderSummary {
   orderId: number;
   orderNumber: string;
-  memoNumber: string | null;  // 8-digit numeric memo/invoice number
+  memoNumber: string | null;
   customerName: string;
   customerCode: string;
   psoName: string;
   psoCode: string;
+  routeCode: string;
+  routeName: string;
   totalAmount: number;
   totalDiscount: number;
-  totalItems: number;
-  validated: boolean;
+  totalQty: number;
   printed: boolean;
   postponed: boolean;
-  loaded: boolean;
+  state: MemoState;
   items: RouteWiseOrderItem[];
 }
 
@@ -130,22 +145,58 @@ interface RouteCard {
   routeCode: string;
   routeName: string;
   totalAmount: number;
-  status: string;
-  validatedCount: number;
-  totalOrderCount: number;
   orders: OrderSummary[];
 }
+
+/** Postponed memos already have their paper memo and only need a new loading; others must be printed first. */
+const memoState = (printed: boolean, postponed: boolean): MemoState =>
+  postponed ? "reattempt" : printed ? "ready" : "to_print";
+
+const STATE_LABEL: Record<MemoState, string> = {
+  to_print: "To print",
+  ready: "Ready to load",
+  reattempt: "Re-attempt",
+};
+
+const STATE_CHIP: Record<MemoState, string> = {
+  to_print: "bg-[#EAF2FC] text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]",
+  ready: "bg-[#CCFBF1] text-[#0F766E] dark:bg-[#042F2E] dark:text-[#5EEAD4]",
+  reattempt: "bg-[#FEE2E2] text-[#B91C1C] dark:bg-[#450A0A] dark:text-[#FCA5A5]",
+};
+
+const STATE_HINT: Record<MemoState, string> = {
+  to_print: "Validated. Print the memo before it can go on a loading.",
+  ready: "Memo printed. Put it on a loading (delivery person and van).",
+  reattempt: "Delivery was postponed. It keeps its printed memo; put it on a new loading.",
+};
+
+const toNumber = (value: unknown): number => {
+  const n = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(n) ? n : 0;
+};
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+const NO_PRINT_REASON = "Only the transport desk or a depot manager can print memos";
+const NO_ASSIGN_REASON = "Only the transport desk or a depot manager can create loadings";
+const NO_CANCEL_REASON = "Only the transport desk or a depot manager can cancel memos";
 
 export default function RouteWiseOrderList() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  
+  const navigate = useNavigate();
+  const { hasPermission } = useAuth();
+  const canPrint = hasPermission("orders.print");
+  const canAssign = hasPermission("orders.assign");
+  const canCancel = hasPermission("orders.status");
+
   useEffect(() => {
     document.title = "Print Memos & Assign | Renata";
   }, []);
 
   const [selectedOrders, setSelectedOrders] = useState<number[]>([]);
   const [showCancelDialog, setShowCancelDialog] = useState(false);
+  const [showAssignConfirm, setShowAssignConfirm] = useState(false);
   const [expandedOrders, setExpandedOrders] = useState<Record<number, boolean>>({});
   const [expandedRoutes, setExpandedRoutes] = useState<Record<string, boolean>>({});
   const [selectedEmployee, setSelectedEmployee] = useState<string>("");
@@ -154,9 +205,8 @@ export default function RouteWiseOrderList() {
   const [assigning, setAssigning] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [routeFilter, setRouteFilter] = useState<string>("all");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<MemoState | "all">("all");
 
-  // Load employees
   const { data: employeesData, isLoading: employeesLoading } = useQuery({
     queryKey: ['employees'],
     queryFn: apiEndpoints.employees.getAll,
@@ -168,743 +218,625 @@ export default function RouteWiseOrderList() {
     queryFn: apiEndpoints.routes.getAll,
   });
 
-  // Load vehicles
   const { data: vehiclesData, isLoading: vehiclesLoading } = useQuery({
     queryKey: ['vehicles'],
     queryFn: apiEndpoints.vehicles.getAll,
   });
 
-  // Load all route-wise orders
   const { data: allRouteData, isLoading: ordersLoading, refetch: refetchOrders } = useQuery({
     queryKey: ['route-wise-orders-all'],
-    queryFn: async () => {
-      return await apiEndpoints.orders.getAllRouteWise();
-    },
+    queryFn: async () => apiEndpoints.orders.getAllRouteWise(),
   });
 
-  // Handle API response format - could be direct array or wrapped in data property
-  const employees: Employee[] = Array.isArray(employeesData) 
-    ? employeesData 
-    : (employeesData?.data || []);
-  const allVehicles: Vehicle[] = Array.isArray(vehiclesData)
-    ? vehiclesData
-    : (vehiclesData?.data || []);
-  
-  // Filter active vehicles only
-  const routeWiseData: RouteWiseData[] = (allRouteData || []).map((data: any) => ({
-    route_code: data.route_code || "",
-    route_name: data.route_name || "",
-    stats: data.stats,
-    items: data.items || [],
-  }));
+  const employees: Employee[] = Array.isArray(employeesData) ? employeesData : (employeesData?.data || []);
+  const allVehicles: Vehicle[] = Array.isArray(vehiclesData) ? vehiclesData : (vehiclesData?.data || []);
 
-  // Get unique routes for filter
-  const uniqueRoutes = useMemo(() => {
-    const routes = new Set<string>();
-    routeWiseData.forEach((data) => {
-      if (data.route_code) {
-        routes.add(data.route_code);
-      }
-    });
-    return Array.from(routes).sort();
-  }, [routeWiseData]);
+  const routeWiseData: RouteWiseData[] = useMemo(
+    () =>
+      (allRouteData || []).map((data: any) => ({
+        route_code: data.route_code || "",
+        route_name: data.route_name || "",
+        stats: data.stats,
+        items: data.items || [],
+      })),
+    [allRouteData],
+  );
 
-  // Group items by route and then by order
+  // Memos grouped by route; routes with nothing waiting are left out.
   const routeCards = useMemo(() => {
-    const routeMap: Record<string, RouteCard> = {};
-    
+    const cards: RouteCard[] = [];
     routeWiseData.forEach((routeData) => {
       if (!routeData.route_code) return;
-      
       const routeCode = routeData.route_code;
       const routeName = routeData.route_name || routeCode;
-      
-      if (!routeMap[routeCode]) {
-        routeMap[routeCode] = {
-          routeCode,
-          routeName,
-          totalAmount: 0,
-          status: "Active",
-          validatedCount: 0,
-          totalOrderCount: 0,
-          orders: [],
-        };
-      }
-      
-      // Group items by order_id
       const orderMap: Record<number, OrderSummary> = {};
-      
       routeData.items.forEach((item) => {
-        const orderId = item.order_id;
-        
-        if (!orderMap[orderId]) {
-          orderMap[orderId] = {
-            orderId,
-            orderNumber: item.order_number || `order-${orderId}`,
+        const order =
+          orderMap[item.order_id] ||
+          (orderMap[item.order_id] = {
+            orderId: item.order_id,
+            orderNumber: item.order_number || `order-${item.order_id}`,
             memoNumber: item.memo_number || null,
             customerName: item.customer_name || "—",
-            customerCode: item.customer_code || "—",
+            customerCode: item.customer_code || "",
             psoName: item.pso_name || "—",
-            psoCode: item.pso_code || "—",
+            psoCode: item.pso_code || "",
+            routeCode,
+            routeName,
             totalAmount: 0,
             totalDiscount: 0,
-            totalItems: 0,
-            validated: item.validated,
-            printed: item.printed,
-            postponed: item.postponed || false,
-            loaded: item.loaded,
+            totalQty: 0,
+            printed: Boolean(item.printed),
+            postponed: Boolean(item.postponed),
+            state: memoState(Boolean(item.printed), Boolean(item.postponed)),
             items: [],
-          };
-        }
-        
-        orderMap[orderId].items.push(item);
-        const itemTotalPrice = Number(item.total_price) || 0;
-        const itemUnitPrice = Number(item.unit_price) || 0;
-        const itemDiscountPercent = Number(item.discount_percent) || 0;
-        const itemTotalQty = Number(item.total_quantity) || 0;
-        
-        orderMap[orderId].totalAmount += itemTotalPrice;
-        orderMap[orderId].totalDiscount += itemUnitPrice * itemDiscountPercent / 100 * itemTotalQty;
-        orderMap[orderId].totalItems += itemTotalQty;
-        orderMap[orderId].validated = item.validated;
-        orderMap[orderId].printed = item.printed;
-        orderMap[orderId].postponed = item.postponed || false;
-        orderMap[orderId].loaded = item.loaded;
+          });
+        order.items.push(item);
+        const unitPrice = toNumber(item.unit_price);
+        const discount = toNumber(item.discount_percent);
+        const qty = toNumber(item.total_quantity);
+        order.totalAmount += toNumber(item.total_price);
+        order.totalDiscount += (unitPrice * discount) / 100 * qty;
+        order.totalQty += qty;
       });
-      
-      const orders = Object.values(orderMap);
-      // Sort orders by orderId descending (most recent first - last in, first show)
-      orders.sort((a, b) => b.orderId - a.orderId);
-      
-      const validatedCount = orders.filter(o => o.validated).length;
-      const totalAmount = orders.reduce((sum, o) => sum + o.totalAmount, 0);
-      
-      routeMap[routeCode].orders = orders;
-      routeMap[routeCode].validatedCount = routeData.stats?.validated || validatedCount;
-      routeMap[routeCode].totalOrderCount = routeData.stats?.total_order || orders.length; // Use backend stats which includes pending + validated
-      routeMap[routeCode].totalAmount = totalAmount;
+      const orders = Object.values(orderMap).sort((a, b) => b.orderId - a.orderId);
+      if (orders.length === 0) return;
+      cards.push({
+        routeCode,
+        routeName,
+        totalAmount: orders.reduce((sum, o) => sum + o.totalAmount, 0),
+        orders,
+      });
     });
-    
-    return Object.values(routeMap).sort((a, b) => a.routeCode.localeCompare(b.routeCode));
+    return cards.sort((a, b) => a.routeCode.localeCompare(b.routeCode));
   }, [routeWiseData]);
+
+  const orderGroups = useMemo(() => routeCards.flatMap((route) => route.orders), [routeCards]);
+
+  // Ticks of memos that have left this screen (assigned, cancelled, by someone else too) are dropped.
+  useEffect(() => {
+    const ids = new Set(orderGroups.map((o) => o.orderId));
+    setSelectedOrders((prev) => (prev.every((id) => ids.has(id)) ? prev : prev.filter((id) => ids.has(id))));
+  }, [orderGroups]);
+
+  const counts = useMemo(() => {
+    const c = { all: orderGroups.length, to_print: 0, ready: 0, reattempt: 0 };
+    orderGroups.forEach((o) => {
+      c[o.state] += 1;
+    });
+    return c;
+  }, [orderGroups]);
+  const loadedToday = routeWiseData.reduce((sum, r) => sum + (r.stats?.loaded_today || 0), 0);
+
+  const matchesSearch = (order: OrderSummary, term: string) =>
+    [order.memoNumber, order.orderNumber, order.customerName, order.customerCode, order.psoName, order.routeCode, order.routeName]
+      .some((value) => (value || "").toLowerCase().includes(term));
+
+  const filteredRouteCards = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
+    return routeCards
+      .filter((route) => routeFilter === "all" || route.routeCode === routeFilter)
+      .map((route) => ({
+        ...route,
+        orders: route.orders.filter(
+          (order) => (statusFilter === "all" || order.state === statusFilter) && (!term || matchesSearch(order, term)),
+        ),
+      }))
+      .filter((route) => route.orders.length > 0);
+  }, [routeCards, routeFilter, statusFilter, searchTerm]);
+
+  const visibleOrderIds = useMemo(
+    () => filteredRouteCards.flatMap((route) => route.orders.map((o) => o.orderId)),
+    [filteredRouteCards],
+  );
+  const filtersActive = routeFilter !== "all" || statusFilter !== "all" || searchTerm.trim() !== "";
+  // A few routes, or a narrowed list, open by themselves; otherwise the user opens the route they work on.
+  const autoExpand = filtersActive || filteredRouteCards.length <= 2;
+  const isRouteExpanded = (code: string) => expandedRoutes[code] ?? autoExpand;
+  const allExpanded = filteredRouteCards.length > 0 && filteredRouteCards.every((r) => isRouteExpanded(r.routeCode));
+
+  // What is ticked (across all routes, also those hidden by a filter)
+  const selected = useMemo(
+    () => orderGroups.filter((o) => selectedOrders.includes(o.orderId)),
+    [orderGroups, selectedOrders],
+  );
+  const selToPrint = selected.filter((o) => o.state === "to_print");
+  const selReady = selected.filter((o) => o.state === "ready");
+  const selReattempt = selected.filter((o) => o.state === "reattempt");
+  const selAmount = selected.reduce((sum, o) => sum + o.totalAmount, 0);
+  const selRoutes = [...new Set(selected.map((o) => o.routeCode))];
+  const hiddenTicked = selected.filter((o) => !visibleOrderIds.includes(o.orderId)).length;
 
   // Delivery persons and vans of the depot of the ticked memos (all depots while nothing, or memos of several depots, are ticked).
   const routeDepot = new Map<string, number | null>(
     (Array.isArray(routesData) ? routesData : routesData?.items || []).map((r: any) => [String(r.code || r.route_id), r.depot_id ?? null]),
   );
-  const tickedDepots = new Set(
-    routeCards.flatMap((route) => (route.orders.some((o) => selectedOrders.includes(o.orderId)) ? [routeDepot.get(route.routeCode) ?? null] : [])),
-  );
+  const tickedDepots = new Set(selRoutes.map((code) => routeDepot.get(code) ?? null));
   const assignDepotId = tickedDepots.size === 1 ? [...tickedDepots][0] : null;
   const deliveryPersons = pickPeople(employees, "delivery", assignDepotId, selectedEmployee);
   const vehicles: Vehicle[] = pickVehicles(allVehicles, assignDepotId, selectedVehicle);
 
-  // Flatten route cards to order groups for filtering
-  const orderGroups = useMemo(() => {
-    const allOrders: OrderSummary[] = [];
-    routeCards.forEach((route) => {
-      allOrders.push(...route.orders.map(order => ({ ...order, routeCode: route.routeCode })));
-    });
-    return allOrders;
-  }, [routeCards]);
+  // A choice that no longer fits the ticked memos' depot is cleared.
+  useEffect(() => {
+    if (assignDepotId == null) return;
+    const person = employees.find((e) => String(e.id) === selectedEmployee);
+    if (person && person.depot_id != null && person.depot_id !== assignDepotId) setSelectedEmployee("");
+    const van = allVehicles.find((v) => String(v.id) === selectedVehicle);
+    if (van && van.depot_id != null && van.depot_id !== assignDepotId) setSelectedVehicle("");
+  }, [assignDepotId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Filter orders
-  const filteredOrders = useMemo(() => {
-    let filtered = orderGroups;
-    
-    // Filter by route
-    if (routeFilter !== "all") {
-      filtered = filtered.filter((order: any) => order.routeCode === routeFilter);
-    }
-    
-    // Filter by status
-    if (statusFilter !== "all") {
-      filtered = filtered.filter((order) => {
-        switch (statusFilter) {
-          case "pending_print":
-            return !order.printed;
-          case "printed":
-            return order.printed;
-          case "loaded":
-            return order.loaded;
-          case "postponed":
-            return order.postponed;
-          default:
-            return true;
-        }
-      });
-    }
-    
-    // Filter by search term
-    if (searchTerm) {
-      const term = searchTerm.toLowerCase();
-      filtered = filtered.filter(
-        (order) =>
-          order.orderNumber.toLowerCase().includes(term) ||
-          order.customerName.toLowerCase().includes(term) ||
-          order.customerCode.toLowerCase().includes(term)
-      );
-    }
-    
-    return filtered;
-  }, [orderGroups, routeFilter, statusFilter, searchTerm]);
+  const employeeLabel = (id: string) => {
+    const e = employees.find((x) => String(x.id) === id);
+    return e ? `${e.first_name}${e.last_name ? ` ${e.last_name}` : ""} (${e.employee_id})` : "";
+  };
+  const vehicleLabel = (id: string) => {
+    const v = allVehicles.find((x) => String(x.id) === id);
+    return v ? `${v.registration_number}${v.vehicle_type || v.model ? ` (${v.vehicle_type || v.model})` : ""}` : "";
+  };
 
-  // Filter route cards based on filters
-  const filteredRouteCards = useMemo(() => {
-    let filtered = routeCards;
-    
-    // Filter by route
-    if (routeFilter !== "all") {
-      filtered = filtered.filter((route) => route.routeCode === routeFilter);
-    }
-    
-    // Filter by search term
-    if (searchTerm) {
-      const term = searchTerm.toLowerCase();
-      filtered = filtered.filter((route) => {
-        if (route.routeCode.toLowerCase().includes(term) || route.routeName.toLowerCase().includes(term)) {
-          return true;
-        }
-        return route.orders.some((order) =>
-          order.orderNumber.toLowerCase().includes(term) ||
-          order.customerName.toLowerCase().includes(term) ||
-          order.customerCode.toLowerCase().includes(term)
-        );
-      });
-    }
-    
-    // Filter orders within each route by status
-    if (statusFilter !== "all") {
-      filtered = filtered.map((route) => ({
-        ...route,
-        orders: route.orders.filter((order) => {
-          switch (statusFilter) {
-            case "pending_print":
-              return !order.printed;
-            case "printed":
-              return order.printed;
-            case "loaded":
-              return order.loaded;
-            case "postponed":
-              return order.postponed;
-            default:
-              return true;
-          }
-        }),
-      })).filter((route) => route.orders.length > 0);
-    }
-    
-    return filtered;
-  }, [routeCards, routeFilter, statusFilter, searchTerm]);
+  // Print: new memos first; when every ticked memo is printed already, a fresh copy (reprint).
+  const printMode: "print" | "reprint" | null = selToPrint.length > 0 ? "print" : selReady.length > 0 ? "reprint" : null;
+  const printTargets = printMode === "print" ? selToPrint : printMode === "reprint" ? selReady : [];
+  const printBlockReason = !canPrint
+    ? NO_PRINT_REASON
+    : selected.length === 0
+      ? "Tick the memos to print first"
+      : printMode === null
+        ? "Postponed memos keep their printed memo. Put them on a new loading."
+        : null;
 
-  const toggleExpand = (routeCode: string) => {
-    setExpandedRoutes((prev) => ({ ...prev, [routeCode]: !prev[routeCode] }));
+  const assignBlockReason = !canAssign
+    ? NO_ASSIGN_REASON
+    : selected.length === 0
+      ? "Tick the memos for one van first"
+      : selToPrint.length > 0
+        ? `Print the ${plural(selToPrint.length, "unprinted memo")} first`
+        : tickedDepots.size > 1
+          ? "The ticked memos are from different depots. One loading holds memos of one depot."
+          : !selectedEmployee
+            ? "Choose the delivery person"
+            : !selectedVehicle
+              ? "Choose the van"
+              : null;
+
+  const cancelBlockReason = !canCancel ? NO_CANCEL_REASON : selected.length === 0 ? "Tick the memos to cancel first" : null;
+
+  const busy = printing || assigning || ordersLoading;
+
+  const setTicked = (ids: number[], checked: boolean) => {
+    setSelectedOrders((prev) => (checked ? [...new Set([...prev, ...ids])] : prev.filter((id) => !ids.includes(id))));
   };
 
   const toggleOrderExpand = (orderId: number) => {
     setExpandedOrders((prev) => ({ ...prev, [orderId]: !prev[orderId] }));
   };
 
-  const handleSelectOrder = (orderId: number, checked: boolean) => {
-    setSelectedOrders((prev) => {
-      if (checked) {
-        return [...prev, orderId];
-      }
-      return prev.filter((id) => id !== orderId);
-    });
+  const setAllExpanded = (open: boolean) => {
+    setExpandedRoutes(Object.fromEntries(filteredRouteCards.map((r) => [r.routeCode, open])));
   };
 
-  const handleSelectAll = (checked: boolean, routeOrders: OrderSummary[]) => {
-    if (checked) {
-      setSelectedOrders((prev) => [...new Set([...prev, ...routeOrders.map((o) => o.orderId)])]);
-    } else {
-      setSelectedOrders((prev) => prev.filter((id) => !routeOrders.some((o) => o.orderId === id)));
-    }
-  };
-
-  const handleSelectAllFiltered = (checked: boolean) => {
-    if (checked) {
-      // Select all orders from filtered route cards
-      const allFilteredOrderIds = filteredRouteCards.flatMap((route) => 
-        route.orders.map((order) => order.orderId)
-      );
-      setSelectedOrders([...new Set(allFilteredOrderIds)]);
-    } else {
-      // Unselect all filtered orders
-      const filteredOrderIds = filteredRouteCards.flatMap((route) => 
-        route.orders.map((order) => order.orderId)
-      );
-      setSelectedOrders((prev) => prev.filter((id) => !filteredOrderIds.includes(id)));
-    }
-  };
-
-  const handleTileClick = (filterType: string) => {
-    if (filterType === "assigned") {
-      navigate("/orders/assigned");
-    } else if (filterType === "validated") {
-      // Show all orders (clear status filter since all orders here are validated)
-      setStatusFilter("all");
-      setSelectedOrders([]); // Clear selection when changing filter
-    } else {
-      // Set the status filter (including postponed)
-      setStatusFilter(filterType);
-      setSelectedOrders([]); // Clear selection when changing filter
-    }
+  const clearFilters = () => {
+    setSearchTerm("");
+    setRouteFilter("all");
+    setStatusFilter("all");
   };
 
   const handlePrint = async () => {
-    if (selectedOrders.length === 0) {
-      toast({
-        title: "No orders selected",
-        description: "Please select at least one order to print.",
-        variant: "destructive",
-      });
-      return;
-    }
-
+    if (printBlockReason || printTargets.length === 0) return;
+    const reprint = printMode === "reprint";
+    const byRoute: Record<string, number[]> = {};
+    printTargets.forEach((order) => {
+      (byRoute[order.routeCode] ||= []).push(order.orderId);
+    });
+    setPrinting(true);
+    let done = 0;
+    const failed: string[] = [];
     try {
-      setPrinting(true);
-      // Filter to only pending print orders (not already printed and not postponed)
-      const pendingPrintOrders = filteredOrders.filter((order: any) => 
-        selectedOrders.includes(order.orderId) && !order.printed && !order.postponed
-      );
-
-      // Check for postponed orders
-      const postponedOrders = filteredOrders.filter((order: any) => 
-        selectedOrders.includes(order.orderId) && order.postponed
-      );
-
-      if (postponedOrders.length > 0) {
-        toast({
-          title: "Cannot print postponed orders",
-          description: `${postponedOrders.length} selected order(s) are postponed and cannot be printed.`,
-          variant: "destructive",
-        });
-        setPrinting(false);
-        return;
-      }
-
-      if (pendingPrintOrders.length === 0) {
-        toast({
-          title: "No pending orders to print",
-          description: "All selected orders are already printed.",
-          variant: "destructive",
-        });
-        setPrinting(false);
-        return;
-      }
-
-      // Group pending print orders by route
-      const ordersByRoute: Record<string, number[]> = {};
-      pendingPrintOrders.forEach((order: any) => {
-        const route = order.routeCode;
-        if (!ordersByRoute[route]) {
-          ordersByRoute[route] = [];
-        }
-        ordersByRoute[route].push(order.orderId);
-      });
-
-      // Print for each route (generate and download PDF) - only pending print orders
-      for (const [routeCode, orderIds] of Object.entries(ordersByRoute)) {
+      for (const [routeCode, orderIds] of Object.entries(byRoute)) {
         try {
           await api.download(
             `/orders/route-wise/print`,
-            `Packing_Report_${routeCode}_${localDateString()}.pdf`,
-            { method: 'POST', body: { order_ids: orderIds, route_code: routeCode } },
+            `${reprint ? "Reprint" : "Packing_Report"}_${routeCode}_${localDateString()}.pdf`,
+            { method: 'POST', body: { order_ids: orderIds, route_code: routeCode, reprint } },
           );
+          done += orderIds.length;
         } catch (error: any) {
-          console.error(`Error generating PDF for route ${routeCode}:`, error);
-          toast({
-            title: "Print error",
-            description: `Failed to generate report for route ${routeCode}: ${error.message}`,
-            variant: "destructive",
-          });
-          // Continue with other routes even if one fails
+          failed.push(`${routeCode}: ${error?.message || "failed"}`);
         }
       }
-      
-      const totalPrinted = Object.values(ordersByRoute).flat().length;
-      toast({
-        title: "Report generated",
-        description: `Packing report downloaded for ${totalPrinted} pending order(s). ${selectedOrders.length - totalPrinted > 0 ? `${selectedOrders.length - totalPrinted} order(s) were already printed and skipped.` : ''}`,
-      });
-      
-      // Reload orders to update printed status and stats
-      refetchOrders();
-      setSelectedOrders([]);
-    } catch (error: any) {
-      console.error("Failed to print", error);
-      toast({
-        title: "Print failed",
-        description: error?.message || "Please try again later.",
-        variant: "destructive",
-      });
+      const skipped = selected.length - printTargets.length;
+      if (done > 0) {
+        toast({
+          title: reprint ? `Reprinted ${plural(done, "memo")}` : `Printed ${plural(done, "memo")}`,
+          description: [
+            "The PDF (packing list and memos) is downloaded.",
+            !reprint && skipped > 0 ? `${plural(skipped, "ticked memo")} already had a printed memo.` : "",
+            reprint ? "" : "Next: choose the delivery person and the van, then Create loading.",
+          ].filter(Boolean).join(" "),
+        });
+      }
+      if (failed.length > 0) {
+        toast({ title: "Some memos were not printed", description: failed.join("; "), variant: "destructive" });
+      }
+      // The ticks stay, so the printed memos can go straight on a loading.
+      await refetchOrders();
     } finally {
       setPrinting(false);
     }
   };
 
   const handleAssign = async () => {
-    if (selectedOrders.length === 0) {
-      toast({
-        title: "No orders selected",
-        description: "Please select at least one order to assign.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    if (!selectedEmployee) {
-      toast({
-        title: "Employee required",
-        description: "Please select an employee to assign.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    if (!selectedVehicle) {
-      toast({
-        title: "Vehicle required",
-        description: "Please select a vehicle to assign.",
-        variant: "destructive",
-      });
-      return;
-    }
-
+    if (assignBlockReason) return;
+    const orders = selected;
+    const routeCodes = [...new Set(orders.map((o) => o.routeCode))];
     try {
       setAssigning(true);
-      // Get all selected orders (can be from multiple routes)
-      const ordersToAssign = filteredOrders.filter((order: any) => 
-        selectedOrders.includes(order.orderId)
-      );
-      const allOrderIds = ordersToAssign.map((order: any) => order.orderId);
-      
-      // Get unique route codes from selected orders
-      const routeCodes = [...new Set(ordersToAssign.map((order: any) => order.routeCode))];
-      const firstRouteCode = routeCodes[0] || "";
-      
-      // Assign all orders at once (even from multiple routes)
-      await apiEndpoints.orders.assignRouteWise({
-        order_ids: allOrderIds,
+      const result: any = await apiEndpoints.orders.assignRouteWise({
+        order_ids: orders.map((o) => o.orderId),
         employee_id: Number(selectedEmployee),
         vehicle_id: Number(selectedVehicle),
-        route_code: firstRouteCode, // Pass first route for compatibility
-        route_codes: routeCodes, // Pass all route codes for display
+        route_code: routeCodes[0] || "",
+        route_codes: routeCodes,
       });
-      
+      const loading = result?.loading_number || result?.data?.loading_number;
       toast({
-        title: "Assignment successful",
-        description: `Assigned ${selectedOrders.length} order(s) to employee and vehicle.`,
+        title: loading ? `Loading ${loading} created` : "Loading created",
+        description: `${plural(orders.length, "memo")} · ${formatTaka(selAmount)} for ${employeeLabel(selectedEmployee)}, ${vehicleLabel(selectedVehicle)}. The delivery person sees them in the app. When the van is back, approve the delivery in Approve Deliveries.`,
+        action: (
+          <ToastAction altText="Open Approve Deliveries" onClick={() => navigate("/orders/assigned")}>
+            Open
+          </ToastAction>
+        ),
       });
-      
-      // Invalidate cache to sync with Assigned Order List and refresh stats
       queryClient.invalidateQueries({ queryKey: ['route-wise-orders'] });
-      queryClient.invalidateQueries({ queryKey: ['route-wise-orders-all'] });
       queryClient.invalidateQueries({ queryKey: ['assigned-orders'] });
-      
-      // Refetch to update the stats immediately
       await refetchOrders();
       setSelectedOrders([]);
       setSelectedEmployee("");
       setSelectedVehicle("");
     } catch (error: any) {
-      console.error("Failed to assign", error);
       toast({
-        title: "Assignment failed",
-        description: error?.message || "Please try again later.",
+        title: "Loading not created",
+        description: error?.message || "Please try again.",
         variant: "destructive",
       });
     } finally {
       setAssigning(false);
+      setShowAssignConfirm(false);
     }
   };
 
-  // Calculate overall stats from backend route stats (which include pending + validated)
-  const overallStats = useMemo(() => {
-    // Sum up stats from all routes (backend already calculates total_order as pending + validated)
-    const total_order = routeWiseData.reduce((sum, route) => sum + (route.stats?.total_order || 0), 0);
-    const validated = routeWiseData.reduce((sum, route) => sum + (route.stats?.validated || 0), 0);
-    const printed = routeWiseData.reduce((sum, route) => sum + (route.stats?.printed || 0), 0);
-    const pending_print = routeWiseData.reduce((sum, route) => sum + (route.stats?.pending_print || 0), 0);
-    const loaded = routeWiseData.reduce((sum, route) => sum + (route.stats?.loaded || 0), 0);
-    const postponed = routeWiseData.reduce((sum, route) => sum + (route.stats?.postponed || 0), 0);
-    
-    return {
-      total_order,
-      validated,
-      printed,
-      pending_print,
-      loaded,
-      postponed,
-    };
-  }, [routeWiseData]);
-
-  const formatPrice = (value: any): string => {
-    const num = typeof value === 'number' ? value : Number(value);
-    if (typeof num !== 'number' || isNaN(num) || !isFinite(num)) {
-      return '0.00';
+  const nextStepText = (() => {
+    if (ordersLoading) return "";
+    if (selected.length === 0) {
+      return "Tick the memos for one van. Print the new ones, then choose the delivery person and the van and create the loading.";
     }
-    return num.toFixed(2);
-  };
+    if (canPrint && selToPrint.length > 0) {
+      return selToPrint.length === 1 ? "1 ticked memo is not printed yet. Print it first." : `${selToPrint.length} ticked memos are not printed yet. Print them first.`;
+    }
+    if (assignBlockReason) return `${assignBlockReason}.`.replace(/\.\.$/, ".");
+    return `Ready: ${plural(selected.length, "memo")} (${formatTaka(selAmount)}) will go on one loading for ${employeeLabel(selectedEmployee)}, ${vehicleLabel(selectedVehicle)}.`;
+  })();
 
-  const navigate = useNavigate();
+  const disabledWithReason = (reason: string | null, button: React.ReactNode) =>
+    reason ? (
+      <span title={reason} className="inline-flex">
+        {button}
+      </span>
+    ) : (
+      button
+    );
+
+  const viewOnly = !canPrint && !canAssign;
 
   return (
     <OrderPageShell>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
-        <FilterStat title="Total Order" value={overallStats.total_order} icon={Package} />
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
         <FilterStat
-          title="Validated"
-          value={overallStats.validated}
-          icon={CheckCircle2}
-          accent="green"
-          onClick={() => handleTileClick("validated")}
+          title="All waiting"
+          value={counts.all}
+          icon={Package}
+          onClick={() => setStatusFilter("all")}
           active={statusFilter === "all"}
         />
         <FilterStat
-          title="Pending Print"
-          value={overallStats.pending_print}
+          title="To print"
+          value={counts.to_print}
           icon={FileText}
-          onClick={() => handleTileClick("pending_print")}
-          active={statusFilter === "pending_print"}
+          onClick={() => setStatusFilter(statusFilter === "to_print" ? "all" : "to_print")}
+          active={statusFilter === "to_print"}
         />
         <FilterStat
-          title="Printed"
-          value={overallStats.printed}
+          title="Ready to load"
+          value={counts.ready}
           icon={Printer}
-          onClick={() => handleTileClick("printed")}
-          active={statusFilter === "printed"}
+          accent="green"
+          onClick={() => setStatusFilter(statusFilter === "ready" ? "all" : "ready")}
+          active={statusFilter === "ready"}
         />
         <FilterStat
-          title="Assigned"
-          value={overallStats.loaded}
-          icon={Truck}
-          onClick={() => handleTileClick("assigned")}
-        />
-        <FilterStat
-          title="Postponed"
-          value={overallStats.postponed}
-          icon={Clock}
+          title="Re-attempt (postponed)"
+          value={counts.reattempt}
+          icon={RotateCcw}
           accent="purple"
-          onClick={() => handleTileClick("postponed")}
-          active={statusFilter === "postponed"}
+          onClick={() => setStatusFilter(statusFilter === "reattempt" ? "all" : "reattempt")}
+          active={statusFilter === "reattempt"}
+        />
+        <FilterStat
+          title="Loaded today →"
+          value={loadedToday}
+          icon={Truck}
+          onClick={() => navigate("/orders/assigned")}
         />
       </div>
 
       <OrderPanel className="p-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="mr-1 text-sm font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">Memo & Packing list</h2>
-          <FilterSelect
-            id="employee"
-            label="Delivery person (DA)"
-            value={selectedEmployee}
-            onValueChange={setSelectedEmployee}
-            placeholder="Delivery person (DA)"
-            icon={UserRound}
-            disabled={employeesLoading || assigning}
-            triggerClassName="w-[12.5rem] min-w-0"
-            emptyMessage={employeesLoading ? "Loading delivery persons..." : "No delivery persons in this depot. Add one in Employees."}
-            items={deliveryPersons
-              .map((employee) => {
-                const fullName = `${employee.first_name}${employee.last_name ? ` ${employee.last_name}` : ""}`.trim();
-                return {
+        {viewOnly ? (
+          <p className="flex items-center gap-2 text-sm text-[#2C4A73] dark:text-[#A9B8CC]" role="status">
+            <Info className="h-4 w-4 shrink-0" />
+            You can see the memos waiting here. Printing memos and creating loadings is done by the transport desk or a depot manager.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="mr-1 min-w-[11rem]">
+                <h2 className="text-sm font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
+                  {selected.length === 0 ? "No memos ticked" : `${plural(selected.length, "memo")} ticked · ${formatTaka(selAmount)}`}
+                </h2>
+                {selected.length > 0 && (
+                  <p className="text-[11px] text-[#64748B]">
+                    {[
+                      selToPrint.length ? `${selToPrint.length} to print` : "",
+                      selReady.length ? `${selReady.length} ready` : "",
+                      selReattempt.length ? `${selReattempt.length} re-attempt` : "",
+                      selRoutes.length > 1 ? `${selRoutes.length} routes` : "",
+                      hiddenTicked ? `${hiddenTicked} hidden by filter` : "",
+                    ].filter(Boolean).join(" · ")}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedOrders([])}
+                      className="ml-2 font-medium text-[#0C4CA1] hover:underline dark:text-[#70ADFF]"
+                    >
+                      Clear
+                    </button>
+                  </p>
+                )}
+              </div>
+              {disabledWithReason(
+                printBlockReason,
+                <Button
+                  type="button"
+                  variant="ntSecondary"
+                  className="!h-8"
+                  onClick={handlePrint}
+                  disabled={Boolean(printBlockReason) || busy}
+                >
+                  {printing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Printer className="mr-2 h-4 w-4" />}
+                  {printMode === "reprint" ? `Reprint ${printTargets.length}` : printMode === "print" ? `Print ${printTargets.length}` : "Print"}
+                </Button>,
+              )}
+              <span className="hidden h-6 w-px bg-[#D5E1F2] dark:bg-[#2C3B50] md:block" aria-hidden />
+              <FilterSelect
+                id="employee"
+                label="Delivery person"
+                value={selectedEmployee}
+                onValueChange={setSelectedEmployee}
+                placeholder="Delivery person"
+                icon={UserRound}
+                disabled={!canAssign || employeesLoading || assigning}
+                triggerClassName="w-[15rem] min-w-0"
+                emptyMessage={employeesLoading ? "Loading delivery persons..." : "No delivery persons in this depot. Add one in Employees (role: Delivery)."}
+                items={deliveryPersons.map((employee) => ({
                   value: String(employee.id),
-                  label: `${fullName} (${employee.employee_id})`,
+                  label: employeeLabel(String(employee.id)),
                   icon: UserRound,
-                };
-              })}
-          />
-          <FilterSelect
-            id="vehicle"
-            label="Assign Vehicle"
-            value={selectedVehicle}
-            onValueChange={setSelectedVehicle}
-            placeholder="Assign vehicle"
-            icon={Truck}
-            disabled={vehiclesLoading || assigning}
-            triggerClassName="w-[12.5rem] min-w-0"
-            emptyMessage={vehiclesLoading ? "Loading vehicles..." : "No vehicles available"}
-            items={vehicles.map((vehicle) => ({
-              value: String(vehicle.id),
-              label: `${vehicle.registration_number}${(vehicle.vehicle_type || vehicle.model) ? ` (${vehicle.vehicle_type || vehicle.model})` : ""}`,
-              icon: Truck,
-            }))}
-          />
-          <div className="ml-auto flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="ntSecondary"
-              className="!h-8 border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] hover:bg-[#FEE2E2] hover:text-[#991B1B]"
-              onClick={() => setShowCancelDialog(true)}
-              disabled={selectedOrders.length === 0 || printing || assigning || ordersLoading}
-            >
-              <Ban className="mr-2 h-4 w-4" />
-              Cancel
-            </Button>
-            <Button type="button" variant="ntSecondary" className="!h-8" onClick={handlePrint} disabled={selectedOrders.length === 0 || printing || ordersLoading}>
-              {printing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Printer className="mr-2 h-4 w-4" />}
-              Print
-            </Button>
-            <Button type="button" variant="ntPrimary" className="!h-8" onClick={handleAssign} disabled={selectedOrders.length === 0 || !selectedEmployee || !selectedVehicle || assigning || ordersLoading}>
-              {assigning ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Truck className="mr-2 h-4 w-4" />}
-              Assign
-            </Button>
+                }))}
+              />
+              <FilterSelect
+                id="vehicle"
+                label="Van"
+                value={selectedVehicle}
+                onValueChange={setSelectedVehicle}
+                placeholder="Van"
+                icon={Truck}
+                disabled={!canAssign || vehiclesLoading || assigning}
+                triggerClassName="w-[14.5rem] min-w-0"
+                emptyMessage={vehiclesLoading ? "Loading vans..." : "No vans available in this depot. Add one in Vehicles."}
+                items={vehicles.map((vehicle) => ({
+                  value: String(vehicle.id),
+                  label: vehicleLabel(String(vehicle.id)),
+                  icon: Truck,
+                }))}
+              />
+              <div className="ml-auto flex flex-wrap gap-2">
+                {disabledWithReason(
+                  cancelBlockReason,
+                  <Button
+                    type="button"
+                    variant="ntSecondary"
+                    className="!h-8 border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] hover:bg-[#FEE2E2] hover:text-[#991B1B]"
+                    onClick={() => setShowCancelDialog(true)}
+                    disabled={Boolean(cancelBlockReason) || busy}
+                  >
+                    <Ban className="mr-2 h-4 w-4" />
+                    Cancel memos
+                  </Button>,
+                )}
+                {disabledWithReason(
+                  assignBlockReason,
+                  <Button
+                    type="button"
+                    variant="ntPrimary"
+                    className="!h-8"
+                    onClick={() => setShowAssignConfirm(true)}
+                    disabled={Boolean(assignBlockReason) || busy}
+                  >
+                    {assigning ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Truck className="mr-2 h-4 w-4" />}
+                    {selected.length > 0 ? `Create loading (${selected.length})` : "Create loading"}
+                  </Button>,
+                )}
+              </div>
+            </div>
+            {nextStepText && (
+              <p
+                className={cn(
+                  "text-xs",
+                  assignBlockReason ? "text-[#2C4A73] dark:text-[#A9B8CC]" : "font-medium text-[#0F766E] dark:text-[#5EEAD4]",
+                )}
+                role="status"
+              >
+                {nextStepText}
+              </p>
+            )}
           </div>
-          {!ordersLoading && (selectedOrders.length === 0 || !selectedEmployee || !selectedVehicle) && (
-            <p className="w-full text-right text-xs text-[#2C4A73]" role="status">
-              {selectedOrders.length === 0
-                ? "Tick the memos for one van below to print, assign or cancel them."
-                : "Choose the delivery person (DA) and the vehicle to assign the ticked memos."}
-            </p>
-          )}
-        </div>
+        )}
       </OrderPanel>
 
       <OrderPanel className="p-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {filteredRouteCards.length > 0 && (
-              <>
-                <Checkbox
-                  checked={(() => {
-                    const allFilteredOrderIds = filteredRouteCards.flatMap((route) =>
-                      route.orders.map((order) => order.orderId)
-                    );
-                    return allFilteredOrderIds.length > 0 && allFilteredOrderIds.every((id) => selectedOrders.includes(id));
-                  })()}
-                  onCheckedChange={handleSelectAllFiltered}
-                  disabled={ordersLoading || filteredRouteCards.flatMap((route) => route.orders).length === 0}
-                />
-                <Label className="mr-1 whitespace-nowrap text-sm font-medium">
-                  Select All
-                  {selectedOrders.length > 0 && (
-                    <span className="ml-1 text-xs font-normal text-muted-foreground">
-                      ({selectedOrders.length})
-                    </span>
-                  )}
-                </Label>
-              </>
-            )}
-            <div className="relative w-64 shrink-0">
-              <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]" />
-              <Input
-                id="search"
-                aria-label="Search"
-                placeholder="Search order, customer, route..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className={cn(fieldClass, "h-8 pl-8")}
+        <div className="flex flex-wrap items-center gap-2">
+          {visibleOrderIds.length > 0 && (
+            <label className="mr-1 flex cursor-pointer items-center gap-2 whitespace-nowrap text-sm font-medium">
+              <Checkbox
+                checked={visibleOrderIds.every((id) => selectedOrders.includes(id))}
+                onCheckedChange={(checked) => setTicked(visibleOrderIds, Boolean(checked))}
+                disabled={ordersLoading}
+                aria-label="Tick all memos shown"
               />
-            </div>
-            <FilterSelect
-              id="route"
-              label="Route"
-              value={routeFilter}
-              onValueChange={setRouteFilter}
-              placeholder="All routes"
-              icon={MapPinned}
-              triggerClassName="w-[8.75rem] min-w-0"
-              items={[
-                { value: "all", label: "All routes", icon: MapPinned },
-                ...uniqueRoutes.map((route) => ({ value: route, label: route, icon: MapPinned })),
-              ]}
-            />
-            <FilterSelect
-              id="status"
-              label="Status"
-              value={statusFilter}
-              onValueChange={setStatusFilter}
-              placeholder="All statuses"
-              icon={Clock}
-              triggerClassName="w-[8.75rem] min-w-0"
-              items={[
-                { value: "all", label: "All statuses", icon: Clock },
-                { value: "pending_print", label: "Pending Print", icon: Clock },
-                { value: "printed", label: "Printed", icon: Printer },
-                { value: "loaded", label: "Assigned", icon: Truck },
-                { value: "postponed", label: "Postponed", icon: Pause },
-              ]}
+              Tick all shown ({visibleOrderIds.length})
+            </label>
+          )}
+          <div className="relative w-64 shrink-0">
+            <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]" />
+            <Input
+              id="search"
+              aria-label="Search"
+              placeholder="Search memo, shop, PSO, route..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className={cn(fieldClass, "h-8 pl-8")}
             />
           </div>
+          <FilterSelect
+            id="route"
+            label="Route"
+            value={routeFilter}
+            onValueChange={setRouteFilter}
+            placeholder="All routes"
+            icon={MapPinned}
+            triggerClassName="w-[13rem] min-w-0"
+            items={[
+              { value: "all", label: "All routes", icon: MapPinned },
+              ...routeCards.map((route) => ({
+                value: route.routeCode,
+                label: `${route.routeName} (${route.routeCode})`,
+                icon: MapPinned,
+              })),
+            ]}
+          />
+          {filtersActive && (
+            <Button type="button" variant="ghost" className="!h-8 text-[#0C4CA1]" onClick={clearFilters}>
+              <X className="mr-1 h-4 w-4" />
+              Clear filters
+            </Button>
+          )}
+          {filteredRouteCards.length > 0 && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="!h-8 ml-auto text-[#2C4A73]"
+              onClick={() => setAllExpanded(!allExpanded)}
+            >
+              {allExpanded ? <ChevronsDownUp className="mr-1 h-4 w-4" /> : <ChevronsUpDown className="mr-1 h-4 w-4" />}
+              {allExpanded ? "Collapse all" : "Expand all"}
+            </Button>
+          )}
+        </div>
       </OrderPanel>
 
       <div className="space-y-2">
         {ordersLoading ? (
           <CardListSkeleton rows={5} />
-        ) : filteredRouteCards.length === 0 ? (
+        ) : orderGroups.length === 0 ? (
           <OrderPanel className="flex flex-col items-center gap-2 py-10 text-center">
             <Package className="h-8 w-8 text-[#94A3B8]" />
-            <p className="text-sm text-[#64748B]">No routes found.</p>
+            <p className="text-sm font-medium text-[#0B1B33] dark:text-[#F1F5F9]">No memos waiting</p>
+            <p className="max-w-md text-sm text-[#64748B]">
+              Orders come here after they are validated. Memos already on a loading are in Approve Deliveries.
+            </p>
+            <div className="mt-1 flex gap-2">
+              <Button type="button" variant="ntSecondary" className="!h-8" onClick={() => navigate("/orders")}>
+                Review & Validate
+              </Button>
+              <Button type="button" variant="ntSecondary" className="!h-8" onClick={() => navigate("/orders/assigned")}>
+                Approve Deliveries
+              </Button>
+            </div>
+          </OrderPanel>
+        ) : filteredRouteCards.length === 0 ? (
+          <OrderPanel className="flex flex-col items-center gap-2 py-10 text-center">
+            <Search className="h-8 w-8 text-[#94A3B8]" />
+            <p className="text-sm text-[#64748B]">No memos match the search or filters.</p>
+            <Button type="button" variant="ntSecondary" className="!h-8" onClick={clearFilters}>
+              Clear filters
+            </Button>
           </OrderPanel>
         ) : (
           filteredRouteCards.map((route) => {
-            const isRouteExpanded = expandedRoutes[route.routeCode];
-            const routeOrders = route.orders;
-            const allRouteOrdersSelected = routeOrders.length > 0 && routeOrders.every((o) => selectedOrders.includes(o.orderId));
+            const expanded = isRouteExpanded(route.routeCode);
+            const routeIds = route.orders.map((o) => o.orderId);
+            const tickedInRoute = routeIds.filter((id) => selectedOrders.includes(id)).length;
+            const routeCounts = { to_print: 0, ready: 0, reattempt: 0 } as Record<MemoState, number>;
+            route.orders.forEach((o) => {
+              routeCounts[o.state] += 1;
+            });
+            const shownAmount = route.orders.reduce((sum, o) => sum + o.totalAmount, 0);
 
             return (
               <div key={route.routeCode} className={cn(panelClass, "overflow-hidden")}>
-                <button
-                  type="button"
-                  onClick={() => toggleExpand(route.routeCode)}
-                  className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-[#F8FAFC] dark:hover:bg-[#1B283B]"
-                  aria-expanded={isRouteExpanded}
-                  aria-label={isRouteExpanded ? "Collapse route" : "Expand route"}
-                >
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#D5E1F2] text-[#64748B] dark:border-[#2C3B50]">
-                    {isRouteExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-                  </span>
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EAF2FC] text-[#0C4CA1]">
-                    <MapPinned className="h-4 w-4" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-sm font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{route.routeName}</span>
-                      <span className="rounded-md bg-[#EAF2FC] px-1.5 py-0.5 text-[11px] font-semibold text-[#0C4CA1]">
-                        {route.routeCode}
+                <div className="flex items-center gap-3 px-3 py-2.5 hover:bg-[#F8FAFC] dark:hover:bg-[#1B283B]">
+                  <Checkbox
+                    checked={tickedInRoute === routeIds.length}
+                    onCheckedChange={(checked) => setTicked(routeIds, Boolean(checked))}
+                    aria-label={`Tick all memos of ${route.routeName}`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setExpandedRoutes((prev) => ({ ...prev, [route.routeCode]: !expanded }))}
+                    className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                    aria-expanded={expanded}
+                    aria-label={expanded ? `Collapse ${route.routeName}` : `Expand ${route.routeName}`}
+                  >
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#D5E1F2] text-[#64748B] dark:border-[#2C3B50]">
+                      {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-sm font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{route.routeName}</span>
+                        <span className="rounded-md bg-[#EAF2FC] px-1.5 py-0.5 text-[11px] font-semibold text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
+                          {route.routeCode}
+                        </span>
+                        {(Object.keys(routeCounts) as MemoState[])
+                          .filter((state) => routeCounts[state] > 0)
+                          .map((state) => (
+                            <span key={state} className={cn("rounded-md px-1.5 py-0.5 text-[11px] font-semibold", STATE_CHIP[state])}>
+                              {routeCounts[state]} {STATE_LABEL[state].toLowerCase()}
+                            </span>
+                          ))}
                       </span>
-                      <span
-                        className={cn(
-                          "rounded-md px-1.5 py-0.5 text-[11px] font-semibold",
-                          route.status === "Active"
-                            ? "bg-[#ECFDF5] text-[#047857]"
-                            : "bg-[#F1F5F9] text-[#64748B] dark:bg-[#1B283B] dark:text-[#A9B8CC]",
-                        )}
-                      >
-                        {route.status}
-                      </span>
                     </span>
-                  </span>
-                  <span className="hidden shrink-0 items-center gap-4 text-[12px] text-[#64748B] sm:flex">
-                    <span>
-                      Tk <span className="font-semibold tabular-nums text-[#0B1B33] dark:text-[#F1F5F9]">{formatPrice(route.totalAmount)}</span>
+                    <span className="flex shrink-0 flex-col items-end text-[12px] text-[#64748B] sm:flex-row sm:items-center sm:gap-4">
+                      {tickedInRoute > 0 && (
+                        <span className="font-medium text-[#0C4CA1] dark:text-[#70ADFF]">{tickedInRoute} ticked</span>
+                      )}
+                      <span>{plural(route.orders.length, "memo")}</span>
+                      <span className="font-semibold tabular-nums text-[#0B1B33] dark:text-[#F1F5F9]">{formatTaka(shownAmount)}</span>
                     </span>
-                    <span>
-                      Orders <span className="font-semibold tabular-nums text-[#0B1B33] dark:text-[#F1F5F9]">{route.totalOrderCount}</span>
-                    </span>
-                    <span>
-                      Validated <span className="font-semibold tabular-nums text-[#0B1B33] dark:text-[#F1F5F9]">{route.validatedCount}</span>
-                    </span>
-                  </span>
-                </button>
-                <div className="flex justify-end gap-4 px-3 pb-2 text-[12px] text-[#64748B] sm:hidden">
-                  <span>{formatTaka(route.totalAmount)}</span>
-                  <span>Orders {route.totalOrderCount}</span>
-                  <span>Validated {route.validatedCount}</span>
+                  </button>
                 </div>
 
-                {isRouteExpanded && (
+                {expanded && (
                   <div className="space-y-2 border-t border-[#D5E1F2] px-3 py-2.5 dark:border-[#2C3B50]">
-                    <div className="flex items-center gap-2">
-                      <Checkbox
-                        checked={allRouteOrdersSelected}
-                        onCheckedChange={(checked) => handleSelectAll(Boolean(checked), routeOrders)}
-                        disabled={ordersLoading}
-                      />
-                      <Label className="text-sm font-medium">Select All Orders</Label>
-                    </div>
-
-                    {routeOrders.map((order) => {
+                    {route.orders.map((order) => {
                       const isOrderExpanded = expandedOrders[order.orderId];
                       const isSelected = selectedOrders.includes(order.orderId);
                       return (
@@ -920,37 +852,46 @@ export default function RouteWiseOrderList() {
                           <div className="flex items-start gap-3">
                             <Checkbox
                               checked={isSelected}
-                              onCheckedChange={(checked) => handleSelectOrder(order.orderId, Boolean(checked))}
+                              onCheckedChange={(checked) => setTicked([order.orderId], Boolean(checked))}
                               className="mt-1"
+                              aria-label={`Tick memo ${order.memoNumber || order.orderNumber}`}
                             />
-                            <div className="min-w-0 flex-1">
+                            <button
+                              type="button"
+                              className="min-w-0 flex-1 text-left"
+                              onClick={() => setTicked([order.orderId], !isSelected)}
+                            >
                               <p className="text-sm font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
-                                {order.memoNumber || `order-${order.orderId}`}
+                                {order.customerName}
+                                {order.customerCode && (
+                                  <span className="ml-1 text-xs font-normal text-[#94A3B8]">({order.customerCode})</span>
+                                )}
                               </p>
-                              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-[#64748B]">
+                              <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-[#64748B]">
                                 <span>
-                                  {order.customerName}{" "}
-                                  <span className="text-[#94A3B8]">({order.customerCode})</span>
+                                  Memo <span className="font-medium text-[#0B1B33] dark:text-[#F1F5F9]">{order.memoNumber || "—"}</span>
                                 </span>
-                                <span className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{formatTaka(order.totalAmount)}</span>
-                                <span>Disc. {formatTaka(order.totalDiscount)}</span>
-                                <span>{order.totalItems} items</span>
+                                <span>{order.orderNumber}</span>
                                 <span>
-                                  {order.psoName} <span className="text-[#94A3B8]">({order.psoCode})</span>
+                                  PSO {order.psoName}
+                                  {order.psoCode && <span className="text-[#94A3B8]"> ({order.psoCode})</span>}
                                 </span>
-                                <span>{order.orderNumber || `order-${order.orderId}`}</span>
-                              </div>
-                            </div>
-                            <div className="flex shrink-0 items-center gap-1.5">
-                              {order.postponed && (
-                                <span className="rounded-md bg-[#FEE2E2] px-1.5 py-0.5 text-[11px] font-semibold text-[#B91C1C]">Postponed</span>
-                              )}
-                              {order.printed && (
-                                <span className="rounded-md bg-[#CCFBF1] px-1.5 py-0.5 text-[11px] font-semibold text-[#0F766E]">Printed</span>
-                              )}
-                              {order.loaded && (
-                                <span className="rounded-md bg-[#EDE9FE] px-1.5 py-0.5 text-[11px] font-semibold text-[#6D28D9]">Assigned</span>
-                              )}
+                                <span>
+                                  {plural(order.items.length, "product")} · Qty {order.totalQty.toLocaleString()}
+                                </span>
+                                {order.totalDiscount > 0 && <span>Disc. {formatTaka(order.totalDiscount)}</span>}
+                              </span>
+                            </button>
+                            <div className="flex shrink-0 items-center gap-2">
+                              <span
+                                title={STATE_HINT[order.state]}
+                                className={cn("rounded-md px-1.5 py-0.5 text-[11px] font-semibold", STATE_CHIP[order.state])}
+                              >
+                                {STATE_LABEL[order.state]}
+                              </span>
+                              <span className="min-w-[5.5rem] text-right text-sm font-semibold tabular-nums text-[#0B1B33] dark:text-[#F1F5F9]">
+                                {formatTaka(order.totalAmount)}
+                              </span>
                               <TooltipProvider>
                                 <Tooltip>
                                   <TooltipTrigger asChild>
@@ -959,6 +900,7 @@ export default function RouteWiseOrderList() {
                                       size="icon"
                                       onClick={() => navigate(`/orders/mis-report?memo_id=${order.orderId}`)}
                                       className="h-7 w-7"
+                                      aria-label="View in MIS Report"
                                     >
                                       <FileBarChart className="h-4 w-4" />
                                     </Button>
@@ -970,7 +912,8 @@ export default function RouteWiseOrderList() {
                                 type="button"
                                 onClick={() => toggleOrderExpand(order.orderId)}
                                 className="flex h-7 w-7 items-center justify-center rounded-md border border-[#D5E1F2] text-[#64748B] hover:text-[#0B1B33] dark:border-[#2C3B50]"
-                                aria-label={isOrderExpanded ? "Collapse order" : "Expand order"}
+                                aria-label={isOrderExpanded ? "Hide products" : "Show products"}
+                                title={isOrderExpanded ? "Hide products" : "Show products"}
                               >
                                 {isOrderExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                               </button>
@@ -992,29 +935,18 @@ export default function RouteWiseOrderList() {
                                 </TableHeader>
                                 <TableBody>
                                   {order.items.map((item) => {
-                                    const parsePrice = (value: any): number => {
-                                      if (value === null || value === undefined || value === "") return 0;
-                                      if (typeof value === "number") {
-                                        return !isNaN(value) && isFinite(value) && value >= 0 ? value : 0;
-                                      }
-                                      const num = Number(value);
-                                      return !isNaN(num) && isFinite(num) && num >= 0 ? num : 0;
-                                    };
-
-                                    const unitPrice = parsePrice(item.unit_price);
-                                    const discountPercent = parsePrice(item.discount_percent);
-                                    const totalPrice = parsePrice(item.total_price);
-                                    const priceAfterDiscount = netUnitPrice(unitPrice, discountPercent);
-
+                                    const unitPrice = Math.max(0, toNumber(item.unit_price));
+                                    const discountPercent = Math.max(0, toNumber(item.discount_percent));
+                                    const totalPrice = Math.max(0, toNumber(item.total_price));
                                     return (
                                       <TableRow key={item.id} className="text-sm">
                                         <TableCell className="font-mono text-xs">{item.product_code}</TableCell>
                                         <TableCell>{item.size || "—"}</TableCell>
-                                        <TableCell className="text-right">{Number(item.free_goods || 0).toLocaleString()}</TableCell>
-                                        <TableCell className="text-right">{Number(item.total_quantity || 0).toLocaleString()}</TableCell>
+                                        <TableCell className="text-right">{toNumber(item.free_goods).toLocaleString()}</TableCell>
+                                        <TableCell className="text-right">{toNumber(item.total_quantity).toLocaleString()}</TableCell>
                                         <TableCell className="text-right">{formatTaka(unitPrice)}</TableCell>
                                         <TableCell className="text-right">
-                                          {formatTaka(priceAfterDiscount)} ({discountPercent}%)
+                                          {formatTaka(netUnitPrice(unitPrice, discountPercent))} ({discountPercent}%)
                                         </TableCell>
                                         <TableCell className="text-right font-medium">{formatTaka(totalPrice)}</TableCell>
                                       </TableRow>
@@ -1034,12 +966,48 @@ export default function RouteWiseOrderList() {
           })
         )}
       </div>
+
+      <AlertDialog open={showAssignConfirm} onOpenChange={(open) => !assigning && setShowAssignConfirm(open)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Create the loading?</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2 text-sm">
+                <p>
+                  {plural(selected.length, "memo")} · {formatTaka(selAmount)}
+                  {selRoutes.length > 0 && ` · ${selRoutes.length > 1 ? "routes" : "route"} ${selRoutes.join(", ")}`}
+                </p>
+                <p>
+                  Delivery person: <span className="font-medium text-[#0B1B33] dark:text-[#F1F5F9]">{employeeLabel(selectedEmployee)}</span>
+                  <br />
+                  Van: <span className="font-medium text-[#0B1B33] dark:text-[#F1F5F9]">{vehicleLabel(selectedVehicle)}</span>
+                </p>
+                {selReattempt.length > 0 && <p>{plural(selReattempt.length, "postponed memo")} will be re-attempted on this loading.</p>}
+                <p>The memos leave this list and appear in the delivery person's app.</p>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={assigning}>Back</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={assigning}
+              onClick={(e) => {
+                e.preventDefault();
+                handleAssign();
+              }}
+              className="bg-[#0C4CA1] text-white hover:bg-[#08357A]"
+            >
+              {assigning ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Truck className="mr-2 h-4 w-4" />}
+              Create loading
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <CancelOrdersDialog
         open={showCancelDialog}
         onOpenChange={setShowCancelDialog}
-        orders={orderGroups
-          .filter((order) => selectedOrders.includes(order.orderId))
-          .map((order) => ({ id: order.orderId, label: order.memoNumber || `order-${order.orderId}` }))}
+        orders={selected.map((order) => ({ id: order.orderId, label: order.memoNumber || order.orderNumber }))}
         onCancelled={() => {
           setSelectedOrders([]);
           refetchOrders();

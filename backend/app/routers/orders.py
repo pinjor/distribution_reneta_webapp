@@ -1385,7 +1385,9 @@ def get_all_route_wise_orders(
         loaded = len([o for o in all_orders if o.loaded == True and o.validated == True])
         
         postponed = len([o for o in validated_unloaded_orders if getattr(o, 'postponed', False) == True])
-        
+        today = business_today()
+        loaded_today = len([o for o in all_orders if o.loaded == True and o.loading_date == today])
+
         stats = schemas.RouteWiseOrderStats(
             total_order=total_order,
             validated=validated,
@@ -1393,6 +1395,7 @@ def get_all_route_wise_orders(
             pending_print=max(0, pending_print),
             loaded=loaded,
             postponed=postponed,
+            loaded_today=loaded_today,
         )
         
         result.append(schemas.RouteWiseOrderResponse(
@@ -1507,20 +1510,22 @@ def print_route_wise_orders(
     logger = logging.getLogger(__name__)
     
     try:
-        # Filter to only pending print orders (not already printed)
-        orders = (
-            db.query(models.Order)
-            .filter(
-                models.Order.id.in_(payload.order_ids),
-                models.Order.printed == False  # Only pending print orders
-            )
-            .all()
-        )
-        
+        # Only memos not yet printed, unless a reprint (a fresh copy) is asked for
+        query = db.query(models.Order).filter(models.Order.id.in_(payload.order_ids))
+        if payload.reprint:
+            query = query.filter(models.Order.printed == True)
+        else:
+            query = query.filter(models.Order.printed == False)
+        orders = query.all()
+
         if not orders:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="No pending print orders found. All selected orders may already be printed."
+                detail=(
+                    "None of the selected memos has been printed yet. Print them first."
+                    if payload.reprint
+                    else "No pending print orders found. All selected orders may already be printed."
+                ),
             )
         for order in orders:
             ensure_order_visible(db, user, order)
@@ -1698,7 +1703,7 @@ def print_route_wise_orders(
             db,
             entity_type="order",
             entity_id=",".join(str(o.id) for o in orders),
-            action="PRINT",
+            action="REPRINT" if payload.reprint else "PRINT",
             user=user,
             new_value={"order_ids": [o.id for o in orders], "count": len(orders)},
         )
