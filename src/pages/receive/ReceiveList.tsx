@@ -12,6 +12,7 @@ import { apiEndpoints } from "@/lib/api";
 import { ThemeScope } from "@/components/theme/ThemeScope";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/contexts/AuthContext";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -83,6 +84,8 @@ function sourceLabel(source: ReceiptItem["source_type"]) {
 }
 
 export default function ReceiveList() {
+  const { hasPermission } = useAuth();
+  const canApproveStock = hasPermission("inventory.approve");
   const { toast } = useToast();
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
@@ -245,8 +248,8 @@ export default function ReceiveList() {
               <Download className="h-4 w-4" />
             </ActionIconButton>
             <ActionIconButton
-              label="Approve receipt"
-              disabled={!isDraft}
+              label={canApproveStock ? "Approve receipt" : "Only a depot manager can approve receipts"}
+              disabled={!isDraft || !canApproveStock}
               onClick={() => setPendingAction({ kind: "approve", receipt: row })}
               className="text-[#16A34A] hover:bg-[#ECFDF5] hover:text-[#15803D]"
             >

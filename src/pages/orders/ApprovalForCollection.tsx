@@ -23,6 +23,7 @@ import {
 import { cn } from "@/lib/utils";
 import { formatTaka } from "@/lib/format";
 import { CardListSkeleton } from "@/components/ui/loading-skeletons";
+import { useAuth } from "@/contexts/AuthContext";
 import { FilterSelect, OrderPageShell, OrderPanel, fieldClass, panelClass } from "@/components/orders/orderMgmtUi";
 
 
@@ -88,6 +89,8 @@ const formatDate = (value?: string | null) => {
 };
 
 export default function ApprovalForCollection() {
+  const { hasPermission } = useAuth();
+  const canApproveCollection = hasPermission("billing.approve");
   const navigate = useNavigate();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -324,7 +327,8 @@ export default function ApprovalForCollection() {
                       variant="ntPrimary"
                       className="!h-8 shrink-0"
                       onClick={() => handleApproveLoading(group.loading_number)}
-                      disabled={approvingLoadingNumber === group.loading_number}
+                      disabled={!canApproveCollection || approvingLoadingNumber === group.loading_number}
+                      title={canApproveCollection ? undefined : "Only billing, finance or a depot manager can approve collections"}
                     >
                       {approvingLoadingNumber === group.loading_number ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />

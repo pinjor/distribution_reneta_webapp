@@ -26,6 +26,7 @@ import { FilterSelect, OrderPageShell, OrderPanel, dialogContentClass, fieldClas
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatTaka } from "@/lib/format";
 import { CardListSkeleton } from "@/components/ui/loading-skeletons";
+import { useAuth } from "@/contexts/AuthContext";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 
@@ -91,6 +92,8 @@ interface CollectionMemo {
 }
 
 export default function RemainingCashList() {
+  const { hasPermission } = useAuth();
+  const canCollectCash = hasPermission("billing.write");
   const navigate = useNavigate();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -420,7 +423,8 @@ export default function RemainingCashList() {
                       variant="ntPrimary"
                       className="!h-8 shrink-0"
                       onClick={() => handleCollectClick(group)}
-                      disabled={isCollecting && collectingLoadingNumber === group.loading_number}
+                      disabled={!canCollectCash || (isCollecting && collectingLoadingNumber === group.loading_number)}
+                      title={canCollectCash ? undefined : "Only billing or a depot manager can take cash"}
                     >
                       {isCollecting && collectingLoadingNumber === group.loading_number ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />

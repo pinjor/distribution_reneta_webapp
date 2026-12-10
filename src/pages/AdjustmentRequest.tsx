@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiEndpoints } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 
 interface AdjustmentRequest {
@@ -131,6 +132,9 @@ function printAdjustment(row: AdjustmentRequest) {
 
 
 export default function AdjustmentRequest() {
+  const { hasPermission } = useAuth();
+  const canApproveStock = hasPermission("inventory.approve");
+  const canEditStock = hasPermission("inventory.write");
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [selectedStore, setSelectedStore] = useState("");
@@ -400,9 +404,9 @@ export default function AdjustmentRequest() {
                             variant="ghost"
                             size="sm"
                             onClick={() => handleDelete(adj.id)}
-                            disabled={busy || adj.status !== "pending"}
+                            disabled={busy || adj.status !== "pending" || !canEditStock}
                             className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
-                            title="Delete"
+                            title={canEditStock ? "Delete" : "Only warehouse or a depot manager can delete adjustments"}
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
@@ -411,9 +415,9 @@ export default function AdjustmentRequest() {
                               variant="ghost"
                               size="sm"
                               onClick={() => handleSubmit(adj.id)}
-                              disabled={busy}
+                              disabled={busy || !canApproveStock}
                               className="h-8 w-8 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
-                              title="Approve"
+                              title={canApproveStock ? "Approve" : "Only a depot manager can approve adjustments"}
                             >
                               <CheckCircle className="h-4 w-4" />
                             </Button>

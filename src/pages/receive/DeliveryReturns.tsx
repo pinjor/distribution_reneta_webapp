@@ -15,6 +15,7 @@ import { apiEndpoints } from "@/lib/api";
 import { ThemeScope } from "@/components/theme/ThemeScope";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { dialogContentClass } from "@/components/orders/orderMgmtUi";
+import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 
 /**
@@ -86,6 +87,8 @@ function ActionIconButton({
 }
 
 export default function DeliveryReturns() {
+  const { hasPermission } = useAuth();
+  const canApproveStock = hasPermission("inventory.approve");
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const reduceMotion = useReducedMotion();
@@ -219,8 +222,8 @@ export default function DeliveryReturns() {
       render: (_val, row) => (
         <div className="flex justify-end gap-0.5">
           <ActionIconButton
-            label="Verify return"
-            disabled={row.status !== "REQUESTED"}
+            label={canApproveStock ? "Verify return" : "Only a depot manager can count returns"}
+            disabled={row.status !== "REQUESTED" || !canApproveStock}
             onClick={() => openVerify(row)}
             className="text-[#16A34A] hover:bg-[#ECFDF5] hover:text-[#15803D]"
           >

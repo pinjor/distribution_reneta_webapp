@@ -38,6 +38,7 @@ import { cn } from "@/lib/utils";
 import { formatTaka } from "@/lib/format";
 import { pickPeople, pickVehicles } from "@/lib/pickers";
 import { CardListSkeleton } from "@/components/ui/loading-skeletons";
+import { useAuth } from "@/contexts/AuthContext";
 import { FilterSelect, OrderPageShell, OrderPanel, dialogContentClass, fieldClass, labelClass, numberInputClass, panelClass, requiredMark, selectItemClass, selectPanelClass, tableHeadClass } from "@/components/orders/orderMgmtUi";
 
 
@@ -203,6 +204,10 @@ const statusBadgeVariant = (status: AssignedOrder["status"]) => {
 };
 
 export default function AssignedOrderList() {
+  const { hasPermission } = useAuth();
+  // Approving or rejecting a delivery needs delivery approval (managers); others only look.
+  const canApproveDelivery = hasPermission("delivery.approve");
+  const noApproveDeliveryReason = "Only a depot manager can approve or reject deliveries";
   const { toast } = useToast();
   const queryClient = useQueryClient();
   
@@ -795,7 +800,8 @@ export default function AssignedOrderList() {
                               onClick={() => handleRejectClick(group)}
                               variant="ntSecondary"
                               className="!h-8 border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] hover:bg-[#FEE2E2] hover:text-[#991B1B]"
-                              disabled={isApproving || isRejecting}
+                              disabled={!canApproveDelivery || isApproving || isRejecting}
+                              title={canApproveDelivery ? undefined : noApproveDeliveryReason}
                             >
                               <XCircle className="h-3.5 w-3.5" />
                               Reject
@@ -805,7 +811,8 @@ export default function AssignedOrderList() {
                               onClick={() => handleApproveClick(group)}
                               variant="ntPrimary"
                               className="!h-8"
-                              disabled={isApproving || isRejecting}
+                              disabled={!canApproveDelivery || isApproving || isRejecting}
+                              title={canApproveDelivery ? undefined : noApproveDeliveryReason}
                             >
                               {isApproving ? (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

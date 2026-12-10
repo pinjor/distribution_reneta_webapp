@@ -23,6 +23,7 @@ import { NAVY_TEAL_SCOPE_CLASS } from "@/lib/navyTealTheme";
 import { cn } from "@/lib/utils";
 import { formatTaka } from "@/lib/format";
 import { pickPeople } from "@/lib/pickers";
+import { useAuth } from "@/contexts/AuthContext";
 import { localDateString, dateOnly } from "@/lib/dates";
 
 interface CollectionDeposit {
@@ -955,6 +956,9 @@ function ActionIconButton({
 }
 
 export default function CollectionDeposits() {
+  const { hasPermission } = useAuth();
+  const canWriteBilling = hasPermission("billing.write");
+  const canApproveBilling = hasPermission("billing.approve");
   const [searchParams, setSearchParams] = useSearchParams();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -1278,16 +1282,16 @@ export default function CollectionDeposits() {
             {row.approved || row.rejected ? null : (
             <>
             <ActionIconButton
-              label="Approve deposit"
-              disabled={decisionBusy}
+              label={canApproveBilling ? "Approve deposit" : "Only billing, finance or a depot manager can approve deposits"}
+              disabled={decisionBusy || !canApproveBilling}
               onClick={() => setDecision({ type: "approve", deposit: row })}
               className="text-[#0C4CA1] hover:bg-[#EAF2FC] hover:text-[#0A3F86]"
             >
               {approvingId === row.id && decisionBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
             </ActionIconButton>
             <ActionIconButton
-              label="Reject deposit"
-              disabled={decisionBusy}
+              label={canApproveBilling ? "Reject deposit" : "Only billing, finance or a depot manager can reject deposits"}
+              disabled={decisionBusy || !canApproveBilling}
               onClick={() => setDecision({ type: "reject", deposit: row })}
               className="text-[#DC2626] hover:bg-[#FEF2F2] hover:text-[#B91C1C]"
             >
@@ -1351,6 +1355,8 @@ export default function CollectionDeposits() {
                 variant="ntSecondary"
                 className="!h-8"
                 onClick={() => setShowRemainingDialog(true)}
+                disabled={!canWriteBilling}
+                title={canWriteBilling ? undefined : "Only billing or a depot manager can receive cash"}
               >
                 <Coins className="h-3.5 w-3.5" />
                 Receive Remaining Cash
@@ -1366,7 +1372,7 @@ export default function CollectionDeposits() {
               />
               <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
                 <DialogTrigger asChild>
-                  <Button type="button" variant="ntPrimary" className="!h-8">
+                  <Button type="button" variant="ntPrimary" className="!h-8" disabled={!canWriteBilling} title={canWriteBilling ? undefined : "Only billing or a depot manager can record deposits"}>
                     <Plus className="h-3.5 w-3.5" />
                     New Deposit
                   </Button>

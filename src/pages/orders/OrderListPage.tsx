@@ -140,6 +140,11 @@ export default function OrderListPage() {
   const { toast } = useToast();
   const { hasPermission } = useAuth();
   const canApproveException = hasPermission("orders.approve_exception");
+  // What this user may do here (the server refuses the rest): buttons they may not use are shown greyed out with the reason.
+  const canValidate = hasPermission("orders.validate");
+  const canEditOrders = hasPermission("orders.write");
+  const canCancelOrders = hasPermission("orders.status");
+  const noValidateReason = "Only a manager (or billing) can validate orders";
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [approvingOrder, setApprovingOrder] = useState<ApiOrder | null>(null);
@@ -750,8 +755,8 @@ export default function OrderListPage() {
                   type="button"
                   variant="ntPrimary"
                   onClick={handleValidateAll}
-                  disabled={loading || validatingOrders.size > 0 || selectedOrders.length === 0}
-                  title={selectedOrders.length === 0 ? "Tick the orders to validate first" : undefined}
+                  disabled={!canValidate || loading || validatingOrders.size > 0 || selectedOrders.length === 0}
+                  title={!canValidate ? noValidateReason : selectedOrders.length === 0 ? "Tick the orders to validate first" : undefined}
                   className="!h-8"
                 >
                   {loading && validatingOrders.size > 0 ? (
@@ -802,7 +807,9 @@ export default function OrderListPage() {
                     {selectedOrders.length} selected
                   </span>
                 ) : (
-                  <span className="text-xs text-muted-foreground">Tick orders to validate them together</span>
+                  <span className="text-xs text-muted-foreground">
+                    {canValidate ? "Tick orders to validate them together" : "You can view and edit orders; a manager validates them"}
+                  </span>
                 )}
               </div>
               {filteredOrders.map((order) => {
@@ -886,8 +893,8 @@ export default function OrderListPage() {
                             variant="ntPrimary"
                             className="!h-8"
                             onClick={() => handleValidate(order)}
-                            disabled={loading || validatingOrders.has(order.id) || savingSelection.has(order.id) || !someItemsSelected}
-                            title={!someItemsSelected ? "Tick at least one item (open the order) to validate" : allItemsSelected ? (status === "failed" ? "Try validating again" : "Validate this order") : "Validate the ticked items only"}
+                            disabled={!canValidate || loading || validatingOrders.has(order.id) || savingSelection.has(order.id) || !someItemsSelected}
+                            title={!canValidate ? noValidateReason : !someItemsSelected ? "Tick at least one item (open the order) to validate" : allItemsSelected ? (status === "failed" ? "Try validating again" : "Validate this order") : "Validate the ticked items only"}
                           >
                             {validatingOrders.has(order.id) ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
                             {status === "failed" ? "Retry" : "Validate"}
@@ -900,7 +907,7 @@ export default function OrderListPage() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-48">
-                            <DropdownMenuItem onClick={() => handleEdit(order.id)}>
+                            <DropdownMenuItem disabled={!canEditOrders} onClick={() => handleEdit(order.id)}>
                               <Pencil className="mr-2 h-4 w-4" /> Edit order
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => toggleExpand(order.id)}>
@@ -911,12 +918,13 @@ export default function OrderListPage() {
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
+                              disabled={!canCancelOrders}
                               className="text-[#B91C1C] focus:text-[#B91C1C]"
                               onClick={() => setCancellingOrder({ id: order.id, label: order.order_number || `order-${order.id}` })}
                             >
                               <Ban className="mr-2 h-4 w-4" /> Cancel order…
                             </DropdownMenuItem>
-                            <DropdownMenuItem className="text-[#B91C1C] focus:text-[#B91C1C]" onClick={() => setDeletingOrderId(order.id)}>
+                            <DropdownMenuItem disabled={!canEditOrders} className="text-[#B91C1C] focus:text-[#B91C1C]" onClick={() => setDeletingOrderId(order.id)}>
                               <Trash2 className="mr-2 h-4 w-4" /> Delete order…
                             </DropdownMenuItem>
                           </DropdownMenuContent>
