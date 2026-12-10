@@ -1,15 +1,34 @@
 # Manual testing guide: Renata DMS, web and delivery app, start to end
 
-This is the complete manual test of Renata DMS on the **staging** copy. Real data is never touched. The test follows one business day:
+This is the complete manual test of Renata DMS on the **test site** on this PC (http://localhost:9091). Real data is never touched.
 
-1. Orders are taken in the morning.
-2. The vans are loaded.
-3. The delivery people deliver and collect money in the app.
-4. In the evening the depot approves the deliveries, counts the returns, banks the cash and reconciles.
+## Quick start
 
-The later parts cover credit, customer returns, inventory, tracking and administration. Parts 6B and 6C check the screens with a large amount of data and check that every screen is easy to use.
+### Your plan
+| When | Part | Data set | What it proves | Time |
+|---|---|---|---|---|
+| Once, before Day 1 | [1. Setup](#part-1-setup-once-about-20-minutes) | – | The site runs, the phone reaches it, the app is installed; you know the people and the data | 20 min |
+| **Day 1** | [2](#part-2-sign-in-and-access-section-a) Sign-in · [3](#part-3-morning-taking-and-validating-orders-section-b) Orders · [4](#part-4-loading-the-vans-section-c) Loading · [5](#part-5-on-the-road-the-delivery-app-section-d) App · [6](#part-6-evening-at-the-depot-sections-e-to-h) Evening | **A** | One full business day, from the order to the money in the bank | about 3½ h |
+| **Day 2** | [7](#part-7-day-2-more-business-cases-sections-i-to-l) More cases · [8](#part-8-day-2-tracking-stock-and-administration-sections-m-to-p) Tracking, stock, admin | **A** (do not reset) | Credit, returns, reconciliation, reports, tracking, stock, users | about 3 h |
+| **Day 3** | [9](#part-9-day-3-busy-data-checks-section-x) Busy data · [10](#part-10-day-3-screen-usability-section-u) Usability | **B** (switch first) | Hundreds of records, every approval queue, ease of use | about 2 h |
 
-Each test is a **card**:
+Switching data sets: [Part 12](#part-12-switch-data-sets-reset). Reporting a failure: [Part 13](#part-13-reporting-a-failure). Something not working: [Part 14](#part-14-troubleshooting).
+
+### The order-to-cash flow, and where it is tested
+| Step | Who | Screen | Section |
+|---|---|---|---|
+| 1. Take the order | Order entry | Orders → 1. Create Order | B |
+| 2. Validate (stock is reserved, memo number given) | Manager | Orders → 2. Review & Validate | B |
+| 3. Print memos, assign delivery person and van | Manager or transport | Orders → 3. Print Memos & Assign | C |
+| Deliver and collect | Delivery person | The app | D |
+| 4. Approve the delivery (stock leaves) | Manager | Orders → 4. Approve Deliveries | E |
+| Count the goods that came back | Warehouse | Stock In → Undelivered Returns | F |
+| 5. Approve the collection (the money) | Manager or billing | Orders → 5. Approve Collections | G |
+| 6. Cash still due, deposits | Billing | Orders → 6. Cash Still Due; Billing → Collection Deposits | H, I |
+| Reconcile the loading | Billing, then finance | Billing → Reconciliation | L |
+
+### How each test is written
+Each test is a **card**. Work top to bottom: later cards use the memos made by earlier ones.
 
 | Field | Meaning |
 |---|---|
@@ -18,9 +37,9 @@ Each test is a **card**:
 | **Do** | The exact clicks and values |
 | **Expect** | What you should see right away |
 | **Also check** | What the action changes in **other** places (stock, wallet, receivables, other roles' screens). Open those screens and check them too. |
-| **Result** | Tick Pass, or write Fail with a note |
+| **Result** | Tick Pass, or write Fail with a note ([Part 13](#part-13-reporting-a-failure)) |
 
-Work top to bottom. Later cards use the memos made by earlier ones. Time: about 8 hours, best split over three days (see [Part 7](#part-7-time-plan)).
+**Two browser windows:** Window 1 is a normal window, signed in as the **Dhaka manager** all day. Window 2 is a private (incognito) window for the other roles; sign out before switching person.
 
 ---
 
@@ -34,7 +53,6 @@ Work top to bottom. Later cards use the memos made by earlier ones. Time: about 
 | Accounts and passwords | `C:\project\distribution_reneta\staging\ACCOUNTS.md` |
 | Delivery app | `C:\project\distribution_reneta\staging\LogiCollectPro-staging-v2.apk` (the older `LogiCollectPro-staging.apk` no longer connects) |
 | Android phone on the same Wi-Fi | A real phone is best (GPS and camera) |
-| Two browser windows | **Window 1:** normal window, signed in as the **Dhaka manager** all day. **Window 2:** a private/incognito window for the other roles. Sign out before switching person. |
 | Paper or a copy of this file | to tick results and write down memo and loading numbers |
 
 ### 1.2 Check staging is running
@@ -80,14 +98,14 @@ Work top to bottom. Later cards use the memos made by earlier ones. Time: about 
 | Rubel (delivery) | 01710000032 | **App only** | Chattogram (data set B) |
 
 ### 1.6 The two data sets
-The test site can hold one of two data sets. Switch with [Part 8](#part-8-reset-staging); each switch takes about a minute.
+The test site can hold one of two data sets. Switch with [Part 12](#part-12-switch-data-sets-reset); each switch takes about a minute.
 
 | Data set | What is in it | Use it for |
 |---|---|---|
-| **A. Baseline** (`BASELINE-v2.dump`) | The table below: 8 products, 8 customers, 3 routes, staff, opening stock. **0 orders.** | The scripted test, Parts 2 to 6: every expected number in this guide is from data set A |
-| **B. Busy** (`BUSY-test-data.dump`) | 30 products, 50 customers, 6 routes, 6 delivery persons, about 330 orders in every stage (new to reconciled), deposits, returns, transfers, samples and gifts, exports, adjustments, trips, expenses, targets | Parts 6B and 6C: long lists, search, paging, reports, every approval queue |
+| **A. Baseline** (`BASELINE-v2.dump`) | The table below: 8 products, 8 customers, 3 routes, staff, opening stock. **0 orders.** | The scripted test, Parts 2 to 8 (Days 1 and 2): every expected number in this guide is from data set A |
+| **B. Busy** (`BUSY-test-data.dump`) | 30 products, 50 customers, 6 routes, 6 delivery persons, about 330 orders in every stage (new to reconciled), deposits, returns, transfers, samples and gifts, exports, adjustments, trips, expenses, targets | Parts 9 and 10 (Day 3): long lists, search, paging, reports, every approval queue |
 
-**Before Part 2, reset to data set A.** The test site may be holding data set B.
+**Before Part 2, switch to data set A** ([Part 12](#part-12-switch-data-sets-reset)). The test site may be holding data set B.
 
 **Data set A in detail:**
 
@@ -152,11 +170,12 @@ Chattogram has its own stock: Rolac 600, Maxpro 900, Zymet 300, Oral Saline 400.
 
 ---
 
-## Part 2. Morning at the depot: orders (sections A and B)
+## Part 2. Sign-in and access (section A)
+**Day 1, data set A.** **Goal:** each role sees and can do only its own work; depots are kept apart.
 
 ### A. Sign-in and access
 
-#### A1 · Order entry sees only order screens
+#### A1 · Order entry: what the menu shows
 | | |
 |---|---|
 | **Who** | Order entry, Window 2 |
@@ -179,7 +198,7 @@ Chattogram has its own stock: Rolac 600, Maxpro 900, Zymet 300, Oral Saline 400.
 | **Who** | Anyone, Window 2 |
 | **Do** | Enter finance.dhaka@staging.test with a wrong password 6 times. |
 | **Expect** | After 5 failures sign-in is refused for a while with a clear message, even with the right password. Wait about 15 minutes before using Finance again. |
-| **Also check** | Later, in O4: the Audit Logs list the failed logins. |
+| **Also check** | Later, in P4: the Audit Logs list the failed logins. |
 | **Result** | ☐ Pass ☐ Fail |
 
 #### A4 · Delivery staff cannot use the web
@@ -208,6 +227,11 @@ Chattogram has its own stock: Rolac 600, Maxpro 900, Zymet 300, Oral Saline 400.
 | **Result** | ☐ Pass ☐ Fail |
 
 Now sign in **Window 1 as the Dhaka manager** and keep it open.
+
+---
+
+## Part 3. Morning: taking and validating orders (section B)
+**Day 1.** **Goal:** orders are priced right, validation reserves the earliest-expiry stock, and the stock and credit rules hold. **Signed in:** order entry in Window 2, the Dhaka manager in Window 1.
 
 ### B. Sales orders and validation
 
@@ -291,7 +315,7 @@ Oral Saline has only 5 in stock. Two orders of 5 each can't both get it.
 | **Where** | 2. Review & Validate → Arogga row → shield icon **Approve exception** |
 | **Do** | 1. Leave the reason empty and confirm. 2. Type "Owner approved, regular customer" and confirm. |
 | **Expect** | 1. Not allowed without a reason. 2. The order becomes **Validated** with a memo number. **Write it down.** |
-| **Also check** | Zymet 25401 is now **740**. In O4: the Audit Logs show this approval with your reason. |
+| **Also check** | Zymet 25401 is now **740**. In P4: the Audit Logs show this approval with your reason. |
 | **Result** | ☐ Pass ☐ Fail |
 
 #### B10 · Editing a validated order sends it back
@@ -312,7 +336,8 @@ Oral Saline has only 5 in stock. Two orders of 5 each can't both get it.
 
 ---
 
-## Part 3. Loading the vans (section C)
+## Part 4. Loading the vans (section C)
+**Day 1.** **Goal:** memos print correctly and a loading (delivery person + van) is made.
 
 ### C. Print and assign
 
@@ -330,7 +355,7 @@ Oral Saline has only 5 in stock. Two orders of 5 each can't both get it.
 | | |
 |---|---|
 | **Who** | Dhaka manager, Window 1 |
-| **Do** | Keep the 3 memos ticked. **Assign DA (Employee)**: Rahim. **Assign Vehicle**: VH-DHK-1. Click **Assign**. |
+| **Do** | Keep the 3 memos ticked. **Delivery person (DA)**: Rahim. **Assign vehicle**: VH-DHK-1. Click **Assign**. |
 | **Expect** | A **loading number** like `20261208-0001`. The memos show **Assigned**. **Write the loading number down.** |
 | **Also check** | **4. Approve Deliveries:** a loading group with Rahim, VH-DHK-1 and the 3 memos. **Rahim's app:** after a pull-to-refresh, the 3 memos appear (checked in D2). |
 | **Result** | ☐ Pass ☐ Fail |
@@ -353,7 +378,8 @@ Oral Saline has only 5 in stock. Two orders of 5 each can't both get it.
 
 ---
 
-## Part 4. On the road: the delivery app (section D)
+## Part 5. On the road: the delivery app (section D)
+**Day 1.** **Goal:** the delivery person sees only their memos, records deliveries and money, and can correct them until the depot approves. **Signed in:** Rahim on the phone.
 
 **How the app works:**
 - **Memo screen:** what was *delivered*. Use the DELIVERY TYPE bar: FULL / PARTIAL / POSTPONE / CANCEL.
@@ -437,7 +463,7 @@ Everything can be corrected until the depot approves the delivery in the evening
 |---|---|
 | **Who** | Rahim, phone |
 | **Where** | Menu → **Exception List** |
-| **Expect** | Empty: there are no cold-chain items on Rahim's memos. (N2 tests a cold-chain item.) |
+| **Expect** | Empty: there are no cold-chain items on Rahim's memos. (O2 tests a cold-chain item.) |
 | **Result** | ☐ Pass ☐ Fail |
 
 #### D10 · Performance
@@ -456,7 +482,7 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Expect** | A clear "no connection" message with **Retry**, not a crash. After Retry the data is back and nothing is lost. |
 | **Result** | ☐ Pass ☐ Fail |
 
-**Keep the app open for a few minutes.** The tracking test (L1) uses the positions it sends.
+**Keep the app open for a few minutes.** The tracking test (M1) uses the positions it sends.
 
 #### D12 · Karim: full delivery, all on credit (the Arogga memo)
 | | |
@@ -469,9 +495,10 @@ Everything can be corrected until the depot approves the delivery in the evening
 
 ---
 
-## Part 5. Evening at the depot (sections E, F, collection approval, H)
+## Part 6. Evening at the depot (sections E to H)
+**Day 1.** **Goal:** the depot approves what was delivered, counts what came back, confirms the money and banks it. This is the order-to-cash flow from step 4 to the deposit.
 
-### E. Delivery approval
+### E. Approve the deliveries
 
 #### E1 · Review Rahim's loading
 | | |
@@ -507,7 +534,7 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Expect** | Refused: already approved, or the buttons are gone. Stock does not change again. |
 | **Result** | ☐ Pass ☐ Fail |
 
-### F. Undelivered goods come back
+### F. Count the goods that came back
 
 #### F1 · Rahim sees what he must return
 | | |
@@ -535,9 +562,9 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Expect** | No Verify button, or refused. Stock does not change. |
 | **Result** | ☐ Pass ☐ Fail |
 
-### Collection approval (the depot confirms the money)
+### G. Approve the collections (the depot confirms the money)
 
-#### CA1 · Approve the collections of Rahim's loading
+#### G1 · Approve the collections of Rahim's loading
 | | |
 |---|---|
 | **Who** | Dhaka manager (or Billing), Window 1 |
@@ -547,7 +574,7 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Also check** | **Order Tracker** for the Jononi memo: **Collection** is now complete (6 of 8 steps). Billing completes after the deposit. |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### CA2 · Approve Karim's credit
+#### G2 · Approve Karim's credit
 | | |
 |---|---|
 | **Who** | Dhaka manager, Window 1 |
@@ -583,14 +610,14 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Who** | Billing, Window 2 |
 | **Do** | **Approve deposit** → confirm. |
 | **Expect** | "Deposit approved"; the status is **Approved**. |
-| **Also check** | Rahim's **Deposit Report**: **Approved**. **Lifecycle Tracker** for Jononi: **all 8 steps complete**. |
+| **Also check** | Rahim's **Deposit Report**: **Approved**. **Order Tracker** for Jononi: **all 8 steps complete**. |
 | **Result** | ☐ Pass ☐ Fail |
 
 #### H4 · Rahim hands in the remaining cash at the depot
 | | |
 |---|---|
 | **Who** | Billing, Window 2 |
-| **Where** | Billing → Collection Deposits → **Receive Remaining Cash** |
+| **Where** | Billing → **Receive Remaining Cash** |
 | **Do** | Select collection person **Rahim** and his deposit. Cash Received **95.60**, then save. |
 | **Expect** | "Cash Received Successfully" and a printable receipt. New remaining balance **Tk 0.00**. |
 | **Also check** | Rahim's **Wallet:** nothing left to hand in or deposit (Tk 0). |
@@ -601,16 +628,26 @@ Everything can be corrected until the depot approves the delivery in the evening
 |---|---|
 | **Who** | Dhaka manager, Window 1 |
 | **Where** | Orders → **6. Cash Still Due** |
-| **Expect** | It lists only memos whose money is collected at the depot (approved without app cash). Rahim's first loading is **not** here, because its money came through the app. G4 uses this screen. |
+| **Expect** | It lists only memos whose money is collected at the depot (approved without app cash). Rahim's first loading is **not** here, because its money came through the app. I4 uses this screen. |
 | **Result** | ☐ Pass ☐ Fail |
+
+### End of Day 1: checkpoint
+Before you stop, check these. If one is different, report it before Day 2, because Day 2 builds on it.
+- **Rahim's wallet** (app): nothing to deposit or hand in (Tk 0).
+- **Receivables** (Billing): Popular Tk 53.00 and Arogga Tk 2,100.00.
+- **Stock on Hand** (Batchwise stock): as in the row "F2 returns counted" of [Part 11](#part-11-expected-numbers-data-set-a) (Fexo 5 less because of C4).
+- **Order Tracker**, Jononi memo: all 8 steps complete.
+
+Do **not** reset before Day 2.
 
 ---
 
-## Part 6. More cases (sections G, I, J, K, L, M, N, O)
+## Part 7. Day 2: more business cases (sections I to L)
+**Day 2, same data (do not reset).** **Goal:** the cases that are not a plain full delivery: postponed and refused memos, credit, customer returns, reconciliation and reports.
 
-### G. Postponed and refused deliveries
+### I. Postponed and refused deliveries
 
-#### G1 · Two more memos for Rahim
+#### I1 · Two more memos for Rahim
 | | |
 |---|---|
 | **Who** | Order entry (Window 2), then the manager (Window 1) |
@@ -619,7 +656,7 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Also check** | Stock: Maxpro 25201 **278**; Fexo 25301 **1,485**. |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### G2 · Postpone one, refuse the other
+#### I2 · Postpone one, refuse the other
 | | |
 |---|---|
 | **Who** | Rahim, phone |
@@ -627,7 +664,7 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Expect** | The toasts "Memo postponed: Shop closed" and "Memo cancelled: Refused". Neither memo appears in Collections. |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### G3 · The depot approves
+#### I3 · The depot approves
 | | |
 |---|---|
 | **Who** | Dhaka manager, Window 1 |
@@ -636,7 +673,7 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Also check** | **Postponed memo:** it leaves this loading; Maxpro **stays reserved** (still 278) and the memo can be assigned again. **Refused memo:** it owes nothing (not in Receivables); its 5 Fexo wait in **Undelivered Returns**. As Warehouse, verify **5** → Fexo back to **1,490**. |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### G4 · Second attempt; cash taken at the depot
+#### I4 · Second attempt; cash taken at the depot
 | | |
 |---|---|
 | **Who** | Manager, then Rahim, then the manager |
@@ -645,9 +682,9 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Also check** | Rahim's **Wallet:** **TO DEPOSIT Tk 70.00**. Cash taken at the depot is still counted to the delivery person until it is deposited. |
 | **Result** | ☐ Pass ☐ Fail |
 
-### I. Credit and receivables
+### J. Credit and receivables
 
-#### I1 · Receivables
+#### J1 · Receivables
 | | |
 |---|---|
 | **Who** | Billing, Window 2 |
@@ -655,7 +692,7 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Expect** | **Customers Owing:** Popular Tk 53.00 on credit (next due in about 7 days) and Arogga Tk 2,100.00 (due in 3 days). Expand a customer to see the memo, with Delivered / Due / Value / Collected / Outstanding. |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### I2 · The app shows the credit shops
+#### J2 · The app shows the credit shops
 | | |
 |---|---|
 | **Who** | Rahim, phone |
@@ -663,7 +700,7 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Expect** | Popular, CREDIT **Tk 53**, with the days left and the due date. (Arogga is Karim's, so Rahim does not see it.) |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### I3 · Popular pays the credit
+#### J3 · Popular pays the credit
 | | |
 |---|---|
 | **Who** | Rahim, phone |
@@ -672,7 +709,7 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Also check** | **Receivables** (Billing): Popular is gone. **Wallet:** TO DEPOSIT **Tk 123.00** (70 + 53). **5. Approve Collections** (manager): Popular's memo is back as **Fully Collected**, because new money needs approval. **Approve** it. |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### I4 · A deposit can be rejected
+#### J4 · A deposit can be rejected
 | | |
 |---|---|
 | **Who** | Rahim (phone), then Billing (Window 2) |
@@ -681,17 +718,17 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Also check** | Rahim's **Wallet:** TO DEPOSIT is back to **Tk 123.00**, and the Deposit Report shows Rejected. Then record the deposit again (correct number "TEST-NG-002"), and have Billing **Approve** it. The wallet ends at Tk 0. |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### I5 · A new order for a customer over the limit
+#### J5 · A new order for a customer over the limit
 | | |
 |---|---|
 | **Who** | Order entry (Window 2), then the manager (Window 1) |
 | **Do** | New order: **Arogga**, DHK-02, **Zymet** qty **1** (Tk 35). Manager validates it. |
-| **Expect** | **Needs approval**, because Tk 2,100 owed + Tk 35 is over Tk 2,000. **Leave it held**; J5 uses it. |
+| **Expect** | **Needs approval**, because Tk 2,100 owed + Tk 35 is over Tk 2,000. **Leave it held**; K4 uses it. |
 | **Result** | ☐ Pass ☐ Fail |
 
-### J. Customer returns and credit notes
+### K. Customer returns and credit notes
 
-#### J1 · Arogga returns 10 Zymet
+#### K1 · Arogga returns 10 Zymet
 | | |
 |---|---|
 | **Who** | Warehouse (Window 2), then the **manager** approves (Window 1) |
@@ -701,7 +738,7 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Also check** | Stock: Zymet 25401 **750** (740 + 10). |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### J2 · A credit note is created and used automatically
+#### K2 · A credit note is created and used automatically
 | | |
 |---|---|
 | **Who** | Billing, Window 2 |
@@ -710,7 +747,7 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Also check** | **Customers Owing:** Arogga now **Tk 1,750.00**. The credit note is **not cash**: it is not in any wallet or deposit. |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### J3 · Cannot return more than was delivered
+#### K3 · Cannot return more than was delivered
 | | |
 |---|---|
 | **Who** | Warehouse, then the manager |
@@ -718,18 +755,18 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Expect** | Refused: only 50 more can come back (60 delivered − 10 returned). |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### J4 · The held order passes now
+#### K4 · The held order passes now
 | | |
 |---|---|
 | **Who** | Dhaka manager, Window 1 |
-| **Do** | 2. Review & Validate → the held Arogga Zymet-1 order from I5 → **Validate order** again. |
+| **Do** | 2. Review & Validate → the held Arogga Zymet-1 order from J5 → **Validate order** again. |
 | **Expect** | **Validated**: Tk 1,750 + Tk 35 is under the Tk 2,000 limit. |
 | **Also check** | Zymet 25401 **749**. |
 | **Result** | ☐ Pass ☐ Fail |
 
-### K. Reconciliation and reports
+### L. Reconciliation and reports
 
-#### K1 · Create a reconciliation for Rahim's first loading
+#### L1 · Create a reconciliation for Rahim's first loading
 | | |
 |---|---|
 | **Who** | Billing, Window 2 |
@@ -738,7 +775,7 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Expect** | Per memo: **Delivered** (Jononi 120.00, Shapla 75.60, Popular 153.00 = **Tk 348.60**), **Collected** (the same), Receivable 0, **Variance 0**. Status **Pending verification**. |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### K2 · Verify, then billing cannot approve
+#### L2 · Verify, then billing cannot approve
 | | |
 |---|---|
 | **Who** | Billing, Window 2 |
@@ -746,7 +783,7 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Expect** | "Reconciliation verified"; status **Pending approval**. Billing has **no** approve button, or is refused. |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### K3 · Finance approves; a second one is refused
+#### L3 · Finance approves; a second one is refused
 | | |
 |---|---|
 | **Who** | Finance, Window 2 |
@@ -754,7 +791,7 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Expect** | "Reconciliation approved". The second one is refused (one per loading). |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### K4 · A variance must be explained
+#### L4 · A variance must be explained
 | | |
 |---|---|
 | **Who** | Billing, then Finance |
@@ -762,7 +799,7 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Expect** | Arogga: Delivered 2,100, Collected 0, Receivable 2,100 (approved credit) → no variance. If a memo shows a variance, it needs **Resolve** with a reason before it can be approved. Verify, then Finance approves. |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### K5 · The lifecycle is complete
+#### L5 · The lifecycle is complete
 | | |
 |---|---|
 | **Who** | Dhaka manager, Window 1 |
@@ -771,7 +808,7 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Expect** | All 8 steps are done: Order Creation, Validation, Route Wise, Assignment, Delivery, Collection, Billing, MIS Report. |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### K6 · Reports match what you did
+#### L6 · Reports match what you did
 | | |
 |---|---|
 | **Who** | Finance (or the manager) |
@@ -781,9 +818,14 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Also check** | **MIS Report** for one memo shows the same amounts as the memo PDF. |
 | **Result** | ☐ Pass ☐ Fail |
 
-### L. Tracking and targets
+---
 
-#### L1 · Where is Rahim?
+## Part 8. Day 2: tracking, stock and administration (sections M to P)
+**Day 2, same data.** **Goal:** live tracking and targets, stock in and out (receipts, adjustments, transfers, samples, exports), app extras and user administration.
+
+### M. Tracking and targets
+
+#### M1 · Where is Rahim?
 | | |
 |---|---|
 | **Who** | Transport, Window 2 (keep Rahim's app open in the foreground) |
@@ -791,7 +833,7 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Expect** | Rahim is **online** on the map near the phone's location, with today's memos. |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### L2 · Today's trail
+#### M2 · Today's trail
 | | |
 |---|---|
 | **Who** | Transport, Window 2 |
@@ -799,7 +841,7 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Expect** | A line through his positions, with the check-in and delivery points. |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### L3 · No background tracking
+#### M3 · No background tracking
 | | |
 |---|---|
 | **Who** | Rahim, phone; then Transport |
@@ -807,7 +849,7 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Expect** | Rahim shows **offline**. The app does not track in the background. |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### L4 · The manager sets a target
+#### M4 · The manager sets a target
 | | |
 |---|---|
 | **Who** | Dhaka manager, Window 1 |
@@ -816,7 +858,7 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Expect** | Saved. In the app, Performance Analysis shows **50** after a refresh. |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### L5 · Order entry can only look
+#### M5 · Order entry can only look
 | | |
 |---|---|
 | **Who** | Order entry, Window 2 |
@@ -824,9 +866,9 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Expect** | Can view; no edit or save. |
 | **Result** | ☐ Pass ☐ Fail |
 
-### M. Inventory
+### N. Stock
 
-#### M1 · Receive from the factory
+#### N1 · Receive from the factory
 | | |
 |---|---|
 | **Who** | Warehouse (Window 2), then the manager (Window 1) |
@@ -836,7 +878,7 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Also check** | Stock on Hand **before** approval: no batch 26001. **After:** Rolac 26001 **500**; Rolac total 188 + 2,000 + 500 = **2,688**. |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### M2 · Bad receipts are refused
+#### N2 · Bad receipts are refused
 | | |
 |---|---|
 | **Who** | Warehouse, Window 2 |
@@ -844,7 +886,7 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Expect** | Each is refused with a clear message (batch must be digits only; quantity must be more than 0; the batch is expired). |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### M3 · Stock adjustment
+#### N3 · Stock adjustment
 | | |
 |---|---|
 | **Who** | Warehouse (Window 2), then the manager |
@@ -853,25 +895,27 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Expect** | After approval, Fexo **1,485**. The −5,000 is refused (stock can't go below 0). |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### M4 · Depot transfer Dhaka → Chattogram
+#### N4 · Depot transfer Dhaka → Chattogram
 | | |
 |---|---|
 | **Who** | Dhaka manager (Window 1), then the Chattogram manager (Window 2) |
-| **Where** | Transfers & Samples → **Depot Transfer**; then Stock In → **Receive from Another Depot** |
-| **Do** | 1. Dhaka manager: new transfer of **50 Maxpro**, batch 25202, to Chattogram. Approve or dispatch it. 2. Chattogram manager: Receive from Depot → this transfer → receive **48** → approve. |
-| **Expect** | Dhaka Maxpro 25202 **2,950** after dispatch. Chattogram gets **+48** in a Maxpro batch. The 2-unit difference is recorded. |
+| **Where** | Transfers & Samples → **Depot Transfer** |
+| **Do** | 1. Dhaka manager: Depot Transfer → **New transfer**: To depot **Chattogram**, Maxpro, batch **25202**, quantity **50**; save. 2. Open it and **Approve** (if the manager may not approve their own transfer, the administrator does). 3. Chattogram manager (Window 2): Depot Transfer → open this transfer → **Receive**. |
+| **Expect** | 2. "Transfer approved"; status **In Transit**; the stock has left Dhaka. 3. "Transfer received"; status **Received**. |
+| **Also check** | Dhaka Maxpro 25202 **2,950** after step 2. Chattogram: a Maxpro batch **25202** with **50** after step 3 (not before). The Chattogram manager cannot approve; the Dhaka manager cannot receive. |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### M5 · Sample/gift and export
+#### N5 · Sample/gift and export
 | | |
 |---|---|
 | **Who** | Dhaka manager, Window 1 |
 | **Where** | Transfers & Samples → **Samples & Gifts**, then **Exports** |
-| **Do** | Sample Gift: **5 Calbo-D** to a doctor, then approve. Export: any product, with country and ports. Create a second one and cancel it while it is Pending. |
-| **Expect** | **Approved:** stock goes down (Calbo-D **2,488**). There is no money: nothing appears in collections or receivables. The pending one can be cancelled; an approved one cannot. |
+| **Do** | 1. Manager: Samples & Gifts → **New Sample Gift**: a doctor, **5 Calbo-D**; save the draft, open it, **Submit**. 2. Manager tries **Approve**; then the administrator (Window 2) approves it. 3. Manager: **Mark delivered**. 4. Exports → **New Export**: any product, country and ports; save, Submit. Administrator: **Reject** it (try first without a reason). |
+| **Expect** | 2. The manager may not approve their own document; the administrator can. On approval the stock leaves (Calbo-D **2,488**), earliest expiry first. 3. Status **Delivered**. 4. Reject needs a reason; the rejected export moves no stock. |
+| **Also check** | No money anywhere: nothing in Collections, Receivables or deposits. |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### M6 · No negative stock
+#### N6 · No negative stock
 | | |
 |---|---|
 | **Who** | Dhaka manager |
@@ -879,18 +923,18 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Expect** | No negative numbers anywhere. |
 | **Result** | ☐ Pass ☐ Fail |
 
-### N. App extras
+### O. App extras
 
-#### N1 · Profile and password
+#### O1 · Profile and password
 | | |
 |---|---|
 | **Who** | Rahim, phone |
 | **Where** | Menu → **Profile**; Menu → **Privacy & Security** |
 | **Do** | Change the name and photo. Change the password, sign out, then sign in with the old password and then the new one. |
-| **Expect** | The profile is saved. The old password is refused and the new one works. Note the new password, because a reset (Part 8) brings back the old one. |
+| **Expect** | The profile is saved. The old password is refused and the new one works. Note the new password, because a reset (Part 12) brings back the old one. |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### N2 · Cold-chain item
+#### O2 · Cold-chain item
 | | |
 |---|---|
 | **Who** | Order entry, then the manager, then Rahim |
@@ -898,7 +942,7 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Expect** | Insulin is listed as cold chain. The memo shows the STORAGE / cold-chain tag. |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### N3 · New chemist shop from the app
+#### O3 · New chemist shop from the app
 | | |
 |---|---|
 | **Who** | Rahim, phone |
@@ -906,7 +950,7 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Expect** | Saved. On the web (Master Data → Customers or Chemist Shop) it appears as **cash only** until the depot sets credit terms. |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### N4 · My activity
+#### O4 · My activity
 | | |
 |---|---|
 | **Who** | Rahim, phone |
@@ -914,9 +958,9 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Expect** | Every accept, check-in, delivery and collection from today, newest first. |
 | **Result** | ☐ Pass ☐ Fail |
 
-### O. Administration
+### P. Administration
 
-#### O1 · Create a user
+#### P1 · Create a user
 | | |
 |---|---|
 | **Who** | Administrator, Window 2 |
@@ -925,7 +969,7 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Expect** | It works; they see only the billing menus (as in A2). |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### O2 · Block a delivery person
+#### P2 · Block a delivery person
 | | |
 |---|---|
 | **Who** | Administrator (Window 2), then Rahim (phone) |
@@ -933,7 +977,7 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Expect** | Blocked: the app stops at once with a message. Unblocked: it works again. |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### O3 · Data import
+#### P3 · Data import
 | | |
 |---|---|
 | **Who** | Administrator, Window 2 |
@@ -942,7 +986,7 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Expect** | The bad row is flagged and Commit is refused. After the fix both customers load, and they appear in the 1. Create Order customer list. |
 | **Result** | ☐ Pass ☐ Fail |
 
-#### O4 · Audit log
+#### P4 · Audit log
 | | |
 |---|---|
 | **Who** | Administrator (or Finance), Window 2 |
@@ -952,8 +996,10 @@ Everything can be corrected until the depot approves the delivery in the evening
 
 ---
 
-## Part 6B. Busy-data checks (data set B)
-Reset to **data set B** first ([Part 8](#part-8-reset-staging)). The numbers below are those of a fresh data set B; they change as you approve things.
+## Part 9. Day 3: busy-data checks (section X)
+**Day 3, data set B.** **Goal:** the screens stay correct, fast and easy with hundreds of records, and every approval queue works.
+
+Switch to **data set B** first ([Part 12](#part-12-switch-data-sets-reset)). The numbers below are those of a fresh data set B; they change as you approve things.
 
 #### X1 · My tasks on the Dashboard
 | | |
@@ -1012,7 +1058,8 @@ Reset to **data set B** first ([Part 8](#part-8-reset-staging)). The numbers bel
 | **Expect** | My Tasks lists their memos; Wallet shows their cash; Collections and Credit Chemist Shops list the right shops. Rubel sees only Chattogram memos. Scrolling long lists is smooth. |
 | **Result** | ☐ Pass ☐ Fail |
 
-## Part 6C. Screen usability checks (either data set)
+## Part 10. Day 3: screen usability (section U)
+**Day 3, either data set.** **Goal:** every screen says what it is for and what comes next, and the same patterns are used everywhere.
 
 #### U1 · Menu and page titles
 | | |
@@ -1058,16 +1105,9 @@ Reset to **data set B** first ([Part 8](#part-8-reset-staging)). The numbers bel
 
 ---
 
-## Part 7. Time plan
-| Day | Parts | Time |
-|---|---|---|
-| Day 1 | Setup, A, B, C, D, E, F, collection approval, H | about 3½ hours |
-| Day 2 | G, I, J, K, L, M, N, O | about 3 hours |
-| Day 3 | Reset to data set B, then 6B and 6C | about 2 hours |
+## Part 11. Expected numbers (data set A)
+Use these to check the stock, wallet and receivables numbers on Day 1 and Day 2. **Do not reset between Day 1 and Day 2.**
 
-Don't reset between day 1 and day 2. Every number below is for data set A.
-
-### Expected numbers (quick check)
 **Dhaka stock (available)**
 
 | After | Rolac 25101 | Maxpro 25201 | Fexo 25301 | Calbo-D 25501 | Zymet 25401 | Oral Saline |
@@ -1079,9 +1119,9 @@ Don't reset between day 1 and day 2. Every number below is for data set A.
 | B10/B11 | 188 | 280 | 1,490 | 2,490 | 740 | 5 |
 | E2 delivery approved | 188 | 280 | 1,490 | 2,490 | 740 | 5 |
 | F2 returns counted | 188 | 288 | 1,490 | 2,493 | 740 | 5 |
-| G1 / G3 | 188 | 278 | 1,485 → 1,490 | 2,493 | 740 | 5 |
-| J1 / J4 | 188 | 278 | 1,490 | 2,493 | 750 → 749 | 5 |
-| M3 / M5 | 188 | 278 | 1,485 | 2,488 | 749 | 5 |
+| I1 / I3 | 188 | 278 | 1,485 → 1,490 | 2,493 | 740 | 5 |
+| K1 / K4 | 188 | 278 | 1,490 | 2,493 | 750 → 749 | 5 |
+| N3 / N5 | 188 | 278 | 1,485 | 2,488 | 749 | 5 |
 
 C4 (Moon, Fexo 5) also reserves 5 Fexo when validated, so from C4 on, Fexo shows 5 less than this table.
 
@@ -1093,21 +1133,21 @@ C4 (Moon, Fexo 5) also reserves 5 Fexo when validated, so from C4 on, Fexo shows
 | E2 | 0 | 295.60 | 0 |
 | H1 deposit 200 | 0 | 0 | 95.60 |
 | H4 cash handed in | 0 | 0 | 0 |
-| G4 depot collected 70 | 0 | 70.00 | 0 |
-| I3 credit cleared | 0 | 123.00 | 0 |
-| I4 deposited and approved | 0 | 0 | 0 |
+| I4 depot collected 70 | 0 | 70.00 | 0 |
+| J3 credit cleared | 0 | 123.00 | 0 |
+| J4 deposited and approved | 0 | 0 | 0 |
 
 **Receivables**
 
 | After | Popular | Arogga |
 |---|---|---|
 | E2/E3 | 53.00 | 2,100.00 |
-| I3 | – | 2,100.00 |
-| J2 | – | 1,750.00 |
+| J3 | – | 2,100.00 |
+| K2 | – | 1,750.00 |
 
 ---
 
-## Part 8. Reset staging
+## Part 12. Switch data sets (reset)
 This loads one of the two data sets ([1.6](#16-the-two-data-sets)) and throws away everything done since. It takes about a minute. In Git Bash from `C:\project\distribution_reneta\distribution_reneta_webapp`, run the three lines with the file of the data set you want:
 
 | Data set | File |
@@ -1124,11 +1164,11 @@ For data set B, write `/backups/BUSY-test-data.dump` in the second line. It ends
 
 After a reset:
 - Sign in again on the web and in the app.
-- Passwords changed in N1 or O1 are back to the ones in `ACCOUNTS.md`.
+- Passwords changed in O1 or P1 are back to the ones in `ACCOUNTS.md`.
 
 ---
 
-## Part 9. Reporting a failure
+## Part 13. Reporting a failure
 For every Fail, send one block:
 ```
 Test: D6
@@ -1145,7 +1185,7 @@ Error id: <if the screen says "Something went wrong on the server", copy the id>
 
 ---
 
-## Part 10. Troubleshooting
+## Part 14. Troubleshooting
 | Problem | What to do |
 |---|---|
 | http://localhost:9091 doesn't open | Start Docker Desktop, then run the `up -d` command in 1.2. |
@@ -1169,6 +1209,6 @@ docker logs renata_v2-backend-1 --since 10m
 
 ## Questions for the owner (answer while testing)
 1. **Cash-only shops and credit.** The app lets a delivery person put a balance on credit even for a cash-only shop (e.g. Shapla). Should that be blocked?
-2. **Batch numbers.** Are Renata's batch numbers digits only? Letters are refused today (M2).
+2. **Batch numbers.** Are Renata's batch numbers digits only? Letters are refused today (N2).
 3. **What order entry may see.** Order entry can open 4. Approve Deliveries, Stock In, Transfers & Samples and Approve Adjustments to look (they cannot approve there). Should those screens be hidden from order entry instead?
 4. **Credit rule.** An order goes to "Needs approval" when outstanding + order > credit limit, or when the customer has a memo past its payment days. Is that right? Who may approve (today: managers, billing and administrators)?
