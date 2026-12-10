@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
@@ -40,6 +40,16 @@ import {
   labelClass,
   numberInputClass,
 } from "@/components/orders/orderMgmtUi";
+
+interface ReferenceMemo {
+  order_id: number;
+  order_number?: string | null;
+  memo_number?: string | null;
+  customer_name: string;
+  route_code?: string | null;
+  route_name?: string | null;
+  delivery_date: string;
+}
 
 interface ComboboxOption {
   value: string;
@@ -294,6 +304,8 @@ export default function OrderEntry() {
   const [orderType, setOrderType] = useState<"without" | "with">("without");
   const [referenceOrders, setReferenceOrders] = useState<ApiOrder[]>([]);
   const [referenceLoading, setReferenceLoading] = useState(false);
+  // Past memos to copy from: validated orders of the user's depot (the MIS report list).
+  const [referenceMemos, setReferenceMemos] = useState<ReferenceMemo[]>([]);
   const [referenceId, setReferenceId] = useState("");
   const [editingItem, setEditingItem] = useState<DraftItem | null>(null);
   const [editForm, setEditForm] = useState<Partial<DraftItem>>({});
@@ -328,13 +340,20 @@ export default function OrderEntry() {
     document.title = "Create Order | Renata";
   }, []);
 
+  // Loaded once per visit. (It used to depend on its own loading state, so an empty list or an error
+  // made it reload in a loop and the field kept flipping to "Loading reference orders...".)
+  const referenceRequested = useRef(false);
   const loadReferenceOrders = useCallback(async () => {
-    if (referenceOrders.length > 0 || referenceLoading) return;
+    if (referenceRequested.current) return;
+    referenceRequested.current = true;
     try {
       setReferenceLoading(true);
-      const data: ApiOrder[] = await apiEndpoints.orders.getAll();
-      const filtered = data.filter((order) => order.status !== "Draft");
-      setReferenceOrders(filtered);
+      // GET /orders only lists orders not yet validated, so past memos come from the MIS report list.
+      const data = await apiEndpoints.orders.getMISReport();
+      const memos: ReferenceMemo[] = (Array.isArray(data) ? data : data?.items || [])
+        .filter((memo: ReferenceMemo) => memo.order_id)
+        .sort((a: ReferenceMemo, b: ReferenceMemo) => b.order_id - a.order_id);
+      setReferenceMemos(memos);
     } catch (error: any) {
       console.error("Failed to load reference orders", error);
       toast({
@@ -345,7 +364,7 @@ export default function OrderEntry() {
     } finally {
       setReferenceLoading(false);
     }
-  }, [referenceOrders.length, referenceLoading, toast]);
+  }, [toast]);
 
   useEffect(() => {
     let mounted = true;
@@ -756,12 +775,27 @@ export default function OrderEntry() {
     }
   }, [form.batchNumber, batches]);
 
-  const referenceOptions: ComboboxOption[] = referenceOrders.map((order) => ({
-    value: String(order.id),
-    label: order.order_number || `order-${order.id}`,
-    description: `${formatDate(order.delivery_date)} • ${order.status}`,
-    payload: order,
+  const referenceOptions: ComboboxOption[] = referenceMemos.map((memo) => ({
+    value: String(memo.order_id),
+    label: `${memo.memo_number || memo.order_number || `order-${memo.order_id}`} · ${memo.customer_name}`,
+    description: `${formatDate(memo.delivery_date)} • ${memo.route_name || memo.route_code || ""}`,
   }));
+
+  /** Copy a past order: load it in full (items included), then fill the form from it. */
+  const pickReferenceOrder = async (orderIdToCopy: string) => {
+    setReferenceId(orderIdToCopy);
+    try {
+      setReferenceLoading(true);
+      const order: ApiOrder = await apiEndpoints.orders.getById(orderIdToCopy);
+      setReferenceOrders([order]);
+      applyReferenceOrder(order);
+      clearError("reference");
+    } catch (error: any) {
+      toast({ title: "Unable to load that order", description: error?.message || "Please try again.", variant: "destructive" });
+    } finally {
+      setReferenceLoading(false);
+    }
+  };
 
   const applyReferenceOrder = (order: ApiOrder) => {
     setReferenceId(String(order.id));
@@ -1114,20 +1148,12 @@ export default function OrderEntry() {
             <SearchableCombobox
               kind="reference"
               label="Reference order"
-              placeholder={referenceLoading ? "Loading reference orders..." : "Select reference order"}
+              placeholder={referenceLoading ? "Loading..." : "Search a past memo by shop, memo no. or date"}
               options={referenceOptions}
               value={referenceId}
-              onSelect={(option) => {
-                const refOrder: ApiOrder | undefined = option.payload;
-                if (refOrder) {
-                  applyReferenceOrder(refOrder);
-                  clearError("reference");
-                } else {
-                  setReferenceId(option.value);
-                }
-              }}
+              onSelect={(option) => pickReferenceOrder(option.value)}
               disabled={referenceLoading}
-              emptyMessage={referenceOrders.length ? "No matching order" : "No submitted/approved orders yet"}
+              emptyMessage={referenceMemos.length ? "No matching memo" : "No validated orders yet to copy from"}
               error={errors.reference}
             />
           </div>
