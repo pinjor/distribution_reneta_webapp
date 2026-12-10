@@ -147,6 +147,17 @@ All colors MUST be HSL.
     --sidebar-accent-foreground: 220 20% 97%;
     --sidebar-border: 220 45% 14%;
     --sidebar-ring: 213 100% 72%;
+
+    /* Brand tokens for dark mode: dark tiles, light-navy text; fills and borders stay navy. */
+    --brand-from: #0C4CA1;
+    --brand-to: #0C4CA1;
+    --brand-deep: #70ADFF;
+    --brand-hover-from: #08357A;
+    --brand-hover-to: #08357A;
+    --brand-tile-from: #1B283B;
+    --brand-tile-via: #1B304D;
+    --brand-tile-to: #22395A;
+    --brand-muted: #A9B8CC;
   }
 }
 
@@ -387,3 +398,45 @@ All colors MUST be HSL.
     z-index: 0;
   }
 }
+
+/* ---------------------------------------------------------------------------------------------
+   Dark mode for the card-style screens.
+   Many screens write light colours directly (bg-white, text-[#0B1B33], border-[#D5E1F2] ...).
+   In dark mode these are mapped to the dark palette already used by the screens that have their
+   own dark: classes (#151F30 cards, #1B283B / #1B304D tints, #2C3B50 borders, #F1F5F9 / #A9B8CC text,
+   #70ADFF links). An element that sets its own dark colour (a "dark:bg-" / "dark:text-" /
+   "dark:border-" class) keeps it. Light mode is not affected.
+   --------------------------------------------------------------------------------------------- */
+
+/* Surfaces */
+.dark .bg-white:not([class*="dark:bg-"]) { background-color: #151F30; }
+.dark :is(.bg-\[\#F8FAFC\], .bg-\[\#F7FAFE\], .bg-\[\#F8FBFF\], .bg-\[\#F1F5F9\], .bg-gray-50, .bg-gray-100, .bg-slate-50, .bg-muted\/60):not([class*="dark:bg-"]) { background-color: #1B283B; }
+.dark :is(.bg-\[\#EAF2FC\], .bg-\[\#E7EEF8\], .bg-\[\#EEF4FB\]):not([class*="dark:bg-"]) { background-color: #1B304D; }
+
+/* Borders */
+.dark :is(.border-\[\#D5E1F2\], .border-\[\#E2E8F0\], .border-\[\#E1E9F5\], .border-\[\#CBD5E1\], .border-gray-200):not([class*="dark:border-"]) { border-color: #2C3B50; }
+.dark .border-\[\#0C4CA1\]:not([class*="dark:border-"]) { border-color: #70ADFF; }
+
+/* Text */
+.dark :is(.text-\[\#0B1B33\], .text-\[\#1E293B\], .text-\[\#172B4D\], .text-gray-900, .text-gray-800):not([class*="dark:text-"]) { color: #F1F5F9; }
+.dark :is(.text-\[\#2C4A73\], .text-\[\#475569\], .text-\[\#64748B\], .text-gray-600, .text-gray-500):not([class*="dark:text-"]) { color: #A9B8CC; }
+.dark :is(.text-\[\#0C4CA1\], .text-\[\#0C4DA1\], .text-\[\#08357A\], .text-\[\#0A3F86\]):not([class*="dark:text-"]) { color: #70ADFF; }
+
+/* Hover tints */
+.dark :is(.hover\:bg-\[\#EAF2FC\], .hover\:bg-\[\#E7EEF8\], .hover\:bg-gray-50):not([class*="dark:hover:bg-"]):hover { background-color: #1B304D; }
+.dark :is(.hover\:text-\[\#08357A\], .hover\:text-\[\#0C4CA1\], .hover\:text-\[\#0A3F86\]):not([class*="dark:hover:text-"]):hover { color: #9CC6FF; }
+
+/* Status colours (pills, badges, notes) */
+.dark .bg-\[\#ECFDF5\]:not([class*="dark:bg-"]) { background-color: #052E1C; }
+.dark :is(.text-\[\#15803D\], .text-\[\#047857\]):not([class*="dark:text-"]) { color: #4ADE80; }
+.dark .bg-\[\#FEF2F2\]:not([class*="dark:bg-"]) { background-color: #3B1212; }
+.dark :is(.text-\[\#B91C1C\], .text-\[\#DC2626\]):not([class*="dark:text-"]) { color: #FCA5A5; }
+.dark :is(.bg-\[\#FFEDD5\], .bg-\[\#FFFBEB\], .bg-\[\#FEF3C7\]):not([class*="dark:bg-"]) { background-color: #3B2A0A; }
+.dark :is(.text-\[\#C2410C\], .text-\[\#B45309\]):not([class*="dark:text-"]) { color: #FBBF24; }
+.dark :is(.border-\[\#FECACA\]):not([class*="dark:border-"]) { border-color: #7F1D1D; }
+
+/* Form fields: dark field, light text */
+.dark :is(input, textarea, select):not([class*="dark:bg-"]):not([type="checkbox"]):not([type="radio"]) { color-scheme: dark; }
+
+/* Card shadows are tuned for a light page; on dark they show as a pale halo */
+.dark [class*="shadow-[0_16px_40px_-28px_rgba(12,76,161"] { box-shadow: 0 16px 40px -28px rgba(0, 0, 0, 0.8); }
