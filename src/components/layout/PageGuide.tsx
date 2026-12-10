@@ -8,12 +8,12 @@ import { useAuth } from "@/contexts/AuthContext";
 import { FlowStepper } from "@/components/layout/FlowStepper";
 import { cn } from "@/lib/utils";
 
-const STORE_KEY = "dms.guide.collapsed";
+const STORE_KEY = "dms.guide.expanded";
 
 /** Hub screens that explain themselves (owner request): no "How this works" box. */
 const NO_GUIDE_PATHS = new Set(["/", "/distribution/cockpit", "/orders/distribution-cockpit"]);
 
-function collapsedPaths(): string[] {
+function expandedPaths(): string[] {
   try {
     return JSON.parse(localStorage.getItem(STORE_KEY) || "[]");
   } catch {
@@ -23,22 +23,22 @@ function collapsedPaths(): string[] {
 
 /**
  * "How this works" strip under the page header: the screen's steps and the usual next screen.
- * Open the first time a user visits a screen; once collapsed it stays collapsed for that screen.
+ * Closed by default; a screen the user opens stays open for them on that screen.
  */
 export function PageGuide() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { permissions } = useAuth();
   const guide = guideFor(pathname);
-  const [collapsed, setCollapsed] = useState<string[]>(collapsedPaths);
+  const [expanded, setExpanded] = useState<string[]>(expandedPaths);
   if (!guide || guide.steps.length === 0 || NO_GUIDE_PATHS.has(pathname.replace(/\/+$/, "") || "/")) return null;
 
   const key = pathname.replace(/\/\d+(?=\/|$)/g, "/:id");
-  const isCollapsed = collapsed.includes(key);
+  const isCollapsed = !expanded.includes(key);
   const toggle = () => {
-    const nextList = isCollapsed ? collapsed.filter((item) => item !== key) : [...collapsed, key];
+    const nextList = isCollapsed ? [...expanded, key] : expanded.filter((item) => item !== key);
     localStorage.setItem(STORE_KEY, JSON.stringify(nextList));
-    setCollapsed(nextList);
+    setExpanded(nextList);
   };
   const next = guide.next && canAccessMenuPath(guide.next.path, permissions) ? guide.next : undefined;
 
