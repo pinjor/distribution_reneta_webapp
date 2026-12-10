@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious, PaginationEllipsis } from "@/components/ui/pagination";
 import { Search, Plus, Edit, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
 import { emptyTipFor } from "@/lib/pageGuides";
+import { isLoadingMessage, SkeletonBar } from "@/components/ui/loading-skeletons";
 import { getBadgeVariant, StatusColorMap } from "@/utils/badgeColors";
 
 export interface ColumnDef<T> {
@@ -264,7 +265,17 @@ export function MasterDataTable<T extends { id: string | number } & Record<strin
             </TableRow>
           </TableHeader>
           <TableBody>
-            {paginatedData.length === 0 ? (
+            {paginatedData.length === 0 && isLoadingMessage(emptyMessage) ? (
+              Array.from({ length: 6 }).map((_, row) => (
+                <TableRow key={`skeleton-${row}`}>
+                  {Array.from({ length: totalColumns }).map((__, col) => (
+                    <TableCell key={col}>
+                      <SkeletonBar className="w-full max-w-[8rem]" />
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))
+            ) : paginatedData.length === 0 ? (
               <TableRow>
                 <TableCell
                   colSpan={totalColumns}

@@ -40,6 +40,7 @@ import {
 import { localDateString } from "@/lib/dates";
 import { formatTaka } from "@/lib/format";
 import { pickPeople, pickVehicles } from "@/lib/pickers";
+import { CardListSkeleton } from "@/components/ui/loading-skeletons";
 import { CancelOrdersDialog } from "@/components/orders/CancelOrdersDialog";
 
 interface RouteWiseOrderItem {
@@ -829,10 +830,7 @@ export default function RouteWiseOrderList() {
 
       <div className="space-y-2">
         {ordersLoading ? (
-          <OrderPanel className="flex flex-col items-center gap-2 py-10 text-center">
-            <Loader2 className="h-8 w-8 animate-spin text-[#0C4CA1]" />
-            <p className="text-sm text-[#64748B]">Loading orders…</p>
-          </OrderPanel>
+          <CardListSkeleton rows={5} />
         ) : filteredRouteCards.length === 0 ? (
           <OrderPanel className="flex flex-col items-center gap-2 py-10 text-center">
             <Package className="h-8 w-8 text-[#94A3B8]" />

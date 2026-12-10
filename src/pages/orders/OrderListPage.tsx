@@ -32,6 +32,7 @@ import { formatTaka } from "@/lib/format";
 import { isSalesOfficer } from "@/lib/pickers";
 import { localDateString } from "@/lib/dates";
 import { Input } from "@/components/ui/input";
+import { CardListSkeleton } from "@/components/ui/loading-skeletons";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 interface ApiOrderItem {
@@ -148,6 +149,7 @@ export default function OrderListPage() {
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
   const [selectedOrders, setSelectedOrders] = useState<number[]>([]);
   const [validatingOrders, setValidatingOrders] = useState<Set<number>>(new Set());
+  const [savingSelection, setSavingSelection] = useState<Set<number>>(new Set());
   const [deletingOrderId, setDeletingOrderId] = useState<number | null>(null);
   const [cancellingOrder, setCancellingOrder] = useState<{ id: number; label: string } | null>(null);
   const [loading, setLoading] = useState(false);
@@ -581,18 +583,28 @@ export default function OrderListPage() {
     }
   };
 
+  // Ticking an item shows at once and is saved in the background: only this order changes, the list is not reloaded.
   const updateSelection = async (order: ApiOrder, items: ApiOrderItem[]) => {
+    const before = order.items;
+    setOrders((prev) => prev.map((o) => (o.id === order.id ? { ...o, items } : o)));
+    setSavingSelection((prev) => new Set(prev).add(order.id));
     try {
       await apiEndpoints.orders.update(order.id, {
         items: items.map(mapItemPayload),
       });
-      loadOrders();
     } catch (error: any) {
       console.error("Failed to update selection", error);
+      setOrders((prev) => prev.map((o) => (o.id === order.id ? { ...o, items: before } : o)));
       toast({
         title: "Unable to update selection",
         description: error?.message || "Please try again later.",
         variant: "destructive",
+      });
+    } finally {
+      setSavingSelection((prev) => {
+        const next = new Set(prev);
+        next.delete(order.id);
+        return next;
       });
     }
   };
@@ -757,11 +769,8 @@ export default function OrderListPage() {
             </div>
           </div>
 
-          {loading ? (
-            <div className="flex flex-col items-center justify-center gap-2 py-12 text-center text-muted-foreground">
-              <ClipboardList className="h-10 w-10 animate-pulse" />
-              <p className="text-sm">Loading orders…</p>
-            </div>
+          {loading && orders.length === 0 ? (
+            <CardListSkeleton rows={6} />
           ) : filteredOrders.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-2 py-12 text-center text-muted-foreground">
               <ClipboardList className="h-10 w-10" />
@@ -808,8 +817,8 @@ export default function OrderListPage() {
 
                 return (
                   <div key={order.id} className={`rounded-xl border border-[#D5E1F2] bg-white dark:border-[#2C3B50] dark:bg-[#151F30] ${selectedOrders.includes(order.id) ? 'border-[#0C4CA1] bg-[#EAF2FC]/50 dark:bg-[#1B304D]/40' : ''}`}>
-                    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                      <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex items-center justify-between gap-3 px-4 py-3">
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
                         <Checkbox
                           checked={selectedOrders.includes(order.id)}
                           onCheckedChange={(checked) => handleOrderSelection(order.id, Boolean(checked))}
@@ -844,6 +853,11 @@ export default function OrderListPage() {
                             <span className="font-semibold text-[#0B1B33]">{formatTaka(orderValue(order))}</span>
                             <span>
                               {order.items.length} item{order.items.length === 1 ? "" : "s"}
+                              {!allItemsSelected && (
+                                <span className="ml-1 rounded bg-[#FFEDD5] px-1 font-semibold text-[#C2410C]">
+                                  {order.items.filter((item) => item.selected === false).length} left out
+                                </span>
+                              )}
                             </span>
                             <span>
                               Delivery {formatDate(order.delivery_date)}
@@ -860,7 +874,7 @@ export default function OrderListPage() {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex shrink-0 items-center gap-2">
                         {status === "approval" && canApproveException ? (
                           <Button type="button" variant="ntSecondary" className="!h-8" onClick={() => openApproveException(order)} disabled={loading}>
                             <ShieldCheck className="h-3.5 w-3.5" />
@@ -872,8 +886,8 @@ export default function OrderListPage() {
                             variant="ntPrimary"
                             className="!h-8"
                             onClick={() => handleValidate(order)}
-                            disabled={loading || validatingOrders.has(order.id) || !allItemsSelected}
-                            title={allItemsSelected ? (status === "failed" ? "Try validating again" : "Validate this order") : "Tick all items (open the order) to validate"}
+                            disabled={loading || validatingOrders.has(order.id) || savingSelection.has(order.id) || !someItemsSelected}
+                            title={!someItemsSelected ? "Tick at least one item (open the order) to validate" : allItemsSelected ? (status === "failed" ? "Try validating again" : "Validate this order") : "Validate the ticked items only"}
                           >
                             {validatingOrders.has(order.id) ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
                             {status === "failed" ? "Retry" : "Validate"}

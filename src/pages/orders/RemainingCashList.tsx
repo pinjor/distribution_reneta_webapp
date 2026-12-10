@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { FilterSelect, OrderPageShell, OrderPanel, dialogContentClass, fieldClass, numberInputClass, panelClass, tableHeadClass } from "@/components/orders/orderMgmtUi";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatTaka } from "@/lib/format";
+import { CardListSkeleton } from "@/components/ui/loading-skeletons";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 
@@ -359,10 +360,7 @@ export default function RemainingCashList() {
 
       <div className="space-y-2">
         {loading ? (
-          <OrderPanel className="flex flex-col items-center gap-2 py-10 text-center">
-            <Loader2 className="h-8 w-8 animate-spin text-[#0C4CA1]" />
-            <p className="text-sm text-[#64748B]">Loading remaining cash list…</p>
-          </OrderPanel>
+          <CardListSkeleton rows={5} />
         ) : loadingGroups.length === 0 ? (
           <OrderPanel className="flex flex-col items-center gap-2 py-10 text-center">
             <Package className="h-8 w-8 text-[#94A3B8]" />

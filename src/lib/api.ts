@@ -258,6 +258,9 @@ export const apiEndpoints = {
   // Authentication
   auth: {
     login: (data: any) => api.post('/auth/login', data),
+    demoAccounts: () => api.get('/auth/demo-accounts'),
+    demoLogin: (data: { role: string; employee_id?: number; remember_me?: boolean }) =>
+      api.post('/auth/demo-login', data),
     signup: (data: any) => api.post('/auth/signup', data),
     me: () => api.get('/auth/me'),
     logout: () => api.post('/auth/logout', {}),

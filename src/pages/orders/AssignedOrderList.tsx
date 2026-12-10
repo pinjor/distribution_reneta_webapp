@@ -37,6 +37,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { formatTaka } from "@/lib/format";
 import { pickPeople, pickVehicles } from "@/lib/pickers";
+import { CardListSkeleton } from "@/components/ui/loading-skeletons";
 import { FilterSelect, OrderPageShell, OrderPanel, dialogContentClass, fieldClass, labelClass, numberInputClass, panelClass, requiredMark, selectItemClass, selectPanelClass, tableHeadClass } from "@/components/orders/orderMgmtUi";
 
 
@@ -701,10 +702,7 @@ export default function AssignedOrderList() {
 
       <div className="space-y-2">
           {ordersLoading ? (
-            <OrderPanel className="flex flex-col items-center gap-2 py-10 text-center">
-              <Loader2 className="h-8 w-8 animate-spin text-[#0C4CA1]" />
-              <p className="text-sm text-[#64748B]">Loading orders…</p>
-            </OrderPanel>
+            <CardListSkeleton rows={5} />
           ) : visibleLoadingGroups.length === 0 ? (
             <OrderPanel className="flex flex-col items-center gap-2 py-10 text-center">
               <Package className="h-8 w-8 text-[#94A3B8]" />

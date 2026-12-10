@@ -12,6 +12,7 @@ import { canShowDraftEdit } from "@/lib/draftDocumentUi";
 import { useDraftCapabilities } from "@/hooks/useDraftCapabilities";
 import { DraftWorkflowSlot } from "@/components/delivery/DraftWorkflowSlot";
 import { DocumentWorkflowActions } from "@/components/delivery/DocumentWorkflowActions";
+import { DetailSkeleton } from "@/components/ui/loading-skeletons";
 import { IssuedBatchesCard, type IssuedBatch } from "@/components/delivery/IssuedBatchesCard";
 
 interface SampleGiftDelivery {
@@ -87,12 +88,7 @@ export default function SampleGiftDeliveryDetail() {
   if (loading) {
     return (
       <main>
-        <Card>
-          <CardContent className="py-16 text-center">
-            <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4 text-primary" />
-            <p className="text-muted-foreground">Loading delivery details...</p>
-          </CardContent>
-        </Card>
+        <DetailSkeleton />
       </main>
     );
   }

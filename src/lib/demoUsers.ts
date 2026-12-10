@@ -1,14 +1,18 @@
-export interface DemoUser {
-  id: string;
-  label: string;
+/**
+ * Temporary dev/staging demo account types (remove when development is complete).
+ * Accounts are served dynamically by GET /api/auth/demo-accounts when DEMO_LOGIN_ENABLED is on.
+ */
+export interface DemoAccount {
+  id: number;
   role: string;
-  email: string;
-  password: string;
+  role_label: string;
   description: string;
+  name: string;
+  email?: string | null;
+  depot_name?: string | null;
 }
 
-/**
- * Demo accounts are not offered on the login screen any more (real users only).
- * Local demo logins are listed in CLAUDE.md for developers.
- */
-export const DEMO_USERS: DemoUser[] = [];
+export interface DemoAccountsResponse {
+  enabled: boolean;
+  accounts: DemoAccount[];
+}

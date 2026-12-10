@@ -1,8 +1,9 @@
 import type { FormEvent } from "react";
 import { ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { DemoUser } from "@/lib/demoUsers";
+import type { DemoAccount } from "@/lib/demoUsers";
 import { AuthFrame, authButtonClass, authFieldClass } from "@/components/auth/AuthFrame";
+import { DemoLoginPanel } from "@/components/auth/DemoLoginPanel";
 
 export interface SignInCardProps {
   email: string;
@@ -15,9 +16,9 @@ export interface SignInCardProps {
   onRememberMeChange: (value: boolean) => void;
   isLoading: boolean;
   onSubmit: (e: FormEvent) => void;
-  demoUsers?: DemoUser[];
-  onDemoLogin?: (demo: DemoUser) => void;
-  activeDemoId?: string | null;
+  demoAccounts?: DemoAccount[];
+  onDemoLogin?: (account: DemoAccount) => void;
+  activeDemoRole?: string | null;
   brandName?: string;
   brandSubtitle?: string;
 }
@@ -35,9 +36,9 @@ export function SignInCard({
   onRememberMeChange,
   isLoading,
   onSubmit,
-  demoUsers = [],
+  demoAccounts = [],
   onDemoLogin,
-  activeDemoId,
+  activeDemoRole,
   brandName = "Renata Distribution",
   brandSubtitle = "Depot orders, stock, and collections on one desk.",
 }: SignInCardProps) {
@@ -46,11 +47,11 @@ export function SignInCard({
           <h2 className="text-[1.85rem] font-semibold tracking-[-0.035em] text-[#0B1B33]">
             Sign in
           </h2>
-          <p className="mt-2 text-sm leading-relaxed text-[#2C4A73]">
+          <p className="mt-1.5 text-sm leading-relaxed text-[#2C4A73]">
             Use the account issued for your depot.
           </p>
 
-          <form onSubmit={onSubmit} className="mt-8 space-y-5">
+          <form onSubmit={onSubmit} className="mt-6 space-y-4">
             <div className="space-y-1.5">
               <label htmlFor="login-email" className="text-sm font-medium text-[#0B1B33]">
                 Email
@@ -112,7 +113,7 @@ export function SignInCard({
               disabled={isLoading}
               className={authButtonClass}
             >
-              {isLoading && !activeDemoId ? (
+              {isLoading && !activeDemoRole ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <>
@@ -123,29 +124,13 @@ export function SignInCard({
             </button>
           </form>
 
-          {demoUsers.length > 0 && onDemoLogin && (
-            <div className="mt-8">
-              <p className="text-sm font-medium text-[#0B1B33]">Demo desks</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {demoUsers.map((demo) => {
-                  const loading = isLoading && activeDemoId === demo.id;
-                  return (
-                    <button
-                      key={demo.id}
-                      type="button"
-                      title={demo.description}
-                      onClick={() => onDemoLogin(demo)}
-                      disabled={isLoading}
-                      className="inline-flex items-center gap-2 rounded-full border border-[#D5E1F2] bg-[#F7FAFF] px-3.5 py-2 text-sm font-medium text-[#0C4CA1] transition-colors hover:border-[#0C4CA1] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C4CA1]/30 disabled:opacity-60"
-                    >
-                      {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                      {demo.label}
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="mt-2 text-xs text-[#2C4A73]">Shared password admin123</p>
-            </div>
+          {demoAccounts.length > 0 && onDemoLogin && (
+            <DemoLoginPanel
+              accounts={demoAccounts}
+              onSelect={onDemoLogin}
+              activeRole={activeDemoRole}
+              isLoading={isLoading}
+            />
           )}
 
     </AuthFrame>

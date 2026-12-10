@@ -11,6 +11,7 @@ import { apiEndpoints } from "@/lib/api";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useDraftCapabilities } from "@/hooks/useDraftCapabilities";
 import { EmptyState } from "@/components/layout/EmptyState";
+import { CardListSkeleton } from "@/components/ui/loading-skeletons";
 import { DraftWritesNotice } from "@/pages/delivery/DraftWritesNotice";
 
 interface SampleGiftDelivery {
@@ -136,12 +137,7 @@ export default function SampleGiftDeliveryList() {
       )}
 
       {loading ? (
-        <Card>
-          <CardContent className="py-16 text-center">
-            <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4 text-primary" />
-            <p className="text-muted-foreground">Loading sample gift deliveries...</p>
-          </CardContent>
-        </Card>
+        <CardListSkeleton rows={5} />
       ) : filteredDeliveries.length === 0 ? (
         <EmptyState
           message={searchTerm ? "No samples or gifts match your search." : "No samples or gifts yet."}

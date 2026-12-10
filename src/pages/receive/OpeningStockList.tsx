@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { NtDateField, dateTriggerClass } from "@/components/theme/NtDateField";
+import { DataTableLoading } from "@/components/data-table/DataTableLoading";
 import { apiEndpoints } from "@/lib/api";
 
 interface OpeningRow {
@@ -222,7 +223,7 @@ export default function OpeningStockList() {
             </TableHeader>
             <TableBody>
               {loading && (
-                <TableRow><TableCell colSpan={10}>Loading opening stock requests…</TableCell></TableRow>
+                <DataTableLoading columns={10} />
               )}
               {!loading && rows.length === 0 && (
                 <TableRow><TableCell colSpan={10}>No opening stock requests found.</TableCell></TableRow>

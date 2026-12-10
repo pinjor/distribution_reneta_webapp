@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
+import { DetailSkeleton } from "@/components/ui/loading-skeletons";
 import { apiEndpoints } from "@/lib/api";
 
 export default function OpeningStockDetail() {
@@ -89,7 +90,7 @@ export default function OpeningStockDetail() {
   };
 
   if (loading) {
-    return <main className="p-6">Loading opening stock request…</main>;
+    return <DetailSkeleton />;
   }
   if (!row) {
     return <main className="p-6">Opening stock request was not found.</main>;

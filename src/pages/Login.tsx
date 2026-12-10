@@ -1,10 +1,10 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { useAuth } from "@/contexts/AuthContext";
+import { useAuth, type User } from "@/contexts/AuthContext";
 import { apiEndpoints } from "@/lib/api";
-import { DEMO_USERS, type DemoUser } from "@/lib/demoUsers";
+import type { DemoAccount, DemoAccountsResponse } from "@/lib/demoUsers";
 import { SignInCard } from "@/components/ui/sign-in-card-2";
 
 export default function Login() {
@@ -13,7 +13,7 @@ export default function Login() {
   const { login, isAuthenticated, isLoading } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
-  const [activeDemoId, setActiveDemoId] = useState<string | null>(null);
+  const [activeDemoRole, setActiveDemoRole] = useState<string | null>(null);
   const [formData, setFormData] = useState({ email: "", password: "" });
 
   useEffect(() => {
@@ -22,31 +22,46 @@ export default function Login() {
     }
   }, [isAuthenticated, isLoading, navigate]);
 
+  const demoAccountsQuery = useQuery<DemoAccountsResponse>({
+    queryKey: ["auth-demo-accounts"],
+    queryFn: async () => apiEndpoints.auth.demoAccounts(),
+    retry: false,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const handleAuthSuccess = (data: { access_token: string; user: User }) => {
+    login(data.access_token, data.user, rememberMe);
+    toast({
+      title: "Login successful",
+      description: `Welcome back, ${data.user.first_name}!`,
+    });
+    navigate("/");
+  };
+
+  const handleAuthError = (error: Error) => {
+    toast({
+      title: "Login failed",
+      description: error.message || "Invalid email or password",
+      variant: "destructive",
+    });
+    setActiveDemoRole(null);
+  };
+
   const loginMutation = useMutation({
     mutationFn: async (data: { email: string; password: string; remember_me?: boolean }) => {
       return apiEndpoints.auth.login(data);
     },
-    onSuccess: (data) => {
-      login(data.access_token, data.user, rememberMe);
-      toast({
-        title: "Login successful",
-        description: `Welcome back, ${data.user.first_name}!`,
-      });
-      navigate("/");
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Login failed",
-        description: error.message || "Invalid email or password",
-        variant: "destructive",
-      });
-      setActiveDemoId(null);
-    },
+    onSuccess: handleAuthSuccess,
+    onError: handleAuthError,
   });
 
-  const submitLogin = (email: string, password: string) => {
-    loginMutation.mutate({ email, password, remember_me: rememberMe });
-  };
+  const demoLoginMutation = useMutation({
+    mutationFn: async (data: { role: string; employee_id?: number; remember_me?: boolean }) => {
+      return apiEndpoints.auth.demoLogin(data);
+    },
+    onSuccess: handleAuthSuccess,
+    onError: handleAuthError,
+  });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,15 +73,21 @@ export default function Login() {
       });
       return;
     }
-    setActiveDemoId(null);
-    submitLogin(formData.email, formData.password);
+    setActiveDemoRole(null);
+    loginMutation.mutate({ email: formData.email, password: formData.password, remember_me: rememberMe });
   };
 
-  const handleDemoLogin = (demo: DemoUser) => {
-    setFormData({ email: demo.email, password: demo.password });
-    setActiveDemoId(demo.id);
-    submitLogin(demo.email, demo.password);
+  const handleDemoLogin = (account: DemoAccount) => {
+    setActiveDemoRole(account.role);
+    demoLoginMutation.mutate({
+      role: account.role,
+      employee_id: account.id,
+      remember_me: rememberMe,
+    });
   };
+
+  const demoAccounts = demoAccountsQuery.data?.enabled ? demoAccountsQuery.data.accounts ?? [] : [];
+  const isSubmitting = loginMutation.isPending || demoLoginMutation.isPending;
 
   return (
     <SignInCard
@@ -78,11 +99,11 @@ export default function Login() {
       onTogglePassword={() => setShowPassword((v) => !v)}
       rememberMe={rememberMe}
       onRememberMeChange={setRememberMe}
-      isLoading={loginMutation.isPending}
+      isLoading={isSubmitting}
       onSubmit={handleSubmit}
-      demoUsers={DEMO_USERS}
+      demoAccounts={demoAccounts}
       onDemoLogin={handleDemoLogin}
-      activeDemoId={activeDemoId}
+      activeDemoRole={activeDemoRole}
     />
   );
 }

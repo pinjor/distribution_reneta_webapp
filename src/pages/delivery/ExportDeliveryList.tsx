@@ -11,6 +11,7 @@ import { apiEndpoints } from "@/lib/api";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useDraftCapabilities } from "@/hooks/useDraftCapabilities";
 import { EmptyState } from "@/components/layout/EmptyState";
+import { CardListSkeleton } from "@/components/ui/loading-skeletons";
 import { DraftWritesNotice } from "@/pages/delivery/DraftWritesNotice";
 
 interface ExportDelivery {
@@ -150,12 +151,7 @@ export default function ExportDeliveryList() {
       )}
 
       {loading ? (
-        <Card>
-          <CardContent className="py-16 text-center">
-            <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4 text-primary" />
-            <p className="text-muted-foreground">Loading export deliveries...</p>
-          </CardContent>
-        </Card>
+        <CardListSkeleton rows={5} />
       ) : filteredDeliveries.length === 0 ? (
         <EmptyState
           message={

@@ -7,6 +7,7 @@ import { DataTableLoading } from "./DataTableLoading";
 import { DataTablePagination } from "./DataTablePagination";
 import { DataTableToolbar } from "./DataTableToolbar";
 import { paginate } from "./paginate";
+import { isLoadingMessage } from "@/components/ui/loading-skeletons";
 import type { DataTableColumn, DataTableSearchProps, SortOrder } from "./types";
 
 interface DataTableProps<T> {
@@ -148,7 +149,7 @@ export function DataTable<T>({
             </tr>
           </thead>
           <tbody>
-            {loading ? (
+            {loading || (data.length === 0 && isLoadingMessage(emptyMessage)) ? (
               <DataTableLoading columns={columns.length} />
             ) : error ? (
               <DataTableEmptyState message={error} colSpan={columns.length} />

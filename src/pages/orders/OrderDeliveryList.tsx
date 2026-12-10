@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { apiEndpoints } from "@/lib/api";
+import { CardListSkeleton } from "@/components/ui/loading-skeletons";
 import { PageHeader } from "@/components/layout/PageHeader";
 
 interface OrderDeliverySummary {
@@ -140,9 +141,7 @@ export default function OrderDeliveryList() {
       />
 
       {loading ? (
-        <Card>
-          <CardContent className="py-16 text-center text-muted-foreground">Loading delivery orders...</CardContent>
-        </Card>
+        <CardListSkeleton rows={5} />
       ) : deliveries.length === 0 ? (
         <Card>
           <CardContent className="py-16 text-center text-muted-foreground">

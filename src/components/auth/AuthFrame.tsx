@@ -16,15 +16,15 @@ export function AuthFrame({
   children: ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-[#E7EDF7] p-3 text-[#0B1B33] selection:bg-[#0C4CA1] selection:text-white sm:p-5">
+    <div className="flex min-h-screen items-center justify-center bg-[#E7EDF7] px-4 py-6 text-[#0B1B33] selection:bg-[#0C4CA1] selection:text-white dark:bg-[#0B1320] sm:px-6 sm:py-10 lg:px-8">
       <style>{`
         @keyframes route-draw {
           from { stroke-dashoffset: 320; }
           to { stroke-dashoffset: 0; }
         }
       `}</style>
-      <div className="mx-auto grid min-h-[calc(100vh-1.5rem)] max-w-[1180px] overflow-hidden rounded-2xl bg-white shadow-[0_24px_60px_-28px_rgba(12,76,161,0.45)] sm:min-h-[calc(100vh-2.5rem)] lg:grid-cols-[1.05fr_0.95fr]">
-        <aside className="relative hidden overflow-hidden bg-[#0C4CA1] text-white lg:flex lg:flex-col lg:justify-between lg:px-12 lg:py-12">
+      <div className="grid w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-[0_24px_60px_-28px_rgba(12,76,161,0.45)] lg:min-h-[640px] lg:max-w-[1200px] lg:grid-cols-[0.88fr_1.12fr]">
+        <aside className="relative hidden overflow-hidden bg-[#0C4CA1] text-white lg:flex lg:flex-col lg:justify-between lg:px-11 lg:py-11">
           <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 640 800" fill="none" aria-hidden>
             <path d="M40 620 C180 560 220 420 360 390 C470 368 520 250 600 160" stroke="white" strokeOpacity="0.22" strokeWidth="2" />
             <path
@@ -45,20 +45,20 @@ export function AuthFrame({
             <img
               src="/renata-logo.png"
               alt="Renata"
-              className="h-14 w-auto rounded-2xl bg-white px-3 py-2 shadow-[0_16px_30px_-18px_rgba(0,0,0,0.55)]"
+              className="h-14 w-auto rounded-2xl bg-white px-3 py-2 shadow-[0_16px_30px_-18px_rgba(0,0,0,0.55)] dark:bg-white"
             />
           </div>
           <div className="relative max-w-md">
-            <h1 className="text-[3.25rem] font-semibold leading-[0.98] tracking-[-0.04em] text-white">
+            <h1 className="text-[2.75rem] font-semibold leading-[1.02] tracking-[-0.04em] text-white xl:text-[3.1rem]">
               {brandName}
             </h1>
-            <p className="mt-5 max-w-[28ch] text-lg leading-relaxed text-[#D6E4FA]">{brandSubtitle}</p>
+            <p className="mt-4 max-w-[28ch] text-base leading-relaxed text-[#D6E4FA] xl:text-lg">{brandSubtitle}</p>
           </div>
           <p className="relative text-sm text-[#D6E4FA]">Factory · Depot · Route · Collection</p>
         </aside>
 
-        <main className="flex max-h-[calc(100vh-1.5rem)] items-start justify-center overflow-y-auto px-5 py-10 sm:max-h-[calc(100vh-2.5rem)] sm:px-10">
-          <div className="my-auto w-full max-w-[26rem]">
+        <main className="flex items-center justify-center px-6 py-8 sm:px-10 sm:py-10 lg:px-12 lg:py-11">
+          <div className="w-full max-w-[30rem]">
             <div className="mb-8 lg:hidden">
               <img src="/renata-logo.png" alt="Renata" className="mb-4 h-10 w-auto" />
               <p className="text-sm font-medium text-[#0C4CA1]">{brandName}</p>
