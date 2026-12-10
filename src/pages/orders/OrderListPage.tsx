@@ -22,7 +22,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { ChevronDown, ChevronRight, Pencil, ClipboardList, Truck, X, Package, Loader2, Trash2, FileBarChart, Store, UserRound, Ban, ShieldCheck } from "lucide-react";
+import { ChevronDown, ChevronRight, Pencil, ClipboardList, Truck, X, Package, Loader2, Trash2, FileBarChart, Store, UserRound, Ban, ShieldCheck, MoreHorizontal, Search, CheckCircle2, ArrowUpDown } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { CancelOrdersDialog } from "@/components/orders/CancelOrdersDialog";
@@ -31,6 +31,8 @@ import { NtDateField } from "@/components/theme/NtDateField";
 import { formatTaka } from "@/lib/format";
 import { isSalesOfficer } from "@/lib/pickers";
 import { localDateString } from "@/lib/dates";
+import { Input } from "@/components/ui/input";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 interface ApiOrderItem {
   id: number;
@@ -91,6 +93,24 @@ const validationReason = async (orderId: number): Promise<string> => {
   }
 };
 
+type ReviewStatus = "waiting" | "approval" | "failed";
+
+/** Where an order stands on this screen: not yet validated, held for approval, or failed validation. */
+const reviewStatus = (order: ApiOrder): ReviewStatus =>
+  order.validation_status === "PENDING_APPROVAL" ? "approval" : order.validation_status === "FAILED" ? "failed" : "waiting";
+
+const toAmount = (value: unknown): number => {
+  const n = typeof value === "number" ? value : parseFloat(String(value ?? ""));
+  return Number.isFinite(n) ? n : 0;
+};
+
+/** Order value for the list (same line rule as the expanded view: free goods are not charged). */
+const orderValue = (order: ApiOrder): number =>
+  order.items.reduce(
+    (sum, item) => sum + lineAmount(toAmount(item.quantity), toAmount(item.unit_price) || toAmount(item.trade_price), toAmount(item.discount_percent)),
+    0,
+  );
+
 const formatDate = (value?: string) => {
   if (!value) return "—";
   const date = new Date(value);
@@ -136,6 +156,9 @@ export default function OrderListPage() {
   const [filterPSO, setFilterPSO] = useState<string>("");
   const [filterCustomer, setFilterCustomer] = useState<string>("");
   const [filterDate, setFilterDate] = useState<string>("");
+  const [search, setSearch] = useState<string>("");
+  const [statusFilter, setStatusFilter] = useState<ReviewStatus | "all">("all");
+  const [sortBy, setSortBy] = useState<"delivery" | "newest">("delivery");
   
   // Master data for filters
   const [psoList, setPsoList] = useState<Array<{id: string; name: string; code?: string}>>([]);
@@ -148,11 +171,7 @@ export default function OrderListPage() {
       const data: ApiOrder[] = await apiEndpoints.orders.getAll();
       setOrders(data);
       setSelectedOrders((prev) => {
-        if (mode === "initial") {
-          return data
-            .filter((order) => order.items.some((item) => item.selected !== false))
-            .map((order) => order.id);
-        }
+        if (mode === "initial") return [];
         const filtered = prev.filter((id) =>
           data.some((order) => order.id === id && order.items.some((item) => item.selected !== false)),
         );
@@ -247,17 +266,47 @@ export default function OrderListPage() {
         }
       }
       
+      if (statusFilter !== "all" && reviewStatus(order) !== statusFilter) return false;
+
+      const term = search.trim().toLowerCase();
+      if (term) {
+        const haystack = [order.customer_name, order.customer_code, order.order_number, order.pso_name, order.route_name, order.route_code]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(term)) return false;
+      }
       return true;
-    });
-  }, [orders, filterPSO, filterCustomer, filterDate]);
+    }).sort((a, b) =>
+      sortBy === "newest" ? b.id - a.id : String(a.delivery_date).localeCompare(String(b.delivery_date)) || a.id - b.id,
+    );
+  }, [orders, filterPSO, filterCustomer, filterDate, statusFilter, search, sortBy]);
+
+  // Counts for the status chips (all orders with a route, before the status filter).
+  const statusCounts = useMemo(() => {
+    const withRoute = orders.filter((order) => order.route_code && order.route_code.trim() !== "");
+    return {
+      all: withRoute.length,
+      waiting: withRoute.filter((o) => reviewStatus(o) === "waiting").length,
+      approval: withRoute.filter((o) => reviewStatus(o) === "approval").length,
+      failed: withRoute.filter((o) => reviewStatus(o) === "failed").length,
+    };
+  }, [orders]);
+  const today = localDateString(new Date());
+  const selectedValue = useMemo(
+    () => orders.filter((o) => selectedOrders.includes(o.id)).reduce((sum, o) => sum + orderValue(o), 0),
+    [orders, selectedOrders],
+  );
 
   const clearFilters = () => {
     setFilterPSO("");
     setFilterCustomer("");
     setFilterDate("");
+    setSearch("");
+    setStatusFilter("all");
   };
 
-  const hasActiveFilters = filterPSO || filterCustomer || filterDate;
+  const hasActiveFilters = filterPSO || filterCustomer || filterDate || search || statusFilter !== "all";
 
   const toggleExpand = (orderId: number) => {
     setExpanded((prev) => ({ ...prev, [orderId]: !prev[orderId] }));
@@ -567,10 +616,51 @@ export default function OrderListPage() {
   };
 
 
+  const chips: Array<{ key: ReviewStatus | "all"; label: string; tone: string }> = [
+    { key: "all", label: "All", tone: "text-[#0C4CA1]" },
+    { key: "waiting", label: "Waiting to validate", tone: "text-[#0C4CA1]" },
+    { key: "approval", label: "Needs approval", tone: "text-[#C2410C]" },
+    { key: "failed", label: "Validation failed", tone: "text-[#B91C1C]" },
+  ];
+
   return (
     <OrderPageShell>
       <OrderPanel className="p-4 space-y-3">
+          <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Order status">
+            {chips.map((chip) => {
+              const active = statusFilter === chip.key;
+              return (
+                <button
+                  key={chip.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setStatusFilter(chip.key)}
+                  className={`flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                    active
+                      ? "border-[#0C4CA1] bg-[#0C4CA1] text-white"
+                      : "border-[#D5E1F2] bg-white text-[#2C4A73] hover:bg-[#EAF2FC]"
+                  }`}
+                >
+                  {chip.label}
+                  <span className={`rounded-full px-1.5 text-[11px] ${active ? "bg-white/20 text-white" : `bg-[#EAF2FC] ${chip.tone}`}`}>
+                    {statusCounts[chip.key]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
           <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-[15rem]">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8AA0BE]" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search shop, order no., PSO, route"
+                aria-label="Search orders"
+                className="h-8 rounded-full border-[#D5E1F2] bg-white pl-8 text-[13px]"
+              />
+            </div>
             <FilterSelect
               id="filter-pso"
               label="PSO"
@@ -617,6 +707,20 @@ export default function OrderListPage() {
               className="w-[10.75rem]"
             />
 
+            <FilterSelect
+              id="sort-orders"
+              label="Sort"
+              value={sortBy}
+              onValueChange={(value) => setSortBy(value as "delivery" | "newest")}
+              placeholder="Sort"
+              icon={ArrowUpDown}
+              triggerClassName="w-[11.5rem] min-w-0"
+              items={[
+                { value: "delivery", label: "Soonest delivery first", icon: ArrowUpDown },
+                { value: "newest", label: "Newest first", icon: ArrowUpDown },
+              ]}
+            />
+
             {hasActiveFilters && (
               <Button
                 variant="ghost"
@@ -630,12 +734,12 @@ export default function OrderListPage() {
             )}
 
             <div className="ml-auto flex flex-wrap items-center gap-2">
-              {selectedOrders.length > 0 && (
-                  <Button 
+              <Button
                   type="button"
                   variant="ntPrimary"
-                  onClick={handleValidateAll} 
-                  disabled={loading || validatingOrders.size > 0}
+                  onClick={handleValidateAll}
+                  disabled={loading || validatingOrders.size > 0 || selectedOrders.length === 0}
+                  title={selectedOrders.length === 0 ? "Tick the orders to validate first" : undefined}
                   className="!h-8"
                 >
                   {loading && validatingOrders.size > 0 ? (
@@ -643,9 +747,10 @@ export default function OrderListPage() {
                   ) : (
                     <Truck className="h-4 w-4 mr-2" />
                   )}
-                  Validate All ({selectedOrders.length})
+                  {selectedOrders.length === 0
+                    ? "Validate selected"
+                    : `Validate ${selectedOrders.length} selected · ${formatTaka(selectedValue)}`}
                 </Button>
-              )}
               <Button type="button" variant="ntSecondary" className="!h-8" onClick={() => navigate("/orders/new")}>
                 Create new order
               </Button>
@@ -682,15 +787,18 @@ export default function OrderListPage() {
                   onCheckedChange={handleSelectAll}
                   disabled={loading}
                 />
-                <Label className="text-sm font-medium">Select All Orders</Label>
-                {selectedOrders.length > 0 && (
+                <Label className="text-sm font-medium">Select all shown ({filteredOrders.length})</Label>
+                {selectedOrders.length > 0 ? (
                   <span className="text-xs text-muted-foreground">
-                    ({selectedOrders.length} selected)
+                    {selectedOrders.length} selected
                   </span>
+                ) : (
+                  <span className="text-xs text-muted-foreground">Tick orders to validate them together</span>
                 )}
               </div>
               {filteredOrders.map((order) => {
                 const isExpanded = expanded[order.id];
+                const status = reviewStatus(order);
                 const allItemsSelected = order.items.every((item) => item.selected !== false);
                 const someItemsSelected = order.items.some((item) => item.selected !== false);
                 const headerCheckboxState = allItemsSelected ? true : someItemsSelected ? "indeterminate" : false;
@@ -701,190 +809,132 @@ export default function OrderListPage() {
                 return (
                   <div key={order.id} className={`rounded-xl border border-[#D5E1F2] bg-white dark:border-[#2C3B50] dark:bg-[#151F30] ${selectedOrders.includes(order.id) ? 'border-[#0C4CA1] bg-[#EAF2FC]/50 dark:bg-[#1B304D]/40' : ''}`}>
                     <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                      <div className="flex items-center gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
                         <Checkbox
                           checked={selectedOrders.includes(order.id)}
                           onCheckedChange={(checked) => handleOrderSelection(order.id, Boolean(checked))}
                           disabled={loading}
+                          aria-label={`Select order for ${order.customer_name}`}
                           className="mr-1"
                         />
                         <button
                           onClick={() => toggleExpand(order.id)}
-                          className="flex h-8 w-8 items-center justify-center rounded-full border bg-background text-muted-foreground transition hover:text-foreground"
-                          aria-label={isExpanded ? "Collapse order" : "Expand order"}
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border bg-background text-muted-foreground transition hover:text-foreground"
+                          aria-label={isExpanded ? "Hide items" : "Show items"}
                         >
                           {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                         </button>
-                        <div>
+                        <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-sm font-semibold text-foreground">
-                              {order.order_number || `order-${order.id}`}
+                            <span className="truncate text-[15px] font-semibold text-[#0B1B33]">
+                              {order.customer_name || order.customer_code}
                             </span>
-                            {order.route_name || order.route_code ? (
-                              <Badge variant="outline" className="font-mono text-[11px]">
-                                {order.route_name || order.route_code}
-                              </Badge>
-                            ) : (
-                              <Badge variant="destructive" className="text-[11px]">
-                                No Route
-                              </Badge>
-                            )}
-                            {order.validation_status === "PENDING_APPROVAL" && (
+                            {status === "approval" && (
                               <span className="rounded-md bg-[#FFEDD5] px-1.5 py-0.5 text-[11px] font-semibold text-[#C2410C]">Needs approval</span>
                             )}
-                            {order.validation_status === "FAILED" && (
+                            {status === "failed" && (
                               <span className="rounded-md bg-[#FEE2E2] px-1.5 py-0.5 text-[11px] font-semibold text-[#B91C1C]">Validation failed</span>
                             )}
+                            {!order.route_code && (
+                              <Badge variant="destructive" className="text-[11px]">No route</Badge>
+                            )}
                           </div>
-                          <div className="flex flex-wrap gap-4 text-xs text-muted-foreground mt-1">
-                            <span>Delivery: {formatDate(order.delivery_date)}</span>
-                            <span>PSO: {order.pso_name || order.pso_code}</span>
-                            <span>Customer: {order.customer_name || order.customer_code}</span>
-                            <span>Total items: {order.items.length}</span>
+                          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#64748B]">
+                            <span className="font-mono">{order.order_number || `order-${order.id}`}</span>
+                            <span className="font-semibold text-[#0B1B33]">{formatTaka(orderValue(order))}</span>
+                            <span>
+                              {order.items.length} item{order.items.length === 1 ? "" : "s"}
+                            </span>
+                            <span>
+                              Delivery {formatDate(order.delivery_date)}
+                              {String(order.delivery_date).slice(0, 10) < today && (
+                                <span className="ml-1 rounded bg-[#FEE2E2] px-1 font-semibold text-[#B91C1C]">overdue</span>
+                              )}
+                              {String(order.delivery_date).slice(0, 10) === today && (
+                                <span className="ml-1 rounded bg-[#EAF2FC] px-1 font-semibold text-[#0C4CA1]">today</span>
+                              )}
+                            </span>
+                            {(order.route_name || order.route_code) && <span>Route {order.route_name || order.route_code}</span>}
+                            <span>PSO {order.pso_name || order.pso_code}</span>
                           </div>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1">
-                        <TooltipProvider>
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => handleEdit(order.id)}
+                      <div className="flex items-center gap-2">
+                        {status === "approval" && canApproveException ? (
+                          <Button type="button" variant="ntSecondary" className="!h-8" onClick={() => openApproveException(order)} disabled={loading}>
+                            <ShieldCheck className="h-3.5 w-3.5" />
+                            Approve
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="ntPrimary"
+                            className="!h-8"
+                            onClick={() => handleValidate(order)}
+                            disabled={loading || validatingOrders.has(order.id) || !allItemsSelected}
+                            title={allItemsSelected ? (status === "failed" ? "Try validating again" : "Validate this order") : "Tick all items (open the order) to validate"}
+                          >
+                            {validatingOrders.has(order.id) ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+                            {status === "failed" ? "Retry" : "Validate"}
+                          </Button>
+                        )}
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button type="button" variant="ntSecondary" className="!h-8 !px-2" aria-label="More actions" disabled={loading}>
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-48">
+                            <DropdownMenuItem onClick={() => handleEdit(order.id)}>
+                              <Pencil className="mr-2 h-4 w-4" /> Edit order
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => toggleExpand(order.id)}>
+                              <Package className="mr-2 h-4 w-4" /> {isExpanded ? "Hide items" : "Show items"}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => navigate(`/orders/mis-report?memo_id=${order.id}`)}>
+                              <FileBarChart className="mr-2 h-4 w-4" /> View in MIS Report
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              className="text-[#B91C1C] focus:text-[#B91C1C]"
+                              onClick={() => setCancellingOrder({ id: order.id, label: order.order_number || `order-${order.id}` })}
+                            >
+                              <Ban className="mr-2 h-4 w-4" /> Cancel order…
+                            </DropdownMenuItem>
+                            <DropdownMenuItem className="text-[#B91C1C] focus:text-[#B91C1C]" onClick={() => setDeletingOrderId(order.id)}>
+                              <Trash2 className="mr-2 h-4 w-4" /> Delete order…
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                        <AlertDialog open={deletingOrderId === order.id} onOpenChange={(open) => !open && setDeletingOrderId(null)}>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Delete order</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                Delete <strong>{order.order_number || `order-${order.id}`}</strong> for {order.customer_name}? This cannot be undone.
+                                An order that already has a memo number cannot be deleted: cancel it instead.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel onClick={() => setDeletingOrderId(null)}>Keep order</AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={() => handleDelete(order.id)}
+                                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                                 disabled={loading}
                               >
-                                <Pencil className="h-4 w-4" />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>Edit</TooltipContent>
-                          </Tooltip>
-
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => handleValidate(order)}
-                                disabled={loading || allItemsValidated}
-                              >
-                                <Truck className="h-4 w-4" />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              {allItemsValidated 
-                                ? "Order validated" 
-                                : allItemsSelected
-                                ? "Validate order"
-                                : someItemsSelected
-                                ? "Select all items to validate"
-                                : "Select items to validate"}
-                            </TooltipContent>
-                          </Tooltip>
-
-                          {canApproveException && order.validation_status === "PENDING_APPROVAL" && (
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => openApproveException(order)}
-                                  disabled={loading}
-                                >
-                                  <ShieldCheck className="h-4 w-4" />
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent>Approve exception</TooltipContent>
-                            </Tooltip>
-                          )}
-
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => navigate(`/orders/mis-report?memo_id=${order.id}`)}
-                                disabled={loading}
-                              >
-                                <FileBarChart className="h-4 w-4" />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>View in MIS Report</TooltipContent>
-                          </Tooltip>
-
-                          <AlertDialog open={deletingOrderId === order.id} onOpenChange={(open) => !open && setDeletingOrderId(null)}>
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <AlertDialogTrigger asChild>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setDeletingOrderId(order.id);
-                                    }}
-                                    disabled={loading}
-                                    className="text-destructive hover:text-destructive"
-                                  >
-                                    <Trash2 className="h-4 w-4" />
-                                  </Button>
-                                </AlertDialogTrigger>
-                              </TooltipTrigger>
-                              <TooltipContent>Delete</TooltipContent>
-                            </Tooltip>
-                            <AlertDialogContent>
-                              <AlertDialogHeader>
-                                <AlertDialogTitle>Delete Order</AlertDialogTitle>
-                                <AlertDialogDescription>
-                                  Are you sure you want to delete order <strong>{order.order_number || `order-${order.id}`}</strong>?
-                                  This action cannot be undone. All items in this order will be permanently deleted.
-                                </AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <AlertDialogFooter>
-                                <AlertDialogCancel onClick={() => setDeletingOrderId(null)}>Cancel</AlertDialogCancel>
-                                <AlertDialogAction
-                                  onClick={() => handleDelete(order.id)}
-                                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                                  disabled={loading}
-                                >
-                                  {loading ? (
-                                    <>
-                                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                      Deleting...
-                                    </>
-                                  ) : (
-                                    "Delete"
-                                  )}
-                                </AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
-
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setCancellingOrder({ id: order.id, label: order.order_number || `order-${order.id}` });
-                                }}
-                                disabled={loading}
-                                className="text-destructive hover:text-destructive"
-                              >
-                                <Ban className="h-4 w-4" />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>Cancel order</TooltipContent>
-                          </Tooltip>
-                        </TooltipProvider>
-                        <Checkbox
-                          checked={headerCheckboxState}
-                          onCheckedChange={(checked) => handleToggleHeaderSelection(order, Boolean(checked))}
-                          className="ml-2"
-                          disabled={loading}
-                        />
+                                {loading ? (
+                                  <>
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    Deleting...
+                                  </>
+                                ) : (
+                                  "Delete"
+                                )}
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
                       </div>
                     </div>
 
