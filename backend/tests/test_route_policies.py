@@ -77,6 +77,9 @@ def _headers(client, identifier: str, password: str = "secret123") -> dict:
         ("transport", "POST", "/api/billing/deposits/1/approve", False),
         ("billing", "POST", "/api/companies", False),
         ("finance", "GET", "/api/audit-logs", True),
+        ("warehouse", "POST", "/api/delivery-returns/1/verify", True),
+        ("user", "POST", "/api/delivery-returns/1/verify", False),
+        ("billing", "POST", "/api/delivery-returns/1/verify", False),
     ],
 )
 def test_role_matrix_samples(client, db_session, role, method, path, allowed):

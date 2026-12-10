@@ -42,7 +42,7 @@ Permission codes live in `backend/app/core/permissions.py`. Target matrix for v1
 ## 3. Delivery and returns
 - **FR-DLV-1:** For each memo line, the delivery outcome records delivered qty (0..line qty) and a reason when below the line qty. Memo outcome is DELIVERED, PARTIALLY_DELIVERED, POSTPONED or NOT_DELIVERED.
 - **FR-DLV-2:** Delivery approval is once per order. It issues delivered qty from the reserved batches (earliest expiry first) and opens a return check for the undelivered qty, which stays reserved until verified. A partial delivery must give the delivered qty per item.
-- **FR-DLV-3:** A return is verified at the depot on the Delivery Returns screen (received qty ≤ returned qty). Only the received quantity goes back into sellable stock; a shortfall is written off and audited. A return check is verified once. A customer return of delivered goods (Stock Return Receive) must name the memo, and per batch cannot exceed what that memo delivered minus earlier returns.
+- **FR-DLV-3:** A return is verified at the depot on the Undelivered Returns screen by warehouse staff or a manager (received qty ≤ returned qty). Only the received quantity goes back into sellable stock; a shortfall is written off and audited. A return check is verified once. A customer return of delivered goods (Stock Return Receive) must name the memo, and per batch cannot exceed what that memo delivered minus earlier returns.
 - **FR-DLV-4:** A postponed order (nothing delivered, deliver again) keeps its reservation, leaves its loading and can be re-assigned to a new loading. A not-delivered order (refused) returns everything through a return check and owes nothing.
 - **FR-DLV-5:** A rejected loading cannot be approved, and an approved loading cannot be rejected.
 
