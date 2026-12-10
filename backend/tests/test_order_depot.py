@@ -41,3 +41,41 @@ def test_depot_user_keeps_own_depot(db_session):
     db_session.add(user)
     db_session.flush()
     assert _resolve_order_depot(db_session, user, None, "CTG-01").id == dhaka.id
+
+
+# --- Lines without a batch ("Auto"): validation fills them from the depot's earliest-expiry stock.
+from datetime import date, timedelta
+from decimal import Decimal
+
+from app.models import Product, ProductItemStock, ProductItemStockDetail
+from app.routers.orders import _check_auto_batch_stock
+
+
+def _stock(db, depot, product, batch, qty, expiry, status="Unrestricted"):
+    header = db.query(ProductItemStock).filter_by(product_id=product.id, depot_id=depot.id).first()
+    if not header:
+        header = ProductItemStock(product_id=product.id, product_code=product.code, sku_code=product.sku, depot_id=depot.id, stock_qty=Decimal("0"))
+        db.add(header)
+        db.flush()
+    db.add(ProductItemStockDetail(item_code=header.id, batch_no=batch, quantity=Decimal(qty), available_quantity=Decimal(qty),
+                                  reserved_quantity=Decimal("0"), status=status, expiry_date=expiry))
+    db.flush()
+
+
+def test_auto_batch_counts_unexpired_sellable_stock_of_the_depot_only(db_session):
+    dhaka, ctg = _setup(db_session)
+    product = Product(name="Napa", code="0500109", sku="SKU-0500109", is_active=True, base_price=1)
+    db_session.add(product)
+    db_session.flush()
+    today = date.today()
+    _stock(db_session, dhaka, product, "1001", "30", today + timedelta(days=100))
+    _stock(db_session, dhaka, product, "1002", "20", today + timedelta(days=300))
+    _stock(db_session, dhaka, product, "1003", "500", today - timedelta(days=1))           # expired
+    _stock(db_session, dhaka, product, "1004", "500", today + timedelta(days=100), "Blocked")  # not sellable
+    _stock(db_session, ctg, product, "2001", "500", today + timedelta(days=100))           # other depot
+
+    _check_auto_batch_stock(db_session, dhaka, "0500109", Decimal("50"), today)  # 30 + 20 across batches: fine
+    with pytest.raises(HTTPException) as err:
+        _check_auto_batch_stock(db_session, dhaka, "0500109", Decimal("51"), today)
+    assert err.value.status_code == 400
+    assert "Only 50" in err.value.detail

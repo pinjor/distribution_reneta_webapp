@@ -245,7 +245,7 @@ Now sign in **Window 1 as the Dhaka manager** and keep it open.
 |---|---|
 | **Who** | Order entry, Window 2 |
 | **Where** | Orders → **1. Create Order** |
-| **Do** | 1. **Customer \***: type "Jononi" and pick **Jononi Medical Hall**. 2. **Route \***: DHK-01. 3. **PSO (sales officer) \***: any. 4. **Delivery date**: today. 5. **Product code \***: Rolac 10 mg. The **Batch number \*** fills itself with **25101**; leave it. 6. Quantity **10**, **Free goods** **2**. 7. **Add item**. 8. **Save & Continue**. |
+| **Do** | 1. **Customer \***: type "Jononi" and pick **Jononi Medical Hall**. 2. **Route \***: DHK-01. 3. **PSO (sales officer) \***: any. 4. **Delivery date**: today. 5. **Product code \***: Rolac 10 mg. **Batch** shows **Auto (earliest expiry)**; leave it. (You may pick a specific batch instead; validation then uses only that batch.) 6. Quantity **10**, **Free goods** **2**. 7. **Add item**. 8. **Save & Continue**. |
 | **Expect** | After Add item, the line total is **Tk 120.00**. After saving: the toast "Order saved", and you are on **2. Review & Validate** with the order in status **Order Created**. |
 | **Also check** | Stock on Hand: Rolac 25101 is **still 200**. Nothing is reserved before validation. |
 | **Result** | ☐ Pass ☐ Fail |
@@ -254,7 +254,7 @@ Now sign in **Window 1 as the Dhaka manager** and keep it open.
 | | |
 |---|---|
 | **Who** | Order entry, Window 2 |
-| **Do** | 1. Create Order: **Shapla Pharmacy**, route DHK-01, **Maxpro 20 mg** (batch fills itself with **25201**), qty **20**, **Discount % 10**. Add item, then Save & Continue. |
+| **Do** | 1. Create Order: **Shapla Pharmacy**, route DHK-01, **Maxpro 20 mg** (batch: leave **Auto**), qty **20**, **Discount % 10**. Add item, then Save & Continue. |
 | **Expect** | Line total **Tk 126.00** (20 × 7 × 0.9). |
 | **Result** | ☐ Pass ☐ Fail |
 

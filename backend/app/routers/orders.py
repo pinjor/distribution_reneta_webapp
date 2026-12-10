@@ -17,7 +17,7 @@ from app.core.deps import require_auth, require_permission
 from app.core.depot_scope import apply_depot_code_filter, apply_depot_id_filter, ensure_order_visible, is_admin
 from app.models import Employee
 from app.services.audit_service import AuditService
-from app.services.order_validation_service import OrderValidationService
+from app.services.order_validation_service import OrderValidationService, SELLABLE_STATUSES
 from app.models_platform import OrderBatchAllocation
 from app.services.stock_movement_service import StockMovementService
 from app.services.delivery_outcome_service import post_delivery
@@ -54,6 +54,36 @@ def _ensure_event_allowed_for_all(orders, event_code: str, action: str) -> None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Cannot {action}: " + ", ".join(blocked[:20]) + (" ..." if len(blocked) > 20 else ""),
+        )
+
+
+def _check_auto_batch_stock(db: Session, depot: models.Depot, product_code: str, needed_qty: Decimal, today: date) -> None:
+    """A line without a batch is filled at validation from the depot's earliest-expiry stock (FEFO, may span batches).
+    When the order is saved, only check the depot has that much unexpired, sellable stock of the product."""
+    from app.models import ProductItemStock, ProductItemStockDetail, Product
+
+    product = db.query(Product).filter(
+        (Product.code == product_code) | (Product.old_code == product_code) | (Product.sku == product_code)
+    ).first()
+    if not product:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Product {product_code} not found")
+    rows = (
+        db.query(ProductItemStockDetail)
+        .join(ProductItemStock, ProductItemStockDetail.item_code == ProductItemStock.id)
+        .filter(
+            ProductItemStock.product_id == product.id,
+            ProductItemStock.depot_id == depot.id,
+            ProductItemStockDetail.available_quantity > 0,
+            or_(ProductItemStockDetail.status.in_(SELLABLE_STATUSES), ProductItemStockDetail.status.is_(None)),
+            or_(ProductItemStockDetail.expiry_date.is_(None), ProductItemStockDetail.expiry_date > today),
+        )
+        .all()
+    )
+    available = sum((Decimal(str(row.available_quantity or 0)) for row in rows if (row.batch_no or "").strip().isdigit()), Decimal("0"))
+    if needed_qty > available:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Only {available.normalize():f} of product {product_code} is in stock (unexpired) in {depot.name}; the line needs {needed_qty.normalize():f}.",
         )
 
 
@@ -712,11 +742,11 @@ def create_order(
         from sqlalchemy.sql import func as sql_func
         
         for item in order_data.items:
-            if not item.batch_number:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Batch number is required for product {item.product_code}. Products without batch numbers have no stock."
-                )
+            if not (item.batch_number or "").strip():
+                # Auto batch: validation takes the earliest-expiry stock of this depot.
+                needed = Decimal(str(item.total_quantity if item.total_quantity is not None else (item.quantity or 0) + (item.free_goods or 0)))
+                _check_auto_batch_stock(db, depot, item.product_code, needed, today)
+                continue
             
             # Find product by code
             product = db.query(Product).filter(
@@ -963,11 +993,12 @@ def update_order(
                 if not batch_to_validate and existing_item:
                     batch_to_validate = existing_item.batch_number
                 
-                if not batch_to_validate:
-                    raise HTTPException(
-                        status_code=status.HTTP_400_BAD_REQUEST,
-                        detail=f"Batch number is required for product {item.product_code}. Products without batch numbers have no stock."
-                    )
+                if not (batch_to_validate or "").strip():
+                    # Auto batch: validation takes the earliest-expiry stock of the order's depot.
+                    if order_depot is not None:
+                        needed = Decimal(str(item.total_quantity if item.total_quantity is not None else (item.quantity or 0) + (item.free_goods or 0)))
+                        _check_auto_batch_stock(db, order_depot, item.product_code, needed, business_today())
+                    continue
                 
                 # Find product by code
                 product = db.query(Product).filter(

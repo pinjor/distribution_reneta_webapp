@@ -12,6 +12,10 @@ import { cn } from "@/lib/utils";
 import { masterData, type CustomerOption, type EmployeeOption, type ProductOption } from "@/lib/masterData";
 import { pickPeople } from "@/lib/pickers";
 import { useAuth } from "@/contexts/AuthContext";
+
+/** Batch choice "Auto": no batch on the line; validation takes the depot's earliest-expiry stock (may span batches). */
+const AUTO_BATCH = "AUTO";
+const isAutoBatch = (batch?: string | null) => !batch || batch === AUTO_BATCH;
 import { apiEndpoints } from "@/lib/api";
 import { lineAmount, netUnitPrice } from "@/lib/pricing";
 import {
@@ -511,15 +515,13 @@ export default function OrderEntry() {
           if (validBatches.length > 0) {
             setBatches(validBatches);
             
-            // Auto-select first batch (FEFO) and set its stock
-            const firstBatch = validBatches[0];
-            if (firstBatch && firstBatch.batch_number) {
-              setForm((prev) => ({
-                ...prev,
-                batchNumber: firstBatch.batch_number,
-                currentStock: String(firstBatch.available_quantity || 0),
-              }));
-            }
+            // Auto (earliest expiry) is the default; a specific batch can still be picked.
+            const depotStock = validBatches.reduce((sum, batch) => sum + Number(batch.available_quantity || 0), 0);
+            setForm((prev) => ({
+              ...prev,
+              batchNumber: AUTO_BATCH,
+              currentStock: String(depotStock),
+            }));
           } else {
             // No batches with stock available
             setBatches([]);
@@ -628,7 +630,7 @@ export default function OrderEntry() {
       tradePrice: Number(item.trade_price ?? 0),
       unitPrice: unitPrice,
       discountPercent: discountPercent,
-      batchNumber: item.batch_number || "",  // Added
+      batchNumber: item.batch_number || AUTO_BATCH,
       currentStock: item.current_stock ? Number(item.current_stock) : undefined,  // Added
       deliveryDate: item.delivery_date,
       selected: item.selected !== false,
@@ -761,7 +763,12 @@ export default function OrderEntry() {
     return /^\d+$/.test(cleaned); // Only digits
   };
 
-  const batchOptions: ComboboxOption[] = batches
+  const autoStock = batches.reduce((sum, batch) => sum + Number(batch.available_quantity || 0), 0);
+  const batchOptions: ComboboxOption[] = [
+    ...(batches.length
+      ? [{ value: AUTO_BATCH, label: "Auto (earliest expiry)", description: `Stock: ${autoStock} • batches are picked at validation` }]
+      : []),
+    ...batches
     .filter((batch) => {
       // Only show batches with stock AND numeric batch numbers
       return batch && 
@@ -774,10 +781,16 @@ export default function OrderEntry() {
       label: String(batch.batch_number || "Unknown Batch"),
       description: `Stock: ${batch.available_quantity || 0}${batch.expiry_date ? ` • Exp: ${new Date(batch.expiry_date).toLocaleDateString()}` : ""}`,
       payload: batch,
-    }));
+    })),
+  ];
 
   // Update stock when batch is selected
   useEffect(() => {
+    if (form.batchNumber === AUTO_BATCH && batches.length > 0) {
+      const total = batches.reduce((sum, batch) => sum + Number(batch.available_quantity || 0), 0);
+      setForm((prev) => ({ ...prev, currentStock: String(total) }));
+      return;
+    }
     if (form.batchNumber && batches.length > 0) {
       const selectedBatch = batches.find((b) => b.batch_number === form.batchNumber);
       if (selectedBatch) {
@@ -846,8 +859,8 @@ export default function OrderEntry() {
     }
     if (!form.productCode) newErrors.productCode = "Select a product code";
     if (!form.batchNumber) {
-      newErrors.batchNumber = "Batch number is required. Products without batch numbers have no stock.";
-    } else {
+      newErrors.batchNumber = "Choose a batch, or Auto (earliest expiry).";
+    } else if (form.batchNumber !== AUTO_BATCH) {
       // Validate batch number is numeric only
       const batchNo = form.batchNumber.trim();
       if (!/^\d+$/.test(batchNo)) {
@@ -862,7 +875,9 @@ export default function OrderEntry() {
       // Check if quantity exceeds available stock for selected batch
       const availableStock = Number(form.currentStock || 0);
       if (quantity > availableStock) {
-        newErrors.quantity = `Quantity cannot exceed available stock (${availableStock}) for this batch`;
+        newErrors.quantity = form.batchNumber === AUTO_BATCH
+          ? `Quantity cannot exceed the depot's stock (${availableStock})`
+          : `Quantity cannot exceed available stock (${availableStock}) for this batch`;
       }
     }
     const discountValue = Number(form.discountPercent || 0);
@@ -1000,7 +1015,7 @@ export default function OrderEntry() {
       trade_price: item.tradePrice,
       unit_price: item.unitPrice || item.tradePrice,
       discount_percent: item.discountPercent || 0,
-      batch_number: item.batchNumber || null,
+      batch_number: isAutoBatch(item.batchNumber) ? null : item.batchNumber,
       current_stock: item.currentStock || null,
       delivery_date: item.deliveryDate,
       selected: item.selected,
@@ -1244,11 +1259,16 @@ export default function OrderEntry() {
           </div>
           <SearchableCombobox
             kind="batch"
-            label="Batch number *"
-            placeholder={orderDepotId == null ? "Choose the route first" : !form.productCode ? "Select product first" : batchOptions.length === 0 ? "No numeric batches available" : "Select batch (FEFO - Numeric only)"}
+            label="Batch"
+            placeholder={orderDepotId == null ? "Choose the route first" : !form.productCode ? "Select product first" : batchOptions.length === 0 ? "No stock in this depot" : "Auto (earliest expiry)"}
             options={batchOptions}
             value={form.batchNumber}
             onSelect={(option) => {
+              if (option.value === AUTO_BATCH) {
+                setForm((prev) => ({ ...prev, batchNumber: AUTO_BATCH, currentStock: String(autoStock) }));
+                clearError("batchNumber");
+                return;
+              }
               if (!/^\d+$/.test(option.value.trim())) {
                 toast({
                   title: "Invalid batch number",
@@ -1275,7 +1295,7 @@ export default function OrderEntry() {
               value={form.currentStock || "0"}
               readOnly
               placeholder="Select batch to see stock"
-              title={form.batchNumber && form.currentStock ? `Stock for batch ${form.batchNumber}` : undefined}
+              title={form.batchNumber && form.currentStock ? (form.batchNumber === AUTO_BATCH ? "Stock of this product in the order's depot" : `Stock for batch ${form.batchNumber}`) : undefined}
               className={cn(fieldClass, "h-9 border-dashed bg-[#F8FAFC] dark:bg-[#1B283B]")}
               disabled
             />
@@ -1432,7 +1452,7 @@ export default function OrderEntry() {
                       <TableRow key={item.key} className="text-sm">
                         <TableCell>{index + 1}</TableCell>
                         <TableCell className="font-mono text-xs text-muted-foreground">{item.productCode}</TableCell>
-                        <TableCell className="font-mono text-xs">{item.batchNumber || "—"}</TableCell>
+                        <TableCell className="font-mono text-xs">{isAutoBatch(item.batchNumber) ? "Auto" : item.batchNumber}</TableCell>
                         <TableCell>{item.packSize || "—"}</TableCell>
                         <TableCell className="text-right">{item.freeGoods}</TableCell>
                         <TableCell className="text-right">{item.totalQuantity}</TableCell>
@@ -1504,7 +1524,7 @@ export default function OrderEntry() {
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-2">
                   <Label className="text-sm font-medium">Batch Number</Label>
-                  <Input value={editingItem.batchNumber || ""} readOnly className="bg-muted" />
+                  <Input value={isAutoBatch(editingItem.batchNumber) ? "Auto (earliest expiry)" : editingItem.batchNumber || ""} readOnly className="bg-muted" />
                 </div>
                 <div className="space-y-2">
                   <Label className="text-sm font-medium">Available Stock</Label>
