@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -34,8 +34,15 @@ export function flowFor(pathname: string): [string, FlowStep[]] | undefined {
 }
 
 /** Where this screen sits in its flow; steps the user may open are clickable. */
-export function FlowStepper({ pathname }: { pathname: string }) {
+export function FlowStepper({ pathname, className }: { pathname: string; className?: string }) {
   const navigate = useNavigate();
+  const navRef = useRef<HTMLElement>(null);
+  // One line that scrolls sideways when narrow; keep the current step in view.
+  useEffect(() => {
+    const nav = navRef.current;
+    const active = nav?.querySelector<HTMLElement>("[aria-current=step]");
+    if (nav && active) nav.scrollLeft = active.offsetLeft - nav.clientWidth / 2 + active.offsetWidth / 2;
+  }, [pathname]);
   const { permissions } = useAuth();
   const flow = flowFor(pathname);
   if (!flow) return null;
@@ -43,21 +50,25 @@ export function FlowStepper({ pathname }: { pathname: string }) {
   const current = pathname.replace(/\/+$/, "");
 
   return (
-    <nav aria-label={`${name} steps`} className="flex flex-wrap items-center gap-1 text-xs">
-      <span className="mr-1 font-semibold text-[#2C4A73]">{name}:</span>
+    <nav
+      ref={navRef}
+      aria-label={`${name} steps`}
+      className={cn("relative flex items-center gap-1 overflow-x-auto whitespace-nowrap text-xs [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", className)}
+    >
+      <span className="mr-1 shrink-0 font-semibold text-[#2C4A73] dark:text-muted-foreground">{name}:</span>
       {steps.map((step, index) => {
         const active = step.path === current;
         const open = step.path && !active && canAccessMenuPath(step.path, permissions);
         return (
           <Fragment key={step.label}>
-            {index > 0 && <ChevronRight className="h-3 w-3 text-[#8AA0BE]" aria-hidden />}
+            {index > 0 && <ChevronRight className="h-3 w-3 shrink-0 text-[#8AA0BE]" aria-hidden />}
             <button
               type="button"
               disabled={!open}
               onClick={() => step.path && navigate(step.path)}
               aria-current={active ? "step" : undefined}
               className={cn(
-                "rounded-full px-2 py-0.5",
+                "shrink-0 rounded-full px-2 py-0.5",
                 active
                   ? "bg-[#0C4CA1] font-semibold text-white"
                   : open

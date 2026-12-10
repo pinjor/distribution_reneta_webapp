@@ -6,8 +6,12 @@ import { guideFor } from "@/lib/pageGuides";
 import { canAccessMenuPath } from "@/lib/menuNavigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { FlowStepper } from "@/components/layout/FlowStepper";
+import { cn } from "@/lib/utils";
 
 const STORE_KEY = "dms.guide.collapsed";
+
+/** Hub screens that explain themselves (owner request): no "How this works" box. */
+const NO_GUIDE_PATHS = new Set(["/", "/distribution/cockpit", "/orders/distribution-cockpit"]);
 
 function collapsedPaths(): string[] {
   try {
@@ -27,7 +31,7 @@ export function PageGuide() {
   const { permissions } = useAuth();
   const guide = guideFor(pathname);
   const [collapsed, setCollapsed] = useState<string[]>(collapsedPaths);
-  if (!guide || guide.steps.length === 0) return null;
+  if (!guide || guide.steps.length === 0 || NO_GUIDE_PATHS.has(pathname.replace(/\/+$/, "") || "/")) return null;
 
   const key = pathname.replace(/\/\d+(?=\/|$)/g, "/:id");
   const isCollapsed = collapsed.includes(key);
@@ -63,14 +67,20 @@ export function PageGuide() {
           </Button>
         )}
       </div>
-      <div className="mt-2">
-        <FlowStepper pathname={pathname} />
-      </div>
+      <FlowStepper pathname={pathname} className="mt-2" />
       {!isCollapsed && (
-        <ol className="mt-2 grid gap-1.5 text-sm leading-relaxed text-[#2C4A73] dark:text-muted-foreground sm:grid-cols-2 xl:grid-cols-3">
+        <ol
+          className={cn(
+            "mt-3 grid gap-2 border-t border-[#E1E9F5] pt-3 dark:border-white/10",
+            guide.steps.length === 1 ? "grid-cols-1" : guide.steps.length === 2 ? "md:grid-cols-2" : "md:grid-cols-2 xl:grid-cols-3",
+          )}
+        >
           {guide.steps.map((step, index) => (
-            <li key={step} className="flex gap-2">
-              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0C4CA1] text-[11px] font-semibold text-white">
+            <li
+              key={step}
+              className="flex gap-2.5 rounded-lg border border-[#E1E9F5] bg-white px-3 py-2.5 text-[13px] leading-5 text-[#2C4A73] dark:border-white/10 dark:bg-white/5 dark:text-muted-foreground"
+            >
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#E7EEF8] text-[11px] font-semibold text-[#0C4CA1] dark:bg-[#1B304D] dark:text-[#70ADFF]">
                 {index + 1}
               </span>
               <span>{step}</span>
