@@ -1211,6 +1211,10 @@ class DeliveryTrackingResponse(BaseModel):
     current_stage: Optional[str] = None
     current_stage_label: Optional[str] = None
     steps: List[DeliveryProgressNode]
+    # Order Tracker: who/what/money, every step taken, and what has to happen next
+    details: Optional[dict] = None
+    history: List[dict] = []
+    next_action: Optional[dict] = None
 
 
 # Billing schemas

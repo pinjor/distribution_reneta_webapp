@@ -69,3 +69,34 @@ def test_validated_order_at_route_wise():
     assert steps[1].status == "completed"
     assert steps[2].status == "current"
     assert stage == "route_wise"
+
+
+def test_an_order_waiting_for_validation_is_created_and_at_validation():
+    order = _order(status=OrderStatusEnum.DRAFT)
+    steps, stage, label = build_order_lifecycle_steps(order, _FakeDb())
+    assert steps[0].status == "completed"
+    assert steps[1].status == "current"
+    assert stage == "validation"
+    assert label == "Validation"
+
+
+def test_a_postponed_memo_waits_for_a_new_loading():
+    order = _order(validated=True, printed=True, delivery_status="POSTPONED", delivery_approved_at=None)
+    steps, stage, _ = build_order_lifecycle_steps(order, _FakeDb())
+    assert stage == "assignment"
+    assert steps[3].status == "current"
+
+
+def test_a_cancelled_order_is_blocked_where_it_stopped():
+    order = _order(validated=True, printed=False, delivery_status="CANCELLED")
+    steps, stage, label = build_order_lifecycle_steps(order, _FakeDb())
+    assert stage == "route_wise"
+    assert steps[2].status == "blocked"
+    assert label == "Cancelled"
+
+
+def test_a_delivery_recorded_in_the_app_waits_for_depot_approval():
+    order = _order(validated=True, printed=True, loaded=True, loading_number="LD-1", assigned_to=1,
+                   delivery_status="DELIVERED", delivery_approved_at=None)
+    steps, stage, _ = build_order_lifecycle_steps(order, _FakeDb())
+    assert stage == "delivery"

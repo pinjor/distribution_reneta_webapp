@@ -1,5 +1,5 @@
 from typing import List, Optional
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, status, Query
@@ -189,6 +189,9 @@ def list_orders(
 @router.get("/remaining-cash-list")
 def get_remaining_cash_list(
     status_filter: Optional[str] = Query(None),
+    # open: loadings whose cash is not yet taken; done: taken in the last `days` days (by loading date)
+    scope: Optional[str] = Query(None, pattern="^(open|done)$"),
+    days: int = Query(30, ge=1, le=366),
     db: Session = Depends(get_db),
     user: Employee = Depends(require_auth),
 ):
@@ -209,6 +212,13 @@ def get_remaining_cash_list(
 
         if status_filter and status_filter != "all":
             query = query.filter(models.Order.collection_status == (st.collection_code_of(status_filter) or status_filter))
+        if scope == "open":
+            query = query.filter(or_(models.Order.collection_approved == False, models.Order.collection_approved.is_(None)))
+        elif scope == "done":
+            query = query.filter(
+                models.Order.collection_approved == True,
+                models.Order.loading_date >= business_today() - timedelta(days=days),
+            )
         
         orders = query.order_by(
             models.Order.loading_number.desc().nullslast(),
@@ -224,6 +234,7 @@ def get_remaining_cash_list(
             total_amount = pricing.cash_due(order)
 
             collected = order.collected_amount or Decimal('0')
+            recorded = collected
             code = st.collection_code(order)
             if not order.collection_approved and code == Collection.DUE and collected == 0:
                 # Nothing recorded yet: propose full cash collection (the depot confirms or edits it).
@@ -248,6 +259,8 @@ def get_remaining_cash_list(
                 "collected_amount": float(collected),
                 "pending_amount": float(pending),
                 "total_amount": float(total_amount),
+                # Money actually recorded so far (collected_amount above may be the proposed full amount)
+                "recorded_amount": float(recorded),
                 "collection_source": order.collection_source or "Web",
                 "collection_approved": order.collection_approved or False,
                 "loading_number": order.loading_number,

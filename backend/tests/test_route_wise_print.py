@@ -62,3 +62,63 @@ def test_route_stats_count_memos_loaded_today(client, db_session, auth_headers):
     stats = next(r["stats"] for r in response.json() if r["route_code"] == "R1")
     assert stats["loaded_today"] == 1
     assert stats["loaded"] == 1
+
+
+def _cash_memo(db, order, loading, approved):
+    from datetime import datetime
+
+    from app.services.status_service import Collection
+
+    order.loading_number = loading
+    order.collection_status = Collection.COLLECTED if approved else Collection.DUE
+    order.collection_source = "Web"
+    order.collection_approved = approved
+    order.collected_amount = 100 if approved else 0
+    order.delivery_approved_at = datetime.utcnow()
+    order.loading_date = business_today()
+    db.commit()
+    return order
+
+
+def test_cash_still_due_splits_loadings_to_collect_and_done(client, db_session, auth_headers):
+    _d, _p, _h, _det, _l, first, _i, _a = _ready_order(db_session)
+    second = Order(
+        order_number="ORD-2", memo_number="10000002", depot_code=first.depot_code, customer_id="C1",
+        customer_name="Chemist", pso_id="P1", pso_name="PSO", delivery_date=first.delivery_date,
+        status=first.status, loaded=True,
+    )
+    db_session.add(second)
+    db_session.flush()
+    _cash_memo(db_session, db_session.get(Order, first.id), "LD-OPEN", approved=False)
+    _cash_memo(db_session, second, "LD-DONE", approved=True)
+
+    open_rows = client.get("/api/orders/remaining-cash-list?scope=open", headers=auth_headers).json()
+    assert [r["loading_number"] for r in open_rows] == ["LD-OPEN"]
+    # Nothing recorded yet: the full amount is proposed, but recorded stays 0
+    assert open_rows[0]["recorded_amount"] == 0
+    assert open_rows[0]["collected_amount"] == open_rows[0]["total_amount"]
+
+    done_rows = client.get("/api/orders/remaining-cash-list?scope=done", headers=auth_headers).json()
+    assert [r["loading_number"] for r in done_rows] == ["LD-DONE"]
+
+    every = client.get("/api/orders/remaining-cash-list", headers=auth_headers).json()
+    assert {r["loading_number"] for r in every} == {"LD-OPEN", "LD-DONE"}
+    assert client.get("/api/orders/remaining-cash-list?scope=x", headers=auth_headers).status_code == 422
+
+
+def test_tracker_shows_details_history_and_next_step(client, db_session, auth_headers):
+    _d, _p, _h, _det, _l, order, _i, _a = _ready_order(db_session)
+    order = db_session.get(Order, order.id)
+    order.validated = True
+    order.printed = True
+    order.delivery_status = Delivery.ASSIGNED
+    db_session.commit()
+    response = client.get(f"/api/order-deliveries/tracking/{order.memo_number}", headers=auth_headers)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["current_stage"] == "delivery"
+    assert body["details"]["customer_name"] == "Chemist"
+    assert body["details"]["loading_number"] == "LD-1"
+    assert body["details"]["order_amount"] == 100.0
+    assert body["history"][0]["text"] == "Order created"
+    assert "Out for delivery" in body["next_action"]["text"]

@@ -46,13 +46,12 @@ const STATUS_META: Record<
   },
 };
 
-function formatTimestamp(ts?: string) {
-  if (!ts) return "Awaiting";
-  try {
-    return new Date(ts).toLocaleString();
-  } catch {
-    return ts;
-  }
+/** Server times are UTC without a zone; shown in the user's local time as "10 Dec 2026, 5:38 pm". */
+export function formatTimestamp(ts?: string, empty = "Awaiting") {
+  if (!ts) return empty;
+  const date = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(ts) || ts.length <= 10 ? ts : `${ts}Z`);
+  if (Number.isNaN(date.getTime())) return ts;
+  return date.toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true });
 }
 
 export function OrderLifecyclePipeline3D({ steps, className }: OrderLifecyclePipeline3DProps) {
@@ -183,6 +182,7 @@ function LifecycleIconNode({
               step.status === "completed" && "text-emerald-600 border-emerald-300",
               step.status === "current" && "text-[#0C4CA1] border-[#0C4CA1]/40",
               step.status === "pending" && "text-muted-foreground border-border",
+              step.status === "blocked" && "text-red-600 border-red-300",
             )}
           >
             <StatusIcon className="h-3.5 w-3.5" />
@@ -222,7 +222,7 @@ function LifecycleStepLabels({
           : step.status === "current"
             ? "Active"
             : step.status === "blocked"
-              ? "Blocked"
+              ? "Stopped"
               : "Pending"}
       </span>
       <p className="mt-1.5 text-[10px] text-muted-foreground/90 tabular-nums max-w-[9rem] leading-tight">

@@ -577,7 +577,7 @@ Everything can be corrected until the depot approves the delivery in the evening
 | **Where** | Orders → **5. Approve Collections** |
 | **Do** | Expand Rahim's loading. Check the memos, then click **Approve**. |
 | **Expect** | Listed: Jononi **Fully Collected** Tk 120; Shapla **Fully Collected** Tk 75.60; Popular **Credit** Tk 100 collected, Tk 53 pending. After Approve: "Collection approved successfully", and the loading leaves the list. |
-| **Also check** | **Order Tracker** for the Jononi memo: **Collection** is now complete (6 of 8 steps). Billing completes after the deposit. |
+| **Also check** | **Order Tracker** for the Jononi memo: **Cash collected** is done (6 of 8 steps), and the next step says "Cash collected. Put it in a bank deposit." |
 | **Result** | ☐ Pass ☐ Fail |
 
 #### G2 · Approve Karim's credit
@@ -683,7 +683,7 @@ Do **not** reset before Day 2.
 | | |
 |---|---|
 | **Who** | Manager, then Rahim, then the manager |
-| **Do** | 1. Manager: 3. Print Memos & Assign → the postponed Jononi memo → assign to **Rahim** + VH-DHK-1 (a new loading). 2. Rahim: Accept, Check in, **FULL**, Confirm Full Delivery. **Do not collect in the app.** 3. Manager: Review delivery → Approve Delivery. 4. Manager: **6. Cash Still Due** → this loading → **Collect** → keep Tk 70.00 → confirm. |
+| **Do** | 1. Manager: 3. Print Memos & Assign → the postponed Jononi memo → assign to **Rahim** + VH-DHK-1 (a new loading). 2. Rahim: Accept, Check in, **FULL**, Confirm Full Delivery. **Do not collect in the app.** 3. Manager: Review delivery → Approve Delivery. 4. Manager: **6. Cash Still Due** (tab **To collect**) → this loading → **Take cash** → keep Tk 70.00 (**Full**) → **Confirm Tk 70.00 received**. The loading moves to the **Done** tab, where **Receipt** downloads the money receipt again. |
 | **Expect** | 3. Approved; the memo is **Pending** collection. 4. "Cash collected successfully", and a **money receipt** PDF downloads. The memo shows **Fully Collected**. |
 | **Also check** | Rahim's **Wallet:** **TO DEPOSIT Tk 70.00**. Cash taken at the depot is still counted to the delivery person until it is deposited. |
 | **Result** | ☐ Pass ☐ Fail |
@@ -810,8 +810,9 @@ Do **not** reset before Day 2.
 |---|---|
 | **Who** | Dhaka manager, Window 1 |
 | **Where** | Orders → **Order Tracker** |
-| **Do** | Enter the Jononi memo number. |
-| **Expect** | All 8 steps are done: Order Creation, Validation, Route Wise, Assignment, Delivery, Collection, Billing, MIS Report. |
+| **Do** | Enter the Jononi memo number and press Enter. |
+| **Expect** | All 8 steps are done: Order created, Validated, Memo printed, On a loading, Delivered, Cash collected, Deposited, Complete. The green line says "Complete: delivered, cash collected and deposited". **Order**, **Delivery** and **Money** show the shop, Rahim, the van, Tk 120 collected and the deposit number. **History** lists every step with time (Dhaka time) and who did it. |
+| **Also check** | Enter the number of an order not yet validated: it shows **At step 2: Validated** with a button **Open 2. Review & Validate**. A wrong number says "No order found". |
 | **Result** | ☐ Pass ☐ Fail |
 
 #### L6 · Reports match what you did

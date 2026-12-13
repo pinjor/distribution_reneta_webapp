@@ -1,12 +1,12 @@
 import { useState, useEffect, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { api, apiEndpoints } from "@/lib/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { 
-  Search, 
+import {
+  Search,
   RefreshCw,
   ChevronDown,
   ChevronRight,
@@ -15,10 +15,11 @@ import {
   Package,
   FileBarChart,
   CheckCircle2,
-  Clock,
   Loader2,
   Coins,
-  Pause,
+  Printer,
+  X,
+  Info,
 } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -28,7 +29,6 @@ import { formatTaka } from "@/lib/format";
 import { CardListSkeleton } from "@/components/ui/loading-skeletons";
 import { useAuth } from "@/contexts/AuthContext";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-
 
 const collectionBadgeClass = (status: string) => {
   switch (status) {
@@ -45,6 +45,9 @@ const collectionBadgeClass = (status: string) => {
   }
 };
 
+/** Plain words for a memo's collection status. */
+const statusLabel = (status: string) => (status === "Pending" ? "Cash not taken yet" : status);
+
 interface RemainingCashOrder {
   id: number;
   order_number?: string | null;
@@ -53,16 +56,16 @@ interface RemainingCashOrder {
   customer_code?: string | null;
   pso_name: string;
   pso_code?: string | null;
-  delivery_date?: string | null;
   collection_status: string;
-  collection_type?: string | null;
   collected_amount: number;
   pending_amount: number;
   total_amount: number;
+  recorded_amount?: number;
   collection_approved?: boolean;
   loading_number?: string | null;
   loading_date?: string | null;
   area?: string | null;
+  assigned_employee_id?: number | null;
   assigned_employee_name?: string | null;
   assigned_employee_code?: string | null;
   assigned_vehicle_registration?: string | null;
@@ -76,20 +79,30 @@ interface LoadingGroup {
   employee_code?: string | null;
   vehicle_registration?: string | null;
   orders: RemainingCashOrder[];
-  total_orders: number;
-  total_collected: number;
-  total_pending: number;
   total_amount: number;
+  /** Money already recorded (to collect: by the app or earlier; done: what was taken) */
+  total_received: number;
+  /** Done: what is left for Receivables */
+  total_due: number;
 }
 
 interface CollectionMemo {
   memo_number: string;
+  customer_name: string;
   collection_status: string;
   total_amount: number;
   collected_amount: number;
-  remaining_amount: number;
-  deposited_amount: number;
 }
+
+type Scope = "open" | "done";
+
+const DONE_DAYS = 30;
+const toAmount = (v: unknown) => {
+  const n = typeof v === "number" ? v : Number(v);
+  return Number.isFinite(n) ? n : 0;
+};
+const round2 = (n: number) => Math.round(n * 100) / 100;
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export default function RemainingCashList() {
   const { hasPermission } = useAuth();
@@ -97,54 +110,66 @@ export default function RemainingCashList() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
 
   useEffect(() => {
     document.title = "Cash Still Due | Renata";
   }, []);
 
+  // Dashboard links pass ?status_filter=…; "Fully Collected" lives under Done.
+  const urlStatus = searchParams.get("status_filter") || "";
+  const [scope, setScope] = useState<Scope>(urlStatus === "Fully Collected" ? "done" : "open");
+  const [statusFilter, setStatusFilter] = useState<string>(urlStatus && urlStatus !== "Fully Collected" ? urlStatus : "all");
+  const [personFilter, setPersonFilter] = useState<string>("all");
   const [expandedLoadingNumbers, setExpandedLoadingNumbers] = useState<Record<string, boolean>>({});
   const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [showCollectDialog, setShowCollectDialog] = useState(false);
   const [selectedLoadingGroup, setSelectedLoadingGroup] = useState<LoadingGroup | null>(null);
   const [collectionMemos, setCollectionMemos] = useState<CollectionMemo[]>([]);
   const [isCollecting, setIsCollecting] = useState(false);
-  const [collectingLoadingNumber, setCollectingLoadingNumber] = useState<string | null>(null);
+  const [printingReceipt, setPrintingReceipt] = useState<string | null>(null);
 
-  const { data: ordersData, isLoading: loading, refetch } = useQuery({
-    queryKey: ['remaining-cash-list', statusFilter],
+  const listQuery = (s: Scope) => ({
+    queryKey: ['remaining-cash-list', s],
     queryFn: async () => {
-      const params: Record<string, any> = {};
-      if (statusFilter && statusFilter !== "all") {
-        params.status_filter = statusFilter;
-      }
-      const result = await apiEndpoints.orders.getRemainingCashList(params);
-      return Array.isArray(result) ? result : (result?.data || result || []);
+      const result = await apiEndpoints.orders.getRemainingCashList(s === "done" ? { scope: s, days: DONE_DAYS } : { scope: s });
+      const rows = Array.isArray(result) ? result : (result?.data || []);
+      return rows as RemainingCashOrder[];
     },
   });
+  const openQuery = useQuery(listQuery("open"));
+  const doneQuery = useQuery({ ...listQuery("done"), enabled: scope === "done" });
+  const active = scope === "open" ? openQuery : doneQuery;
+  const orders: RemainingCashOrder[] = active.data || [];
+  const loading = active.isLoading;
 
-  const orders: RemainingCashOrder[] = Array.isArray(ordersData) ? ordersData : [];
+  const people = useMemo(() => {
+    const map = new Map<string, string>();
+    orders.forEach((o) => {
+      if (o.assigned_employee_name) {
+        map.set(String(o.assigned_employee_id ?? o.assigned_employee_name), `${o.assigned_employee_name}${o.assigned_employee_code ? ` (${o.assigned_employee_code})` : ""}`);
+      }
+    });
+    return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [orders]);
 
-  const filteredOrders = orders.filter((order: RemainingCashOrder) => {
-    const term = searchTerm.toLowerCase();
-    return (
-      order.memo_number?.toLowerCase().includes(term) ||
-      order.order_number?.toLowerCase().includes(term) ||
-      order.customer_name.toLowerCase().includes(term) ||
-      order.customer_code?.toLowerCase().includes(term) ||
-      order.loading_number?.toLowerCase().includes(term)
-    );
-  });
+  const filteredOrders = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
+    return orders.filter((order) => {
+      if (statusFilter !== "all" && order.collection_status !== statusFilter) return false;
+      if (personFilter !== "all" && String(order.assigned_employee_id ?? order.assigned_employee_name) !== personFilter) return false;
+      if (!term) return true;
+      return [order.memo_number, order.order_number, order.customer_name, order.customer_code, order.loading_number, order.assigned_employee_name, order.area]
+        .some((v) => (v || "").toLowerCase().includes(term));
+    });
+  }, [orders, statusFilter, personFilter, searchTerm]);
 
-  // Group orders by loading_number
   const loadingGroups = useMemo(() => {
     const groups: Record<string, LoadingGroup> = {};
-    
     filteredOrders.forEach((order) => {
       const loadingNo = order.loading_number || `UNASSIGNED-${order.id}`;
-      
-      if (!groups[loadingNo]) {
-        groups[loadingNo] = {
+      const g =
+        groups[loadingNo] ||
+        (groups[loadingNo] = {
           loading_number: loadingNo,
           loading_date: order.loading_date || null,
           area: order.area || null,
@@ -152,27 +177,36 @@ export default function RemainingCashList() {
           employee_code: order.assigned_employee_code || null,
           vehicle_registration: order.assigned_vehicle_registration || null,
           orders: [],
-          total_orders: 0,
-          total_collected: 0,
-          total_pending: 0,
           total_amount: 0,
-        };
-      }
-      
-      groups[loadingNo].orders.push(order);
-      groups[loadingNo].total_orders += 1;
-      groups[loadingNo].total_collected += order.collected_amount;
-      groups[loadingNo].total_pending += order.pending_amount;
-      groups[loadingNo].total_amount += order.total_amount;
+          total_received: 0,
+          total_due: 0,
+        });
+      g.orders.push(order);
+      g.total_amount += toAmount(order.total_amount);
+      g.total_received += scope === "open" ? toAmount(order.recorded_amount) : toAmount(order.collected_amount);
+      g.total_due += toAmount(order.pending_amount);
     });
-    
-    // Sort groups by loading_date (most recent first)
     return Object.values(groups).sort((a, b) => {
       const dateA = a.loading_date ? new Date(a.loading_date).getTime() : 0;
       const dateB = b.loading_date ? new Date(b.loading_date).getTime() : 0;
-      return dateB - dateA;
+      return dateB - dateA || b.loading_number.localeCompare(a.loading_number);
     });
-  }, [filteredOrders]);
+  }, [filteredOrders, scope]);
+
+  const openTotals = useMemo(() => {
+    const rows = openQuery.data || [];
+    return {
+      loadings: new Set(rows.map((o) => o.loading_number)).size,
+      amount: rows.reduce((s, o) => s + toAmount(o.total_amount), 0),
+    };
+  }, [openQuery.data]);
+
+  const filtersActive = statusFilter !== "all" || personFilter !== "all" || searchTerm.trim() !== "";
+  const clearFilters = () => {
+    setStatusFilter("all");
+    setPersonFilter("all");
+    setSearchTerm("");
+  };
 
   const toggleExpand = (loadingNumber: string) => {
     setExpandedLoadingNumbers((prev) => ({ ...prev, [loadingNumber]: !prev[loadingNumber] }));
@@ -180,139 +214,79 @@ export default function RemainingCashList() {
 
   const getStatusBadge = (status: string) => (
     <span className={cn("rounded-md px-1.5 py-0.5 text-[11px] font-semibold", collectionBadgeClass(status))}>
-      {status}
+      {statusLabel(status)}
     </span>
   );
 
-  const handleCollectClick = (group: LoadingGroup) => {
-    // Check if all orders are fully collected (Pending with no pending amount)
-    const allFullyCollected = group.orders.every(
-      (order) => order.collection_status === "Pending" && (order.pending_amount === 0 || order.pending_amount < 0.01)
+  // Always opens the dialog: nothing is recorded without the cashier confirming the amounts.
+  const openCollect = (group: LoadingGroup) => {
+    setSelectedLoadingGroup(group);
+    setCollectionMemos(
+      group.orders.map((order) => ({
+        memo_number: order.memo_number || order.order_number || `order-${order.id}`,
+        customer_name: order.customer_name,
+        collection_status: order.collection_status,
+        total_amount: toAmount(order.total_amount),
+        // The full amount is proposed; an amount the app already recorded is kept
+        collected_amount: toAmount(order.collected_amount),
+      })),
     );
+  };
 
-    if (allFullyCollected) {
-      // Directly collect without dialog
-      handleCollectCash(group);
-    } else {
-      // Show dialog for mixed statuses
-      setSelectedLoadingGroup(group);
-      prepareCollectionMemos(group);
-      setShowCollectDialog(true);
+  const setReceived = (memoNumber: string, value: number) => {
+    setCollectionMemos((prev) =>
+      prev.map((memo) =>
+        memo.memo_number === memoNumber
+          ? { ...memo, collected_amount: round2(Math.min(Math.max(0, value), memo.total_amount)) }
+          : memo,
+      ),
+    );
+  };
+
+  const dialogTotals = useMemo(() => {
+    const total = collectionMemos.reduce((s, m) => s + m.total_amount, 0);
+    const received = collectionMemos.reduce((s, m) => s + m.collected_amount, 0);
+    return { total, received, due: Math.max(0, total - received) };
+  }, [collectionMemos]);
+
+  const printMoneyReceipt = async (loadingNumber: string) => {
+    setPrintingReceipt(loadingNumber);
+    try {
+      await api.download(`/orders/money-receipt/${encodeURIComponent(loadingNumber)}`, `Money_Receipt_${loadingNumber}.pdf`);
+    } catch (error: any) {
+      toast({ title: "Money receipt not printed", description: error?.message || "Could not make the receipt.", variant: "destructive" });
+    } finally {
+      setPrintingReceipt(null);
     }
   };
 
-  const prepareCollectionMemos = (group: LoadingGroup) => {
-    const memoList = group.orders.map((order) => {
-      const memoNumber = order.memo_number || order.order_number || `order-${order.id}`;
-      
-      return {
-        memo_number: memoNumber,
-        collection_status: order.collection_status,
-        total_amount: order.total_amount,
-        collected_amount: order.collected_amount,
-        remaining_amount: order.pending_amount,
-        deposited_amount: order.collected_amount, // Default to collected amount
-      };
-    });
-    
-    setCollectionMemos(memoList);
-  };
-
-  const updateCollectionMemo = (memoNumber: string, field: 'collected_amount' | 'remaining_amount' | 'deposited_amount', value: number) => {
-    setCollectionMemos((prev) =>
-      prev.map((memo) => {
-        if (memo.memo_number === memoNumber) {
-          const updated = { ...memo, [field]: Math.max(0, value) };
-          
-          // If fully collected, remaining should be 0
-          if (updated.collected_amount === updated.total_amount) {
-            updated.remaining_amount = 0;
-          }
-          
-          // Ensure collected + remaining doesn't exceed total
-          const sum = updated.collected_amount + updated.remaining_amount;
-          if (sum > updated.total_amount) {
-            if (field === 'collected_amount') {
-              updated.remaining_amount = Math.max(0, updated.total_amount - updated.collected_amount);
-            } else {
-              updated.collected_amount = Math.max(0, updated.total_amount - updated.remaining_amount);
-            }
-          }
-          
-          return updated;
-        }
-        return memo;
-      })
-    );
-  };
-
-  const handleCollectCash = async (group: LoadingGroup) => {
+  const handleCollect = async () => {
+    const group = selectedLoadingGroup;
+    if (!group) return;
     setIsCollecting(true);
-    setCollectingLoadingNumber(group.loading_number);
-    
     try {
-      const payload = {
-        memos: collectionMemos.length > 0 ? collectionMemos.map(memo => ({
+      await apiEndpoints.orders.collectRemainingCash(group.loading_number, {
+        memos: collectionMemos.map((memo) => ({
           memo_number: memo.memo_number,
           collected_amount: memo.collected_amount,
-          remaining_amount: memo.remaining_amount,
-          deposited_amount: memo.deposited_amount,
-        })) : undefined,
-      };
-
-      await apiEndpoints.orders.collectRemainingCash(group.loading_number, payload);
-
-      toast({
-        title: "Cash collected successfully",
-        description: `Collection approved for loading ${group.loading_number}. Money receipt will be printed.`,
+          remaining_amount: round2(memo.total_amount - memo.collected_amount),
+        })),
       });
-
-      // Print money receipt
-      await handlePrintMoneyReceipt(group.loading_number);
-
-      // Close dialog and refresh
-      setShowCollectDialog(false);
+      toast({
+        title: `Cash taken for loading ${group.loading_number}`,
+        description:
+          `${formatTaka(dialogTotals.received)} received from ${group.employee_name || "the delivery person"}.` +
+          (dialogTotals.due > 0.004 ? ` ${formatTaka(dialogTotals.due)} is still owed and is followed up in Receivables.` : "") +
+          " The money receipt is downloading. Next: deposit the cash (Billing → Deposits).",
+      });
       setSelectedLoadingGroup(null);
       setCollectionMemos([]);
-      
       queryClient.invalidateQueries({ queryKey: ['remaining-cash-list'] });
-      await refetch();
+      await printMoneyReceipt(group.loading_number);
     } catch (error: any) {
-      console.error("Failed to collect cash", error);
-      toast({
-        title: "Collection failed",
-        description: error?.message || "Please try again later.",
-        variant: "destructive",
-      });
+      toast({ title: "Cash not recorded", description: error?.message || "Please try again.", variant: "destructive" });
     } finally {
       setIsCollecting(false);
-      setCollectingLoadingNumber(null);
-    }
-  };
-
-  const handleCollectWithDialog = async () => {
-    if (!selectedLoadingGroup) return;
-    await handleCollectCash(selectedLoadingGroup);
-  };
-
-  const handlePrintMoneyReceipt = async (loadingNumber: string) => {
-    try {
-      await api.download(
-        `/orders/money-receipt/${encodeURIComponent(loadingNumber)}`,
-        `Money_Receipt_${loadingNumber}.pdf`,
-      );
-      
-      toast({ 
-        title: "Money Receipt Printed", 
-        description: `Money receipt for loading ${loadingNumber} downloaded.` 
-      });
-    } catch (error: any) {
-      console.error("Failed to print money receipt", error);
-      toast({ 
-        title: "Printing failed", 
-        description: error?.message || "Could not generate money receipt.", 
-        variant: "destructive" 
-      });
     }
   };
 
@@ -325,40 +299,108 @@ export default function RemainingCashList() {
     }
   };
 
+  const tabs: Array<{ key: Scope; label: string; count?: number }> = [
+    { key: "open", label: "To collect", count: openTotals.loadings },
+    { key: "done", label: `Done (last ${DONE_DAYS} days)` },
+  ];
+
+  const amount = (label: string, value: number, tone: string) => (
+    <span className="whitespace-nowrap">
+      {label} <span className={cn("font-semibold tabular-nums", tone)}>{formatTaka(value)}</span>
+    </span>
+  );
+
   return (
     <OrderPageShell>
-      <OrderPanel className="p-3">
+      <OrderPanel className="space-y-3 p-3">
+        <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Cash still due">
+          {tabs.map((tab) => {
+            const isActive = scope === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setScope(tab.key)}
+                className={cn(
+                  "flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold transition-colors",
+                  isActive
+                    ? "border-[#0C4CA1] bg-[#0C4CA1] text-white"
+                    : "border-[#D5E1F2] bg-white text-[#2C4A73] hover:bg-[#EAF2FC] dark:border-[#2C3B50] dark:bg-transparent dark:text-[#A9B8CC]",
+                )}
+              >
+                {tab.label}
+                {tab.count !== undefined && (
+                  <span className={cn("rounded-full px-1.5 text-[11px]", isActive ? "bg-white/20 text-white" : "bg-[#EAF2FC] text-[#0C4CA1]")}>
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+          {scope === "open" && openTotals.loadings > 0 && (
+            <span className="text-xs text-[#2C4A73] dark:text-[#A9B8CC]">
+              Cash expected from delivery persons: <span className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{formatTaka(openTotals.amount)}</span>
+            </span>
+          )}
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-64 shrink-0">
             <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]" />
             <Input
               aria-label="Search"
-              placeholder="Search by memo number, customer, loading number..."
+              placeholder="Search loading, memo, shop, person..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className={cn(fieldClass, "h-8 pl-8")}
             />
           </div>
           <FilterSelect
-            label="Status"
-            value={statusFilter}
-            onValueChange={setStatusFilter}
-            placeholder="All statuses"
-            icon={Coins}
-            triggerClassName="w-[10.5rem] min-w-0"
+            label="Delivery person"
+            value={personFilter}
+            onValueChange={setPersonFilter}
+            placeholder="All delivery persons"
+            icon={User}
+            triggerClassName="w-[14rem] min-w-0"
             items={[
-              { value: "all", label: "All statuses", icon: Coins },
-              { value: "Fully Collected", label: "Fully Collected", icon: CheckCircle2 },
-              { value: "Partially Collected", label: "Partially Collected", icon: Coins },
-              { value: "Pending", label: "Pending", icon: Clock },
-              { value: "Postponed", label: "Cancelled/Postponed", icon: Pause },
+              { value: "all", label: "All delivery persons", icon: User },
+              ...people.map(([value, label]) => ({ value, label, icon: User })),
             ]}
           />
-          <Button type="button" variant="ntSecondary" className="!h-8 ml-auto" onClick={() => refetch()}>
-            <RefreshCw className="h-3.5 w-3.5" />
+          <FilterSelect
+            label="Memo status"
+            value={statusFilter}
+            onValueChange={setStatusFilter}
+            placeholder="All memo statuses"
+            icon={Coins}
+            triggerClassName="w-[12rem] min-w-0"
+            items={[
+              { value: "all", label: "All memo statuses", icon: Coins },
+              ...(scope === "open"
+                ? [{ value: "Pending", label: "Cash not taken yet", icon: Coins }]
+                : [{ value: "Fully Collected", label: "Fully Collected", icon: CheckCircle2 }]),
+              { value: "Partially Collected", label: "Partially Collected", icon: Coins },
+              { value: "Postponed", label: "Postponed", icon: Coins },
+            ]}
+          />
+          {filtersActive && (
+            <Button type="button" variant="ghost" className="!h-8 text-[#0C4CA1]" onClick={clearFilters}>
+              <X className="mr-1 h-4 w-4" />
+              Clear filters
+            </Button>
+          )}
+          <Button type="button" variant="ntSecondary" className="!h-8 ml-auto" onClick={() => active.refetch()}>
+            <RefreshCw className={cn("h-3.5 w-3.5", active.isFetching && "animate-spin")} />
             Refresh
           </Button>
         </div>
+        {scope === "open" && !canCollectCash && (
+          <p className="flex items-center gap-2 text-xs text-[#2C4A73] dark:text-[#A9B8CC]">
+            <Info className="h-3.5 w-3.5 shrink-0" />
+            You can see the cash still due here. Taking cash from delivery persons is done by billing or a depot manager.
+          </p>
+        )}
       </OrderPanel>
 
       <div className="space-y-2">
@@ -367,12 +409,26 @@ export default function RemainingCashList() {
         ) : loadingGroups.length === 0 ? (
           <OrderPanel className="flex flex-col items-center gap-2 py-10 text-center">
             <Package className="h-8 w-8 text-[#94A3B8]" />
-            <p className="text-sm text-[#64748B]">No remaining cash orders found.</p>
+            {filtersActive ? (
+              <>
+                <p className="text-sm text-[#64748B]">No loadings match the search or filters.</p>
+                <Button type="button" variant="ntSecondary" className="!h-8" onClick={clearFilters}>Clear filters</Button>
+              </>
+            ) : scope === "open" ? (
+              <>
+                <p className="text-sm font-medium text-[#0B1B33] dark:text-[#F1F5F9]">No cash to collect</p>
+                <p className="max-w-md text-sm text-[#64748B]">
+                  A loading appears here after its delivery is approved in Approve Deliveries. Cash the app already recorded is approved in Approve Collections.
+                </p>
+              </>
+            ) : (
+              <p className="text-sm text-[#64748B]">No cash taken in the last {DONE_DAYS} days.</p>
+            )}
           </OrderPanel>
         ) : (
           loadingGroups.map((group) => {
             const isExpanded = expandedLoadingNumbers[group.loading_number];
-            const canCollect = group.orders.some((order) => !order.collection_approved);
+            const busyHere = isCollecting && selectedLoadingGroup?.loading_number === group.loading_number;
             return (
               <div key={group.loading_number} className={cn(panelClass, "overflow-hidden")}>
                 <div className="flex items-center gap-2 px-3 py-2">
@@ -381,7 +437,7 @@ export default function RemainingCashList() {
                     onClick={() => toggleExpand(group.loading_number)}
                     className="flex min-w-0 flex-1 items-center gap-3 text-left hover:opacity-90"
                     aria-expanded={isExpanded}
-                    aria-label={isExpanded ? "Collapse loading" : "Expand loading"}
+                    aria-label={isExpanded ? "Hide memos" : "Show memos"}
                   >
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#D5E1F2] text-[#64748B] dark:border-[#2C3B50]">
                       {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
@@ -392,9 +448,14 @@ export default function RemainingCashList() {
                         {group.area && (
                           <span className="rounded-md bg-[#EAF2FC] px-1.5 py-0.5 text-[11px] font-semibold text-[#0C4CA1]">{group.area}</span>
                         )}
-                        {!canCollect && (
-                          <span className="rounded-md bg-[#ECFDF5] px-1.5 py-0.5 text-[11px] font-semibold text-[#047857]">Collected</span>
-                        )}
+                        {scope === "done" &&
+                          (group.total_due > 0.004 ? (
+                            <span className="rounded-md bg-[#FFEDD5] px-1.5 py-0.5 text-[11px] font-semibold text-[#C2410C]">
+                              Part paid · rest in Receivables
+                            </span>
+                          ) : (
+                            <span className="rounded-md bg-[#ECFDF5] px-1.5 py-0.5 text-[11px] font-semibold text-[#047857]">Fully collected</span>
+                          ))}
                       </span>
                       <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-[#64748B]">
                         <span>{formatDate(group.loading_date)}</span>
@@ -410,66 +471,104 @@ export default function RemainingCashList() {
                             {group.vehicle_registration}
                           </span>
                         )}
-                        <span>{group.total_orders} orders</span>
-                        <span className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{formatTaka(group.total_amount)}</span>
-                        <span className="font-semibold text-[#047857]">{formatTaka(group.total_collected)}</span>
-                        <span className="font-semibold text-[#C2410C]">{formatTaka(group.total_pending)}</span>
+                        <span>{plural(group.orders.length, "memo")}</span>
                       </span>
                     </span>
+                    <span className="hidden shrink-0 flex-col items-end gap-0.5 text-[12px] text-[#64748B] md:flex">
+                      {scope === "open" ? (
+                        <>
+                          {amount("To collect", group.total_amount - group.total_received, "text-[#0B1B33] dark:text-[#F1F5F9]")}
+                          {group.total_received > 0.004 && amount("Already recorded", group.total_received, "text-[#047857]")}
+                        </>
+                      ) : (
+                        <>
+                          {amount("Received", group.total_received, "text-[#047857]")}
+                          {group.total_due > 0.004 && amount("Still owed", group.total_due, "text-[#C2410C]")}
+                        </>
+                      )}
+                    </span>
                   </button>
-                  {canCollect ? (
+                  {scope === "open" ? (
+                    <span title={canCollectCash ? undefined : "Only billing or a depot manager can take cash"} className="inline-flex">
+                      <Button
+                        type="button"
+                        variant="ntPrimary"
+                        className="!h-8 shrink-0"
+                        onClick={() => openCollect(group)}
+                        disabled={!canCollectCash || busyHere}
+                      >
+                        {busyHere ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Coins className="h-3.5 w-3.5" />}
+                        Take cash
+                      </Button>
+                    </span>
+                  ) : (
                     <Button
                       type="button"
-                      variant="ntPrimary"
+                      variant="ntSecondary"
                       className="!h-8 shrink-0"
-                      onClick={() => handleCollectClick(group)}
-                      disabled={!canCollectCash || (isCollecting && collectingLoadingNumber === group.loading_number)}
-                      title={canCollectCash ? undefined : "Only billing or a depot manager can take cash"}
+                      onClick={() => printMoneyReceipt(group.loading_number)}
+                      disabled={printingReceipt === group.loading_number}
                     >
-                      {isCollecting && collectingLoadingNumber === group.loading_number ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Coins className="h-3.5 w-3.5" />
-                      )}
-                      {isCollecting && collectingLoadingNumber === group.loading_number ? "Collecting..." : "Collect"}
+                      {printingReceipt === group.loading_number ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
+                      Receipt
                     </Button>
-                  ) : null}
+                  )}
+                </div>
+                <div className="flex flex-wrap justify-end gap-x-4 px-3 pb-2 text-[12px] text-[#64748B] md:hidden">
+                  {scope === "open"
+                    ? amount("To collect", group.total_amount - group.total_received, "text-[#0B1B33] dark:text-[#F1F5F9]")
+                    : amount("Received", group.total_received, "text-[#047857]")}
                 </div>
 
                 {isExpanded && (
-                  <div className="space-y-2 border-t border-[#D5E1F2] px-3 py-2.5 dark:border-[#2C3B50]">
-                    <p className="text-xs font-medium text-[#64748B]">Memos ({group.orders.length})</p>
-                    {group.orders.map((order) => (
-                      <div key={order.id} className="flex items-center gap-3 rounded-lg border border-[#D5E1F2] px-3 py-2 dark:border-[#2C3B50]">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-sm font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
-                              {order.memo_number || order.order_number || `order-${order.id}`}
-                            </span>
-                            {getStatusBadge(order.collection_status)}
-                            {order.collection_approved && (
-                              <span className="rounded-md bg-[#ECFDF5] px-1.5 py-0.5 text-[11px] font-semibold text-[#047857]">Approved</span>
-                            )}
-                          </div>
-                          <div className="mt-0.5 flex flex-wrap gap-x-3 text-[12px] text-[#64748B]">
-                            <span>{order.customer_name} {order.customer_code ? `(${order.customer_code})` : ""}</span>
-                            <span>{order.pso_name}{order.pso_code ? ` (${order.pso_code})` : ""}</span>
-                            <span className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{formatTaka(order.total_amount)}</span>
-                            <span className="font-semibold text-[#047857]">{formatTaka(order.collected_amount)}</span>
-                            <span className="font-semibold text-[#C2410C]">{formatTaka(order.pending_amount)}</span>
-                          </div>
-                        </div>
-                        <Button
-                          type="button"
-                          variant="ntSecondary"
-                          className="!h-8 shrink-0"
-                          onClick={() => navigate(`/orders/mis-report?memo_id=${order.id}`)}
-                        >
-                          <FileBarChart className="h-3.5 w-3.5" />
-                          View in MIS
-                        </Button>
-                      </div>
-                    ))}
+                  <div className="border-t border-[#D5E1F2] px-3 py-2.5 dark:border-[#2C3B50]">
+                    <div className="overflow-hidden rounded-lg border border-[#D5E1F2] dark:border-[#2C3B50]">
+                      <Table>
+                        <TableHeader>
+                          <TableRow className="hover:bg-transparent">
+                            <TableHead className={tableHeadClass}>Memo</TableHead>
+                            <TableHead className={tableHeadClass}>Shop</TableHead>
+                            <TableHead className={tableHeadClass}>Status</TableHead>
+                            <TableHead className={cn(tableHeadClass, "text-right")}>Memo amount</TableHead>
+                            <TableHead className={cn(tableHeadClass, "text-right")}>{scope === "open" ? "Recorded" : "Received"}</TableHead>
+                            <TableHead className={cn(tableHeadClass, "text-right")}>{scope === "open" ? "To collect" : "Still owed"}</TableHead>
+                            <TableHead className={tableHeadClass} />
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {group.orders.map((order) => {
+                            const received = scope === "open" ? toAmount(order.recorded_amount) : toAmount(order.collected_amount);
+                            const rest = scope === "open" ? toAmount(order.total_amount) - received : toAmount(order.pending_amount);
+                            return (
+                              <TableRow key={order.id} className="text-[13px]">
+                                <TableCell className="font-mono font-semibold">{order.memo_number || order.order_number || `order-${order.id}`}</TableCell>
+                                <TableCell>
+                                  {order.customer_name}
+                                  {order.customer_code && <span className="text-[#94A3B8]"> ({order.customer_code})</span>}
+                                </TableCell>
+                                <TableCell>{getStatusBadge(order.collection_status)}</TableCell>
+                                <TableCell className="text-right tabular-nums">{formatTaka(order.total_amount)}</TableCell>
+                                <TableCell className="text-right tabular-nums text-[#047857]">{formatTaka(received)}</TableCell>
+                                <TableCell className={cn("text-right font-medium tabular-nums", rest > 0.004 ? "text-[#C2410C]" : "")}>{formatTaka(rest)}</TableCell>
+                                <TableCell className="w-10 text-right">
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-7 w-7"
+                                    onClick={() => navigate(`/orders/mis-report?memo_id=${order.id}`)}
+                                    aria-label="View in MIS Report"
+                                    title="View in MIS Report"
+                                  >
+                                    <FileBarChart className="h-4 w-4" />
+                                  </Button>
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })}
+                        </TableBody>
+                      </Table>
+                    </div>
                   </div>
                 )}
               </div>
@@ -479,14 +578,15 @@ export default function RemainingCashList() {
       </div>
 
       <Dialog
-        open={showCollectDialog}
+        open={selectedLoadingGroup !== null}
         onOpenChange={(open) => {
-          if (isCollecting) return;
-          setShowCollectDialog(open);
+          if (isCollecting || open) return;
+          setSelectedLoadingGroup(null);
+          setCollectionMemos([]);
         }}
       >
         <DialogContent
-          className={cn(dialogContentClass, "max-w-[920px]")}
+          className={cn(dialogContentClass, "max-w-[860px]")}
           onPointerDownOutside={(event) => {
             if (isCollecting) event.preventDefault();
           }}
@@ -497,118 +597,101 @@ export default function RemainingCashList() {
           <div className="border-b border-[#D5E1F2] px-5 py-4 dark:border-[#2C3B50]">
             <DialogHeader className="space-y-1 pr-6 text-left">
               <DialogTitle className="text-base font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">
-                Collect remaining cash
+                Take cash for loading {selectedLoadingGroup?.loading_number}
               </DialogTitle>
               <DialogDescription className="text-sm leading-relaxed text-[#64748B]">
-                Adjust amounts for {selectedLoadingGroup?.loading_number}. A money receipt prints after collect.
+                Count the cash {selectedLoadingGroup?.employee_name || "the delivery person"} hands in and enter what was received for each memo.
+                Anything not received stays owed by the shop and is followed up in Receivables.
               </DialogDescription>
             </DialogHeader>
           </div>
 
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4">
-            <div className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-xl border border-[#D5E1F2] bg-[#F8FBFF] px-4 py-3 text-[13px] dark:border-[#2C3B50] dark:bg-[#1B283B] sm:grid-cols-4">
-              <div>
-                <p className="text-[11px] text-[#64748B]">Loading</p>
-                <p className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{selectedLoadingGroup?.loading_number}</p>
-              </div>
-              <div>
-                <p className="text-[11px] text-[#64748B]">Date</p>
-                <p className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{formatDate(selectedLoadingGroup?.loading_date)}</p>
-              </div>
-              <div>
-                <p className="text-[11px] text-[#64748B]">Employee</p>
-                <p className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{selectedLoadingGroup?.employee_name || "—"}</p>
-              </div>
-              <div>
-                <p className="text-[11px] text-[#64748B]">Vehicle</p>
-                <p className="font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{selectedLoadingGroup?.vehicle_registration || "—"}</p>
-              </div>
-            </div>
-
             <div className="overflow-hidden rounded-xl border border-[#D5E1F2] dark:border-[#2C3B50]">
               <Table>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
                     <TableHead className={tableHeadClass}>Memo</TableHead>
-                    <TableHead className={tableHeadClass}>Status</TableHead>
-                    <TableHead className={cn(tableHeadClass, "text-right")}>Total</TableHead>
-                    <TableHead className={cn(tableHeadClass, "text-right")}>Collected</TableHead>
-                    <TableHead className={cn(tableHeadClass, "text-right")}>Remaining</TableHead>
-                    <TableHead className={cn(tableHeadClass, "text-right")}>Deposited</TableHead>
+                    <TableHead className={tableHeadClass}>Shop</TableHead>
+                    <TableHead className={cn(tableHeadClass, "text-right")}>Memo amount</TableHead>
+                    <TableHead className={cn(tableHeadClass, "text-right")}>Cash received</TableHead>
+                    <TableHead className={cn(tableHeadClass, "text-right")}>Still owed</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {collectionMemos.map((memo) => (
-                    <TableRow key={memo.memo_number} className="hover:bg-[#F8FAFC] dark:hover:bg-[#1B283B]">
-                      <TableCell className="font-mono text-[13px] font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{memo.memo_number}</TableCell>
-                      <TableCell>{getStatusBadge(memo.collection_status)}</TableCell>
-                      <TableCell className="text-right text-[13px] font-medium tabular-nums">{formatTaka(memo.total_amount)}</TableCell>
-                      <TableCell className="text-right">
-                        <Input
-                          type="number"
-                          min="0"
-                          max={memo.total_amount}
-                          step="0.01"
-                          value={memo.collected_amount}
-                          onChange={(e) => {
-                            const value = parseFloat(e.target.value) || 0;
-                            updateCollectionMemo(memo.memo_number, "collected_amount", value);
-                          }}
-                          className={cn(fieldClass, numberInputClass, "ml-auto h-8 w-28 text-right")}
-                          disabled={isCollecting}
-                        />
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {memo.collection_status === "Pending" && memo.remaining_amount === 0 ? (
-                          <span className="text-[13px] font-medium tabular-nums">0</span>
-                        ) : (
-                          <Input
-                            type="number"
-                            min="0"
-                            max={memo.total_amount}
-                            step="0.01"
-                            value={memo.remaining_amount}
-                            onChange={(e) => {
-                              const value = parseFloat(e.target.value) || 0;
-                              updateCollectionMemo(memo.memo_number, "remaining_amount", value);
-                            }}
-                            className={cn(fieldClass, numberInputClass, "ml-auto h-8 w-28 text-right")}
-                            disabled={isCollecting}
-                          />
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Input
-                          type="number"
-                          min="0"
-                          max={memo.total_amount}
-                          step="0.01"
-                          value={memo.deposited_amount}
-                          onChange={(e) => {
-                            const value = parseFloat(e.target.value) || 0;
-                            updateCollectionMemo(memo.memo_number, "deposited_amount", value);
-                          }}
-                          className={cn(fieldClass, numberInputClass, "ml-auto h-8 w-28 text-right")}
-                          disabled={isCollecting}
-                        />
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                  {collectionMemos.map((memo) => {
+                    const owed = round2(memo.total_amount - memo.collected_amount);
+                    return (
+                      <TableRow key={memo.memo_number} className="hover:bg-[#F8FAFC] dark:hover:bg-[#1B283B]">
+                        <TableCell className="font-mono text-[13px] font-semibold text-[#0B1B33] dark:text-[#F1F5F9]">{memo.memo_number}</TableCell>
+                        <TableCell className="text-[13px]">{memo.customer_name}</TableCell>
+                        <TableCell className="text-right text-[13px] font-medium tabular-nums">{formatTaka(memo.total_amount)}</TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            <button
+                              type="button"
+                              className="rounded px-1.5 py-0.5 text-[11px] font-semibold text-[#0C4CA1] hover:bg-[#EAF2FC] dark:text-[#70ADFF]"
+                              onClick={() => setReceived(memo.memo_number, memo.total_amount)}
+                              disabled={isCollecting}
+                            >
+                              Full
+                            </button>
+                            <button
+                              type="button"
+                              className="rounded px-1.5 py-0.5 text-[11px] font-semibold text-[#64748B] hover:bg-[#F1F5F9] dark:hover:bg-[#1B283B]"
+                              onClick={() => setReceived(memo.memo_number, 0)}
+                              disabled={isCollecting}
+                            >
+                              None
+                            </button>
+                            <Input
+                              type="number"
+                              min="0"
+                              max={memo.total_amount}
+                              step="0.01"
+                              value={memo.collected_amount}
+                              onChange={(e) => setReceived(memo.memo_number, parseFloat(e.target.value) || 0)}
+                              className={cn(fieldClass, numberInputClass, "h-8 w-28 text-right")}
+                              disabled={isCollecting}
+                              aria-label={`Cash received for memo ${memo.memo_number}`}
+                            />
+                          </div>
+                        </TableCell>
+                        <TableCell className={cn("text-right text-[13px] font-medium tabular-nums", owed > 0.004 ? "text-[#C2410C]" : "text-[#64748B]")}>
+                          {formatTaka(owed)}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                  <TableRow className="bg-[#F8FBFF] font-semibold hover:bg-[#F8FBFF] dark:bg-[#1B283B]">
+                    <TableCell colSpan={2} className="text-[13px]">Total ({plural(collectionMemos.length, "memo")})</TableCell>
+                    <TableCell className="text-right text-[13px] tabular-nums">{formatTaka(dialogTotals.total)}</TableCell>
+                    <TableCell className="text-right text-[13px] tabular-nums text-[#047857]">{formatTaka(dialogTotals.received)}</TableCell>
+                    <TableCell className="text-right text-[13px] tabular-nums text-[#C2410C]">{formatTaka(dialogTotals.due)}</TableCell>
+                  </TableRow>
                 </TableBody>
               </Table>
             </div>
             <p className="text-[12px] text-[#64748B]">
-              Amounts are editable. Fully collected memos keep remaining cash at 0.
+              The cash received must match the cash in hand. A money receipt downloads when you confirm.
             </p>
           </div>
 
           <DialogFooter className="border-t border-[#D5E1F2] px-5 py-3 dark:border-[#2C3B50]">
-            <Button type="button" variant="ntSecondary" onClick={() => setShowCollectDialog(false)} disabled={isCollecting}>
-              Cancel
+            <Button
+              type="button"
+              variant="ntSecondary"
+              onClick={() => {
+                setSelectedLoadingGroup(null);
+                setCollectionMemos([]);
+              }}
+              disabled={isCollecting}
+            >
+              Back
             </Button>
-            <Button type="button" variant="ntPrimary" onClick={handleCollectWithDialog} disabled={isCollecting}>
+            <Button type="button" variant="ntPrimary" onClick={handleCollect} disabled={isCollecting}>
               {isCollecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-              {isCollecting ? "Collecting..." : "Collect Cash"}
+              {isCollecting ? "Recording..." : `Confirm ${formatTaka(dialogTotals.received)} received`}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -616,4 +699,3 @@ export default function RemainingCashList() {
     </OrderPageShell>
   );
 }
-

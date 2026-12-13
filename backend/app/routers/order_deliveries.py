@@ -10,7 +10,7 @@ from app.database import get_db
 from app import models, schemas
 from app.core.deps import require_auth
 from app.core.depot_scope import apply_depot_code_filter, hide_order
-from app.services.order_lifecycle_service import build_order_lifecycle_steps
+from app.services.order_lifecycle_service import build_order_lifecycle_steps, build_tracking_extras
 
 router = APIRouter()
 
@@ -438,7 +438,8 @@ def track_order(
             .first()
         )
 
-    steps, current_stage, current_stage_label = build_order_lifecycle_steps(order, db)
+    extras = build_tracking_extras(order, db)
+    steps, current_stage, current_stage_label = build_order_lifecycle_steps(order, db, extras["event_times"])
 
     return schemas.DeliveryTrackingResponse(
         order_id=order.id,
@@ -450,4 +451,7 @@ def track_order(
         current_stage=current_stage,
         current_stage_label=current_stage_label,
         steps=steps,
+        details=extras["details"],
+        history=extras["history"],
+        next_action=extras["next_action"],
     )

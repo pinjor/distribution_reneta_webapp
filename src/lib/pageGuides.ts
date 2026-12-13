@@ -82,13 +82,17 @@ export const PAGE_GUIDES: Record<string, PageGuideEntry> = {
   },
   "/orders/remaining-cash-list": {
     steps: [
-      "Memos with money still to collect, by loading and delivery person.",
-      "Record cash collected later, or follow up on credit with the customer.",
+      "To collect: loadings whose delivery is approved and whose cash is not taken yet, by delivery person.",
+      "Take cash: count the cash, enter what was received per memo and confirm. A money receipt downloads.",
+      "Anything not received stays owed by the shop and is followed up in Receivables. Done keeps the last 30 days.",
     ],
     next: { label: "Receivables", path: "/billing/receivables" },
   },
   "/orders/tracking": {
-    steps: ["Search a memo or order number to see every step it has passed and the one it is waiting for."],
+    steps: [
+      "Type the memo number (from the printed memo) or the order number and press Enter.",
+      "See every step done, who did it and when, the money, and the next step with a button to that screen.",
+    ],
   },
   "/orders/mis-report": {
     steps: ["Filter by date, route or person. Each line is one memo with its delivery and collection status."],
