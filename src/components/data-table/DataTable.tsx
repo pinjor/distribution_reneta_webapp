@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -7,6 +7,7 @@ import { DataTableLoading } from "./DataTableLoading";
 import { DataTablePagination } from "./DataTablePagination";
 import { DataTableToolbar } from "./DataTableToolbar";
 import { paginate } from "./paginate";
+import { UNSORTABLE_KEY, nextSort, sortRows } from "./sortRows";
 import { isLoadingMessage } from "@/components/ui/loading-skeletons";
 import type { DataTableColumn, DataTableSearchProps, SortOrder } from "./types";
 
@@ -26,6 +27,8 @@ interface DataTableProps<T> {
   search?: DataTableSearchProps;
   toolbarFilters?: ReactNode;
   toolbarActions?: ReactNode;
+  /** A full-width row under the toolbar, e.g. date chips (DateQuickFilter) */
+  filterBar?: ReactNode;
   pageSizeOptions?: number[];
   initialPageSize?: number;
   resetPageKey?: string | number;
@@ -50,6 +53,7 @@ export function DataTable<T>({
   search,
   toolbarFilters,
   toolbarActions,
+  filterBar,
   pageSizeOptions = [10, 20, 50, 100],
   initialPageSize = 10,
   resetPageKey,
@@ -65,7 +69,24 @@ export function DataTable<T>({
     setPage(1);
   }, [resetPageKey, pageSize]);
 
-  const paged = paginate(data, page, pageSize);
+  // Without onSort the table sorts itself: click a header for ascending, again for descending, again to reset.
+  const controlled = Boolean(onSort);
+  const [ownSort, setOwnSort] = useState<{ key: keyof T | null; order: SortOrder }>({ key: null, order: "asc" });
+  const activeKey = controlled ? sortKey ?? null : ownSort.key;
+  const activeOrder = controlled ? sortOrder ?? "asc" : ownSort.order;
+  const canSort = (column: DataTableColumn<T>) =>
+    controlled ? Boolean(column.sortable) : column.sortable !== false && Boolean(column.label) && !UNSORTABLE_KEY.test(String(column.key));
+  const handleSort = (key: keyof T) => {
+    if (onSort) onSort(key);
+    else {
+      const next = nextSort(ownSort.key, ownSort.order, key);
+      setOwnSort({ key: next.key as keyof T | null, order: next.order });
+      setPage(1);
+    }
+  };
+  const rows = useMemo(() => (controlled ? data : sortRows(data, ownSort.key, ownSort.order)), [controlled, data, ownSort]);
+
+  const paged = paginate(rows, page, pageSize);
 
   useEffect(() => {
     if (page !== paged.page) {
@@ -77,8 +98,8 @@ export function DataTable<T>({
     align === "right" ? "text-right" : align === "center" ? "text-center" : "text-left";
 
   const ariaSort = (columnKey: keyof T): "none" | "ascending" | "descending" => {
-    if (sortKey !== columnKey) return "none";
-    return sortOrder === "desc" ? "descending" : "ascending";
+    if (activeKey !== columnKey) return "none";
+    return activeOrder === "desc" ? "descending" : "ascending";
   };
 
   return (
@@ -99,6 +120,9 @@ export function DataTable<T>({
           actions={toolbarActions}
         />
       ) : null}
+      {filterBar ? (
+        <div className="shrink-0 border-b border-[#D5E1F2] px-4 py-2.5 dark:border-[#2C3B50] sm:px-5">{filterBar}</div>
+      ) : null}
 
       <motion.div
         className={cn("nt-page-scroll min-h-0 flex-1 overflow-x-auto", loading ? "overflow-y-hidden" : "overflow-y-auto")}
@@ -113,28 +137,29 @@ export function DataTable<T>({
                 <th
                   key={String(column.key)}
                   scope="col"
-                  aria-sort={column.sortable ? ariaSort(column.key) : undefined}
+                  aria-sort={canSort(column) ? ariaSort(column.key) : undefined}
                   className={cn(
                     "h-11 px-4 text-left align-middle text-[11px] font-semibold uppercase tracking-wide text-[#64748B] dark:text-[#A9B8CC]",
                     alignClass(column.align),
                     column.headerClassName,
                   )}
                 >
-                  {column.sortable && onSort ? (
+                  {canSort(column) ? (
                     <button
                       type="button"
-                      onClick={() => onSort(column.key)}
+                      onClick={() => handleSort(column.key)}
+                      title={`Sort by ${column.label}`}
                       className={cn(
                         "inline-flex items-center gap-1.5 rounded-md transition-colors duration-150 hover:text-[#0C4CA1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C4CA1]/30",
                         column.align === "right" && "w-full justify-end",
-                        sortKey === column.key && "text-[#0C4CA1] dark:text-[#70ADFF]",
+                        activeKey === column.key && "text-[#0C4CA1] dark:text-[#70ADFF]",
                       )}
                     >
                       {column.label}
                       <span className="text-[#94A3B8] transition-transform duration-150">
-                        {sortKey !== column.key ? (
-                          <ArrowUpDown className="h-3.5 w-3.5" />
-                        ) : sortOrder === "asc" ? (
+                        {activeKey !== column.key ? (
+                          <ArrowUpDown className="h-3.5 w-3.5 opacity-60" />
+                        ) : activeOrder === "asc" ? (
                           <ArrowUp className="h-3.5 w-3.5" />
                         ) : (
                           <ArrowDown className="h-3.5 w-3.5" />

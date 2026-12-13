@@ -745,6 +745,7 @@ class RouteWiseOrderItemResponse(BaseModel):
     loaded_at: Optional[datetime] = None
     pso_name: Optional[str] = None
     pso_code: Optional[str] = None
+    delivery_date: Optional[date] = None  # the day the shop expects the goods
 
     class Config:
         from_attributes = True

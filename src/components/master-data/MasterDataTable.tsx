@@ -9,6 +9,9 @@ import { Search, Plus, Edit, Trash2, ChevronLeft, ChevronRight } from "lucide-re
 import { emptyTipFor } from "@/lib/pageGuides";
 import { isLoadingMessage, SkeletonBar } from "@/components/ui/loading-skeletons";
 import { getBadgeVariant, StatusColorMap } from "@/utils/badgeColors";
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import { UNSORTABLE_KEY, nextSort, sortRows } from "@/components/data-table/sortRows";
+import type { SortOrder } from "@/components/data-table/types";
 
 export interface ColumnDef<T> {
   key: keyof T | string;
@@ -57,6 +60,7 @@ export function MasterDataTable<T extends { id: string | number } & Record<strin
 }: MasterDataTableProps<T>) {
   const [searchQuery, setSearchQuery] = React.useState("");
   const [currentPage, setCurrentPage] = React.useState(1);
+  const [sort, setSort] = React.useState<{ key: string | null; order: SortOrder }>({ key: null, order: "asc" });
 
   // Filter data
   const filteredData = React.useMemo(() => {
@@ -75,12 +79,14 @@ export function MasterDataTable<T extends { id: string | number } & Record<strin
       });
     });
   }, [data, searchQuery, searchFields]);
+  // Click a header to sort (ascending, descending, back to the list's own order)
+  const sortedData = React.useMemo(() => sortRows(filteredData, sort.key, sort.order), [filteredData, sort]);
 
   // Pagination
   const totalPages = Math.ceil(filteredData.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
-  const paginatedData = filteredData.slice(startIndex, endIndex);
+  const paginatedData = sortedData.slice(startIndex, endIndex);
 
   React.useEffect(() => {
     setCurrentPage(1);
@@ -256,7 +262,33 @@ export function MasterDataTable<T extends { id: string | number } & Record<strin
                       : ""
                   }
                 >
-                  {column.header}
+                  {column.header && !UNSORTABLE_KEY.test(String(column.key)) ? (
+                    <button
+                      type="button"
+                      title={`Sort by ${column.header}`}
+                      aria-sort={sort.key === String(column.key) ? (sort.order === "asc" ? "ascending" : "descending") : "none"}
+                      onClick={() => {
+                        const next = nextSort(sort.key, sort.order, String(column.key));
+                        setSort({ key: next.key as string | null, order: next.order });
+                        setCurrentPage(1);
+                      }}
+                      className={
+                        "inline-flex items-center gap-1 hover:text-[#0C4CA1] " +
+                        (sort.key === String(column.key) ? "text-[#0C4CA1] dark:text-[#70ADFF]" : "")
+                      }
+                    >
+                      {column.header}
+                      {sort.key !== String(column.key) ? (
+                        <ArrowUpDown className="h-3.5 w-3.5 opacity-50" />
+                      ) : sort.order === "asc" ? (
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      ) : (
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  ) : (
+                    column.header
+                  )}
                 </TableHead>
               ))}
               {(onEdit || onDelete) && (

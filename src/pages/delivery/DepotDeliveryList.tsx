@@ -16,6 +16,8 @@ import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { cn } from "@/lib/utils";
 import { formatTaka } from "@/lib/format";
 import { DeliveryStatusBadge } from "@/pages/delivery/DeliveryStatusBadge";
+import { DateQuickFilter } from "@/components/filters/DateQuickFilter";
+import { ALL_DATES, matchesDate, type DateFilterValue } from "@/lib/dateFilter";
 
 interface DepotTransfer {
   id: number;
@@ -100,6 +102,7 @@ export default function DepotDeliveryList() {
   const queryClient = useQueryClient();
   const reduceMotion = useReducedMotion();
   const [searchTerm, setSearchTerm] = useState("");
+  const [dateFilter, setDateFilter] = useState<DateFilterValue>(ALL_DATES);
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [approvingId, setApprovingId] = useState<number | null>(null);
   const [receivingId, setReceivingId] = useState<number | null>(null);
@@ -352,7 +355,10 @@ export default function DepotDeliveryList() {
                 </Button>
               </div>
             }
-            data={tableRows}
+            filterBar={
+              <DateQuickFilter label="Transfer date" direction="past" dates={tableRows.map((r) => r.transfer_date)} value={dateFilter} onChange={setDateFilter} />
+            }
+            data={tableRows.filter((r) => matchesDate(r.transfer_date, dateFilter, "past"))}
             columns={columns}
             loading={loading}
             getRowId={(row) => row.id}

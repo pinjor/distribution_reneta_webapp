@@ -17,6 +17,8 @@ import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { dialogContentClass } from "@/components/orders/orderMgmtUi";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
+import { DateQuickFilter } from "@/components/filters/DateQuickFilter";
+import { ALL_DATES, matchesDate, type DateFilterValue } from "@/lib/dateFilter";
 
 /**
  * Delivery returns: goods that came back undelivered on a loading (partial or not delivered memos).
@@ -94,6 +96,7 @@ export default function DeliveryReturns() {
   const queryClient = useQueryClient();
   const reduceMotion = useReducedMotion();
   const [statusFilter, setStatusFilter] = useState<string>("REQUESTED");
+  const [dateFilter, setDateFilter] = useState<DateFilterValue>(ALL_DATES);
   const [selected, setSelected] = useState<DeliveryReturn | null>(null);
   const [receivedQty, setReceivedQty] = useState("");
   const [remarks, setRemarks] = useState("");
@@ -278,7 +281,10 @@ export default function DeliveryReturns() {
             title="Delivery returns"
             description="Goods that came back undelivered on a loading. Count them in to return them to stock."
             toolbarIcon={<Undo2 className="h-4 w-4" />}
-            data={tableRows}
+            filterBar={
+              <DateQuickFilter label="Date" direction="past" dates={tableRows.map((r) => r.created_at)} value={dateFilter} onChange={setDateFilter} />
+            }
+            data={tableRows.filter((r) => matchesDate(r.created_at, dateFilter, "past"))}
             columns={columns}
             loading={isLoading}
             getRowId={(row) => row.id}

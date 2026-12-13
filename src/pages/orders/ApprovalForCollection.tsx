@@ -24,6 +24,8 @@ import { cn } from "@/lib/utils";
 import { formatTaka } from "@/lib/format";
 import { CardListSkeleton } from "@/components/ui/loading-skeletons";
 import { useAuth } from "@/contexts/AuthContext";
+import { DateQuickFilter } from "@/components/filters/DateQuickFilter";
+import { ALL_DATES, matchesDate, type DateFilterValue } from "@/lib/dateFilter";
 import { FilterSelect, OrderPageShell, OrderPanel, fieldClass, panelClass } from "@/components/orders/orderMgmtUi";
 
 
@@ -95,6 +97,7 @@ export default function ApprovalForCollection() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState("");
+  const [dateFilter, setDateFilter] = useState<DateFilterValue>(ALL_DATES);
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [expandedLoadingNumbers, setExpandedLoadingNumbers] = useState<Record<string, boolean>>({});
   const [approvingLoadingNumber, setApprovingLoadingNumber] = useState<string | null>(null);
@@ -117,7 +120,8 @@ export default function ApprovalForCollection() {
 
   const orders: CollectionOrder[] = Array.isArray(ordersData) ? ordersData : [];
 
-  const filteredOrders = orders.filter((order: CollectionOrder) => {
+  const loadingDay = (order: CollectionOrder) => order.loading_date || order.delivery_date;
+  const searchedOrders = orders.filter((order: CollectionOrder) => {
     const term = searchTerm.toLowerCase();
     return (
       order.memo_number?.toLowerCase().includes(term) ||
@@ -128,6 +132,7 @@ export default function ApprovalForCollection() {
       order.loading_number?.toLowerCase().includes(term)
     );
   });
+  const filteredOrders = searchedOrders.filter((order) => matchesDate(loadingDay(order), dateFilter, "past"));
 
   // Group orders by loading_number
   const loadingGroups = useMemo(() => {
@@ -237,7 +242,8 @@ export default function ApprovalForCollection() {
 
   return (
     <OrderPageShell>
-      <OrderPanel className="p-3">
+      <OrderPanel className="space-y-2.5 p-3">
+        <DateQuickFilter label="Loading date" direction="past" dates={searchedOrders.map(loadingDay)} value={dateFilter} onChange={setDateFilter} />
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-64 shrink-0">
             <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]" />

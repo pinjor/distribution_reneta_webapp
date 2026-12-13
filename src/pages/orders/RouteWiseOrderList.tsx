@@ -51,6 +51,8 @@ import {
 } from "@/components/orders/orderMgmtUi";
 import { localDateString } from "@/lib/dates";
 import { formatTaka } from "@/lib/format";
+import { DateQuickFilter } from "@/components/filters/DateQuickFilter";
+import { ALL_DATES, dayHeading, matchesDate, type DateFilterValue } from "@/lib/dateFilter";
 import { pickPeople, pickVehicles } from "@/lib/pickers";
 import { CardListSkeleton } from "@/components/ui/loading-skeletons";
 import { CancelOrdersDialog } from "@/components/orders/CancelOrdersDialog";
@@ -78,6 +80,7 @@ interface RouteWiseOrderItem {
   loaded: boolean;
   pso_name?: string | null;
   pso_code?: string | null;
+  delivery_date?: string | null;
 }
 
 interface Employee {
@@ -130,6 +133,7 @@ interface OrderSummary {
   customerCode: string;
   psoName: string;
   psoCode: string;
+  deliveryDate: string;
   routeCode: string;
   routeName: string;
   totalAmount: number;
@@ -206,6 +210,7 @@ export default function RouteWiseOrderList() {
   const [searchTerm, setSearchTerm] = useState("");
   const [routeFilter, setRouteFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<MemoState | "all">("all");
+  const [dateFilter, setDateFilter] = useState<DateFilterValue>(ALL_DATES);
 
   const { data: employeesData, isLoading: employeesLoading } = useQuery({
     queryKey: ['employees'],
@@ -261,6 +266,7 @@ export default function RouteWiseOrderList() {
             customerCode: item.customer_code || "",
             psoName: item.pso_name || "—",
             psoCode: item.pso_code || "",
+            deliveryDate: String(item.delivery_date || "").slice(0, 10),
             routeCode,
             routeName,
             totalAmount: 0,
@@ -279,7 +285,9 @@ export default function RouteWiseOrderList() {
         order.totalDiscount += (unitPrice * discount) / 100 * qty;
         order.totalQty += qty;
       });
-      const orders = Object.values(orderMap).sort((a, b) => b.orderId - a.orderId);
+      const orders = Object.values(orderMap).sort(
+        (a, b) => (a.deliveryDate || "9999").localeCompare(b.deliveryDate || "9999") || b.orderId - a.orderId,
+      );
       if (orders.length === 0) return;
       cards.push({
         routeCode,
@@ -312,6 +320,15 @@ export default function RouteWiseOrderList() {
     [order.memoNumber, order.orderNumber, order.customerName, order.customerCode, order.psoName, order.routeCode, order.routeName]
       .some((value) => (value || "").toLowerCase().includes(term));
 
+  // Memos matching route, status and search (the delivery-date chips count these)
+  const memosBeforeDate = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
+    return routeCards
+      .filter((route) => routeFilter === "all" || route.routeCode === routeFilter)
+      .flatMap((route) => route.orders)
+      .filter((order) => (statusFilter === "all" || order.state === statusFilter) && (!term || matchesSearch(order, term)));
+  }, [routeCards, routeFilter, statusFilter, searchTerm]);
+
   const filteredRouteCards = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
     return routeCards
@@ -319,17 +336,20 @@ export default function RouteWiseOrderList() {
       .map((route) => ({
         ...route,
         orders: route.orders.filter(
-          (order) => (statusFilter === "all" || order.state === statusFilter) && (!term || matchesSearch(order, term)),
+          (order) =>
+            (statusFilter === "all" || order.state === statusFilter) &&
+            (!term || matchesSearch(order, term)) &&
+            matchesDate(order.deliveryDate, dateFilter, "upcoming"),
         ),
       }))
       .filter((route) => route.orders.length > 0);
-  }, [routeCards, routeFilter, statusFilter, searchTerm]);
+  }, [routeCards, routeFilter, statusFilter, searchTerm, dateFilter]);
 
   const visibleOrderIds = useMemo(
     () => filteredRouteCards.flatMap((route) => route.orders.map((o) => o.orderId)),
     [filteredRouteCards],
   );
-  const filtersActive = routeFilter !== "all" || statusFilter !== "all" || searchTerm.trim() !== "";
+  const filtersActive = routeFilter !== "all" || statusFilter !== "all" || searchTerm.trim() !== "" || dateFilter.preset !== "all";
   // A few routes, or a narrowed list, open by themselves; otherwise the user opens the route they work on.
   const autoExpand = filtersActive || filteredRouteCards.length <= 2;
   const isRouteExpanded = (code: string) => expandedRoutes[code] ?? autoExpand;
@@ -419,6 +439,7 @@ export default function RouteWiseOrderList() {
     setSearchTerm("");
     setRouteFilter("all");
     setStatusFilter("all");
+    setDateFilter(ALL_DATES);
   };
 
   const handlePrint = async () => {
@@ -692,7 +713,14 @@ export default function RouteWiseOrderList() {
         )}
       </OrderPanel>
 
-      <OrderPanel className="p-3">
+      <OrderPanel className="space-y-2.5 p-3">
+        <DateQuickFilter
+          label="Delivery date"
+          direction="upcoming"
+          dates={memosBeforeDate.map((o) => o.deliveryDate)}
+          value={dateFilter}
+          onChange={setDateFilter}
+        />
         <div className="flex flex-wrap items-center gap-2">
           {visibleOrderIds.length > 0 && (
             <label className="mr-1 flex cursor-pointer items-center gap-2 whitespace-nowrap text-sm font-medium">
@@ -872,6 +900,24 @@ export default function RouteWiseOrderList() {
                                   Memo <span className="font-medium text-[#0B1B33] dark:text-[#F1F5F9]">{order.memoNumber || "—"}</span>
                                 </span>
                                 <span>{order.orderNumber}</span>
+                                {order.deliveryDate && (() => {
+                                  const h = dayHeading(order.deliveryDate, "upcoming");
+                                  return (
+                                    <span>
+                                      Delivery {h.date.replace(/^\w+ /, "")}
+                                      {(h.overdue || h.note === "Today" || h.note === "Tomorrow") && (
+                                        <span
+                                          className={cn(
+                                            "ml-1 rounded px-1 font-semibold",
+                                            h.overdue ? "bg-[#FEE2E2] text-[#B91C1C]" : "bg-[#EAF2FC] text-[#0C4CA1]",
+                                          )}
+                                        >
+                                          {h.overdue ? "overdue" : h.note?.toLowerCase()}
+                                        </span>
+                                      )}
+                                    </span>
+                                  );
+                                })()}
                                 <span>
                                   PSO {order.psoName}
                                   {order.psoCode && <span className="text-[#94A3B8]"> ({order.psoCode})</span>}

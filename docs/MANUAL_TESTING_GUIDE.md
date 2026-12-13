@@ -159,6 +159,8 @@ Chattogram has its own stock: Rolac 600, Maxpro 900, Zymet 300, Oral Saline 400.
 - **Required fields** have a red **\***. Saving without them gives a message naming the field.
 - **Depot:** a depot user's own depot is filled in and locked on Receive and Opening Stock. The administrator can choose any depot.
 - **Empty lists** say what to do next.
+- **Date chips** above work lists: for things still to do (Review & Validate, Print Memos, Receivables) **Overdue / Today / Tomorrow / This week / Later**; for history lists **Today / Yesterday / This week / Older**. Each chip shows its count; **Pick dates** chooses a range. On Review & Validate, sorted by delivery date, orders are grouped by day and **Tick this day** ticks that whole day.
+- **Sorting:** click a column heading to sort (again for reverse, a third time to switch off). Review & Validate also has a **Sort** box.
 
 ### 1.9 Write these down as you go
 | Item | Value |

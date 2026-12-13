@@ -26,6 +26,8 @@ import { apiEndpoints } from "@/lib/api";
 import { NAVY_TEAL_SCOPE_CLASS } from "@/lib/navyTealTheme";
 import { formatTaka } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { DateQuickFilter } from "@/components/filters/DateQuickFilter";
+import { ALL_DATES, matchesDate, type DateFilterValue } from "@/lib/dateFilter";
 
 interface CustomerReceivable {
   customer_code: string;
@@ -194,7 +196,8 @@ export default function Receivables() {
   }, []);
 
   const [searchTerm, setSearchTerm] = useState("");
-  const [overdueOnly, setOverdueOnly] = useState(false);
+  const [overdueOnly] = useState(false);
+  const [dueFilter, setDueFilter] = useState<DateFilterValue>(ALL_DATES);
   const [openCustomer, setOpenCustomer] = useState<CustomerReceivable | null>(null);
   const [noteSearch, setNoteSearch] = useState("");
   const [adjusting, setAdjusting] = useState<CreditNote | null>(null);
@@ -226,13 +229,15 @@ export default function Receivables() {
 
   const rows = receivables.data?.data || [];
   const totals = receivables.data?.totals;
-  const filtered = useMemo(() => {
+  const searched = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
     if (!term) return rows;
     return rows.filter((row) =>
       [row.customer_name, row.customer_code, row.phone].some((value) => String(value || "").toLowerCase().includes(term)),
     );
   }, [rows, searchTerm]);
+  // By the next due date: Overdue · Today · Tomorrow · This week · Later
+  const filtered = useMemo(() => searched.filter((row) => matchesDate(row.next_due_date, dueFilter, "upcoming")), [searched, dueFilter]);
   const notes = useMemo(() => {
     const term = noteSearch.trim().toLowerCase();
     const list = creditNotes.data || [];
@@ -425,15 +430,6 @@ export default function Receivables() {
               <div className="flex items-center gap-2">
                 <Button
                   type="button"
-                  variant={overdueOnly ? "ntPrimary" : "ntSecondary"}
-                  className="!h-8"
-                  onClick={() => setOverdueOnly((value) => !value)}
-                >
-                  <AlertTriangle className="h-3.5 w-3.5" />
-                  Overdue only
-                </Button>
-                <Button
-                  type="button"
                   variant="ntSecondary"
                   className="!h-8"
                   onClick={() => {
@@ -447,13 +443,22 @@ export default function Receivables() {
                 </Button>
               </div>
             }
+            filterBar={
+              <DateQuickFilter
+                label="Next due date"
+                direction="upcoming"
+                dates={searched.map((row) => row.next_due_date)}
+                value={dueFilter}
+                onChange={setDueFilter}
+              />
+            }
             data={filtered}
             columns={customerColumns}
             loading={receivables.isLoading}
             error={receivables.isError ? (receivables.error as Error)?.message || "Unable to load receivables" : undefined}
             getRowId={(row) => row.customer_code}
             onRowClick={(row) => setOpenCustomer(row)}
-            resetPageKey={`${searchTerm}|${overdueOnly}|${filtered.length}`}
+            resetPageKey={`${searchTerm}|${dueFilter.preset}|${filtered.length}`}
             emptyMessage="No customer owes money"
           />
         </motion.div>

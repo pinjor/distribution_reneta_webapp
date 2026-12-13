@@ -1384,6 +1384,7 @@ def get_all_route_wise_orders(
                     loaded_at=order.loaded_at.isoformat() if order.loaded_at else None,
                     pso_name=order.pso_name,
                     pso_code=order.pso_code,
+                    delivery_date=order.delivery_date,
                 ))
         
         # Calculate statistics - items list shows unloaded orders, but stats count all orders
@@ -1480,6 +1481,7 @@ def get_route_wise_orders(
                 loaded_at=order.loaded_at.isoformat() if order.loaded_at else None,
                 pso_name=order.pso_name,
                 pso_code=order.pso_code,
+                delivery_date=order.delivery_date,
             ))
     
     # Calculate statistics

@@ -13,6 +13,8 @@ import { useDraftCapabilities } from "@/hooks/useDraftCapabilities";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { CardListSkeleton } from "@/components/ui/loading-skeletons";
 import { DraftWritesNotice } from "@/pages/delivery/DraftWritesNotice";
+import { DateQuickFilter } from "@/components/filters/DateQuickFilter";
+import { ALL_DATES, matchesDate, type DateFilterValue } from "@/lib/dateFilter";
 
 interface SampleGiftDelivery {
   id: number;
@@ -46,6 +48,7 @@ export default function SampleGiftDeliveryList() {
   const capabilities = useDraftCapabilities();
   const canCreate = !capabilities.loading && capabilities.sample_gift.can_create;
   const [deliveries, setDeliveries] = useState<SampleGiftDelivery[]>([]);
+  const [dateFilter, setDateFilter] = useState<DateFilterValue>(ALL_DATES);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
@@ -75,7 +78,8 @@ export default function SampleGiftDeliveryList() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const filteredDeliveries = deliveries.filter((delivery) => {
+  const filteredDeliveries = () => searchedDeliveries.filter((d) => matchesDate(d.delivery_date, dateFilter, "past"));
+  const searchedDeliveries = deliveries.filter((delivery) => {
     const term = searchTerm.toLowerCase();
     if (!term) return true;
     return (
@@ -138,7 +142,7 @@ export default function SampleGiftDeliveryList() {
 
       {loading ? (
         <CardListSkeleton rows={5} />
-      ) : filteredDeliveries.length === 0 ? (
+      ) : filteredDeliveries().length === 0 ? (
         <EmptyState
           message={searchTerm ? "No samples or gifts match your search." : "No samples or gifts yet."}
           showTip={!searchTerm}
@@ -147,9 +151,10 @@ export default function SampleGiftDeliveryList() {
       ) : (
         <Card>
           <CardHeader>
-            <CardTitle>Sample Gift Deliveries ({filteredDeliveries.length})</CardTitle>
+            <CardTitle>Sample Gift Deliveries ({filteredDeliveries().length})</CardTitle>
           </CardHeader>
           <CardContent>
+            <DateQuickFilter label="Date" direction="past" dates={searchedDeliveries.map((d) => d.delivery_date)} value={dateFilter} onChange={setDateFilter} className="mb-3" />
             <Table>
               <TableHeader>
                 <TableRow>
@@ -165,7 +170,7 @@ export default function SampleGiftDeliveryList() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredDeliveries.map((delivery) => (
+                {filteredDeliveries().map((delivery) => (
                   <TableRow key={delivery.id}>
                     <TableCell className="font-medium">{delivery.delivery_number}</TableCell>
                     <TableCell>{new Date(delivery.delivery_date).toLocaleDateString()}</TableCell>

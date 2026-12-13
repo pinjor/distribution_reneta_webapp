@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -27,12 +27,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { CancelOrdersDialog } from "@/components/orders/CancelOrdersDialog";
 import { FilterSelect, OrderPageShell, OrderPanel } from "@/components/orders/orderMgmtUi";
-import { NtDateField } from "@/components/theme/NtDateField";
 import { formatTaka } from "@/lib/format";
 import { isSalesOfficer } from "@/lib/pickers";
 import { localDateString } from "@/lib/dates";
 import { Input } from "@/components/ui/input";
 import { CardListSkeleton } from "@/components/ui/loading-skeletons";
+import { DateGroupHeading, DateQuickFilter } from "@/components/filters/DateQuickFilter";
+import { ALL_DATES, describeDateFilter, matchesDate, type DateFilterValue } from "@/lib/dateFilter";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 interface ApiOrderItem {
@@ -95,6 +96,7 @@ const validationReason = async (orderId: number): Promise<string> => {
 };
 
 type ReviewStatus = "waiting" | "approval" | "failed";
+type OrderSort = "delivery" | "delivery_desc" | "newest" | "value" | "shop";
 
 /** Where an order stands on this screen: not yet validated, held for approval, or failed validation. */
 const reviewStatus = (order: ApiOrder): ReviewStatus =>
@@ -162,10 +164,10 @@ export default function OrderListPage() {
   // Filter states
   const [filterPSO, setFilterPSO] = useState<string>("");
   const [filterCustomer, setFilterCustomer] = useState<string>("");
-  const [filterDate, setFilterDate] = useState<string>("");
+  const [dateFilter, setDateFilter] = useState<DateFilterValue>(ALL_DATES);
   const [search, setSearch] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<ReviewStatus | "all">("all");
-  const [sortBy, setSortBy] = useState<"delivery" | "newest">("delivery");
+  const [sortBy, setSortBy] = useState<OrderSort>("delivery");
   
   // Master data for filters
   const [psoList, setPsoList] = useState<Array<{id: string; name: string; code?: string}>>([]);
@@ -232,8 +234,8 @@ export default function OrderListPage() {
     loadOrders("initial");
   }, [loadOrders]);
 
-  // Filter orders based on selected filters
-  const filteredOrders = useMemo(() => {
+  // Filter orders based on selected filters (all but the date: the date chips count these)
+  const ordersBeforeDate = useMemo(() => {
     return orders.filter((order) => {
       // IMPORTANT: Only show orders with a route assigned (no orders without route in delivery list)
       if (!order.route_code || order.route_code.trim() === '') {
@@ -262,17 +264,6 @@ export default function OrderListPage() {
         }
       }
       
-      // Filter by Date
-      if (filterDate) {
-        const orderDate = new Date(order.delivery_date);
-        const filterDateObj = new Date(filterDate);
-        const orderDateStr = localDateString(orderDate);
-        const filterDateStr = localDateString(filterDateObj);
-        if (orderDateStr !== filterDateStr) {
-          return false;
-        }
-      }
-      
       if (statusFilter !== "all" && reviewStatus(order) !== statusFilter) return false;
 
       const term = search.trim().toLowerCase();
@@ -284,10 +275,32 @@ export default function OrderListPage() {
         if (!haystack.includes(term)) return false;
       }
       return true;
-    }).sort((a, b) =>
-      sortBy === "newest" ? b.id - a.id : String(a.delivery_date).localeCompare(String(b.delivery_date)) || a.id - b.id,
-    );
-  }, [orders, filterPSO, filterCustomer, filterDate, statusFilter, search, sortBy]);
+    });
+  }, [orders, filterPSO, filterCustomer, statusFilter, search]);
+
+  const filteredOrders = useMemo(
+    () =>
+      ordersBeforeDate
+        .filter((order) => matchesDate(order.delivery_date, dateFilter, "upcoming"))
+        .sort((a, b) => {
+          const byDate = String(a.delivery_date).localeCompare(String(b.delivery_date));
+          switch (sortBy) {
+            case "delivery_desc":
+              return -byDate || a.id - b.id;
+            case "newest":
+              return b.id - a.id;
+            case "value":
+              return orderValue(b) - orderValue(a) || a.id - b.id;
+            case "shop":
+              return String(a.customer_name).localeCompare(String(b.customer_name)) || byDate;
+            default:
+              return byDate || a.id - b.id;
+          }
+        }),
+    [ordersBeforeDate, dateFilter, sortBy],
+  );
+  // Sorted by delivery date, the list is grouped by day (with a "tick this day" shortcut).
+  const groupByDay = sortBy === "delivery" || sortBy === "delivery_desc";
 
   // Counts for the status chips (all orders with a route, before the status filter).
   const statusCounts = useMemo(() => {
@@ -308,12 +321,12 @@ export default function OrderListPage() {
   const clearFilters = () => {
     setFilterPSO("");
     setFilterCustomer("");
-    setFilterDate("");
+    setDateFilter(ALL_DATES);
     setSearch("");
     setStatusFilter("all");
   };
 
-  const hasActiveFilters = filterPSO || filterCustomer || filterDate || search || statusFilter !== "all";
+  const hasActiveFilters = filterPSO || filterCustomer || dateFilter.preset !== "all" || search || statusFilter !== "all";
 
   const toggleExpand = (orderId: number) => {
     setExpanded((prev) => ({ ...prev, [orderId]: !prev[orderId] }));
@@ -667,6 +680,13 @@ export default function OrderListPage() {
               );
             })}
           </div>
+          <DateQuickFilter
+            label="Delivery date"
+            direction="upcoming"
+            dates={ordersBeforeDate.map((o) => o.delivery_date)}
+            value={dateFilter}
+            onChange={setDateFilter}
+          />
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative w-[15rem]">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8AA0BE]" />
@@ -716,25 +736,20 @@ export default function OrderListPage() {
               ]}
             />
 
-            <NtDateField
-              id="filter-date"
-              value={filterDate}
-              onChange={setFilterDate}
-              placeholder="Delivery date"
-              className="w-[10.75rem]"
-            />
-
             <FilterSelect
               id="sort-orders"
               label="Sort"
               value={sortBy}
-              onValueChange={(value) => setSortBy(value as "delivery" | "newest")}
+              onValueChange={(value) => setSortBy(value as OrderSort)}
               placeholder="Sort"
               icon={ArrowUpDown}
-              triggerClassName="w-[11.5rem] min-w-0"
+              triggerClassName="w-[13rem] min-w-0"
               items={[
-                { value: "delivery", label: "Soonest delivery first", icon: ArrowUpDown },
-                { value: "newest", label: "Newest first", icon: ArrowUpDown },
+                { value: "delivery", label: "Delivery date: soonest first", icon: ArrowUpDown },
+                { value: "delivery_desc", label: "Delivery date: latest first", icon: ArrowUpDown },
+                { value: "newest", label: "Newest order first", icon: ArrowUpDown },
+                { value: "value", label: "Highest value first", icon: ArrowUpDown },
+                { value: "shop", label: "Shop name A–Z", icon: ArrowUpDown },
               ]}
             />
 
@@ -781,7 +796,7 @@ export default function OrderListPage() {
               <ClipboardList className="h-10 w-10" />
               <p className="text-sm">
                 {hasActiveFilters 
-                  ? "No orders match the selected filters." 
+                  ? `No orders match the selected filters${dateFilter.preset !== "all" ? ` (delivery ${describeDateFilter(dateFilter, "upcoming")})` : ""}.` 
                   : "No orders found. Create a new order to get started."}
               </p>
               {hasActiveFilters && (
@@ -812,7 +827,11 @@ export default function OrderListPage() {
                   </span>
                 )}
               </div>
-              {filteredOrders.map((order) => {
+              {filteredOrders.map((order, index) => {
+                const day = String(order.delivery_date).slice(0, 10);
+                const dayStarts = groupByDay && (index === 0 || String(filteredOrders[index - 1].delivery_date).slice(0, 10) !== day);
+                const dayOrders = dayStarts ? filteredOrders.filter((o) => String(o.delivery_date).slice(0, 10) === day) : [];
+                const dayTicked = dayStarts && dayOrders.every((o) => selectedOrders.includes(o.id));
                 const isExpanded = expanded[order.id];
                 const status = reviewStatus(order);
                 const allItemsSelected = order.items.every((item) => item.selected !== false);
@@ -823,7 +842,29 @@ export default function OrderListPage() {
                 const allItemsValidated = false; // Will be true after validation, but order will disappear from list
 
                 return (
-                  <div key={order.id} className={`rounded-xl border border-[#D5E1F2] bg-white dark:border-[#2C3B50] dark:bg-[#151F30] ${selectedOrders.includes(order.id) ? 'border-[#0C4CA1] bg-[#EAF2FC]/50 dark:bg-[#1B304D]/40' : ''}`}>
+                  <Fragment key={order.id}>
+                  {dayStarts && (
+                    <DateGroupHeading
+                      date={day}
+                      direction="upcoming"
+                      count={dayOrders.length}
+                      amount={dayOrders.reduce((sum, o) => sum + orderValue(o), 0)}
+                      action={
+                        <button
+                          type="button"
+                          className="rounded-full px-2 py-0.5 text-[11px] font-semibold text-[#0C4CA1] hover:bg-[#EAF2FC] dark:text-[#70ADFF] dark:hover:bg-[#1B304D]"
+                          onClick={() =>
+                            setSelectedOrders((prev) =>
+                              dayTicked ? prev.filter((id) => !dayOrders.some((o) => o.id === id)) : [...new Set([...prev, ...dayOrders.map((o) => o.id)])],
+                            )
+                          }
+                        >
+                          {dayTicked ? "Untick this day" : "Tick this day"}
+                        </button>
+                      }
+                    />
+                  )}
+                  <div className={`rounded-xl border border-[#D5E1F2] bg-white dark:border-[#2C3B50] dark:bg-[#151F30] ${selectedOrders.includes(order.id) ? 'border-[#0C4CA1] bg-[#EAF2FC]/50 dark:bg-[#1B304D]/40' : ''}`}>
                     <div className="flex items-center justify-between gap-3 px-4 py-3">
                       <div className="flex min-w-0 flex-1 items-center gap-3">
                         <Checkbox
@@ -1035,6 +1076,7 @@ export default function OrderListPage() {
                       </ScrollArea>
                     )}
                   </div>
+                  </Fragment>
                 );
               })}
             </div>

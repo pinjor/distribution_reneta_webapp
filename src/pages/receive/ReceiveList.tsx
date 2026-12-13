@@ -23,6 +23,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { DateQuickFilter } from "@/components/filters/DateQuickFilter";
+import { ALL_DATES, matchesDate, type DateFilterValue } from "@/lib/dateFilter";
 
 interface ReceiptItem {
   id: number;
@@ -90,6 +92,7 @@ export default function ReceiveList() {
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
   const [sourceFilter, setSourceFilter] = useState<string>("ALL");
+  const [dateFilter, setDateFilter] = useState<DateFilterValue>(ALL_DATES);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [loading, setLoading] = useState(false);
   const [receipts, setReceipts] = useState<ReceiptItem[]>([]);
@@ -347,7 +350,10 @@ export default function ReceiveList() {
                 </Button>
               </div>
             }
-            data={tableRows}
+            filterBar={
+              <DateQuickFilter label="Receipt date" direction="past" dates={tableRows.map((r) => r.issued_date)} value={dateFilter} onChange={setDateFilter} />
+            }
+            data={tableRows.filter((r) => matchesDate(r.issued_date, dateFilter, "past"))}
             columns={columns}
             loading={loading}
             getRowId={(row) => row.id}

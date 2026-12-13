@@ -28,6 +28,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { formatTaka } from "@/lib/format";
 import { CardListSkeleton } from "@/components/ui/loading-skeletons";
 import { useAuth } from "@/contexts/AuthContext";
+import { DateQuickFilter } from "@/components/filters/DateQuickFilter";
+import { ALL_DATES, matchesDate, type DateFilterValue } from "@/lib/dateFilter";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 const collectionBadgeClass = (status: string) => {
@@ -123,6 +125,7 @@ export default function RemainingCashList() {
   const [personFilter, setPersonFilter] = useState<string>("all");
   const [expandedLoadingNumbers, setExpandedLoadingNumbers] = useState<Record<string, boolean>>({});
   const [searchTerm, setSearchTerm] = useState("");
+  const [dateFilter, setDateFilter] = useState<DateFilterValue>(ALL_DATES);
   const [selectedLoadingGroup, setSelectedLoadingGroup] = useState<LoadingGroup | null>(null);
   const [collectionMemos, setCollectionMemos] = useState<CollectionMemo[]>([]);
   const [isCollecting, setIsCollecting] = useState(false);
@@ -152,7 +155,7 @@ export default function RemainingCashList() {
     return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1]));
   }, [orders]);
 
-  const filteredOrders = useMemo(() => {
+  const searchedOrders = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
     return orders.filter((order) => {
       if (statusFilter !== "all" && order.collection_status !== statusFilter) return false;
@@ -162,6 +165,10 @@ export default function RemainingCashList() {
         .some((v) => (v || "").toLowerCase().includes(term));
     });
   }, [orders, statusFilter, personFilter, searchTerm]);
+  const filteredOrders = useMemo(
+    () => searchedOrders.filter((order) => matchesDate(order.loading_date, dateFilter, "past")),
+    [searchedOrders, dateFilter],
+  );
 
   const loadingGroups = useMemo(() => {
     const groups: Record<string, LoadingGroup> = {};
@@ -201,8 +208,9 @@ export default function RemainingCashList() {
     };
   }, [openQuery.data]);
 
-  const filtersActive = statusFilter !== "all" || personFilter !== "all" || searchTerm.trim() !== "";
+  const filtersActive = statusFilter !== "all" || personFilter !== "all" || searchTerm.trim() !== "" || dateFilter.preset !== "all";
   const clearFilters = () => {
+    setDateFilter(ALL_DATES);
     setStatusFilter("all");
     setPersonFilter("all");
     setSearchTerm("");
@@ -345,6 +353,7 @@ export default function RemainingCashList() {
             </span>
           )}
         </div>
+        <DateQuickFilter label="Loading date" direction="past" dates={searchedOrders.map((o) => o.loading_date)} value={dateFilter} onChange={setDateFilter} />
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-64 shrink-0">
             <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]" />

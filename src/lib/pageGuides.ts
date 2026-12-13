@@ -50,6 +50,7 @@ export const PAGE_GUIDES: Record<string, PageGuideEntry> = {
       "New orders appear here. Open one to check or edit it.",
       "Validate checks credit and stock, reserves the stock (earliest expiry first) and gives a memo number.",
       "An order that breaks a rule (credit limit, overdue) needs a manager's approval with a reason.",
+      "Use the Delivery date chips (Overdue, Today, Tomorrow…) to work one day at a time; Tick this day ticks every order of that day.",
     ],
     next: { label: "3. Print Memos & Assign", path: "/orders/route-wise" },
     emptyHint: "No orders yet. Create one with 1. Create Order.",

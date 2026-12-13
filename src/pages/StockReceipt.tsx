@@ -30,6 +30,8 @@ import { apiEndpoints } from "@/lib/api";
 import { useNavigate } from "react-router-dom";
 import { masterData, type ProductOption } from "@/lib/masterData";
 import { KPICard } from "@/components/dashboard/KPICard";
+import { DateQuickFilter } from "@/components/filters/DateQuickFilter";
+import { ALL_DATES, matchesDate, type DateFilterValue } from "@/lib/dateFilter";
 
 const fieldClass =
   "border-[#D5E1F2] bg-white text-[#0B1B33] placeholder:text-[#8AA0BE] focus-visible:ring-[#0C4CA1]/30";
@@ -37,6 +39,7 @@ const fieldClass =
 const StockReceipt = () => {
   const navigate = useNavigate();
   const [products, setProducts] = useState<ProductOption[]>([]);
+  const [dateFilter, setDateFilter] = useState<DateFilterValue>(ALL_DATES);
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [selectedProduct, setSelectedProduct] = useState<string>("");
   const [depots, setDepots] = useState<{ code: string; name: string }[]>([]);
@@ -374,8 +377,9 @@ const StockReceipt = () => {
           </CardTitle>
         </CardHeader>
         <CardContent>
+          <DateQuickFilter label="Receipt date" direction="past" dates={filteredData.map((r) => r.date)} value={dateFilter} onChange={setDateFilter} className="mb-3" />
           <DataTable
-            data={filteredData}
+            data={filteredData.filter((r) => matchesDate(r.date, dateFilter, "past"))}
             columns={columns}
             sortKey={sortKey}
             sortOrder={sortOrder}

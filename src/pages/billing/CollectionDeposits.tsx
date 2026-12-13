@@ -25,6 +25,8 @@ import { formatTaka } from "@/lib/format";
 import { pickPeople } from "@/lib/pickers";
 import { useAuth } from "@/contexts/AuthContext";
 import { localDateString, dateOnly } from "@/lib/dates";
+import { DateQuickFilter } from "@/components/filters/DateQuickFilter";
+import { ALL_DATES, matchesDate, type DateFilterValue } from "@/lib/dateFilter";
 
 interface CollectionDeposit {
   id: number;
@@ -969,6 +971,7 @@ export default function CollectionDeposits() {
   }, []);
 
   const [searchTerm, setSearchTerm] = useState("");
+  const [depositDateFilter, setDepositDateFilter] = useState<DateFilterValue>(ALL_DATES);
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [showRemainingDialog, setShowRemainingDialog] = useState(false);
 
@@ -1064,7 +1067,7 @@ export default function CollectionDeposits() {
 
   const deposits = depositsData || [];
 
-  const filteredDeposits = deposits.filter((deposit: CollectionDeposit) => {
+  const searchedDeposits = deposits.filter((deposit: CollectionDeposit) => {
     const term = searchTerm.toLowerCase();
     return (
       deposit.deposit_number.toLowerCase().includes(term) ||
@@ -1072,6 +1075,7 @@ export default function CollectionDeposits() {
       deposit.transaction_number.toLowerCase().includes(term)
     );
   });
+  const filteredDeposits = searchedDeposits.filter((deposit: CollectionDeposit) => matchesDate(deposit.deposit_date, depositDateFilter, "past"));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1586,12 +1590,21 @@ export default function CollectionDeposits() {
               </Dialog>
             </div>
           }
+          filterBar={
+            <DateQuickFilter
+              label="Deposit date"
+              direction="past"
+              dates={searchedDeposits.map((d: CollectionDeposit) => d.deposit_date)}
+              value={depositDateFilter}
+              onChange={setDepositDateFilter}
+            />
+          }
           data={filteredDeposits}
           columns={columns}
           loading={isLoading}
           error={isError ? (error instanceof Error ? error.message : "Unable to load deposits") : undefined}
           getRowId={(row) => row.id}
-          resetPageKey={`${approvedFilter}|${searchTerm}|${filteredDeposits.length}`}
+          resetPageKey={`${approvedFilter}|${searchTerm}|${depositDateFilter.preset}|${filteredDeposits.length}`}
           emptyMessage="No deposits found"
         />
         <DepositDecisionDialog
